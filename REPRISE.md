@@ -132,6 +132,7 @@ Publier une fonction serveur : `sh tests/deploy_fn.sh envoyer-gmail` (ou `drive`
 | `tests/test115.js` | Compte de test réel, banque simulée : factures (assistant une par une, photo jointe et stockée, "Pas de facture", "Comment l'obtenir ?", message tout prêt, commentaires, facture lue reliée au paiement sans doublon, boîte à documents, À faire, pack comptable .zip) |
 | `tests/test116.js` | Procès-verbal d'assemblée générale (mode local : IR, IS perte, dividendes, tâche de mai) + erreurs notées sur le serveur (compte de test réel, sans e-mail, pas les coupures réseau) + "?" retiré du texte pour Claude |
 | `tests/test117.js` | Amortissements d'une SCI à l'IS (prix d'achat, reprise du comptable, travaux, résultat, FEC) + prêt et amortissement enregistrés en ligne (compte de test réel) |
+| `tests/test118.js` | Aide CAF versée au bailleur + tutelle (cas Margottet – Fravelle) : deux parts, attente CAF jusqu'au 10, retard CAF, mois versé à la tutelle, montant à confirmer puis connu, nouveau montant, signalement, quittance, banque, trésorerie, connecteur |
 | `tests/test30.js` | Accueil, Annuler, lexique, tons des relances, 12 mois, régularisation, FEC, départ et retenues, annonce, candidats, travaux, lecture d'un bail, photo de facture (internet), import Excel, agenda, mentions légales, lecture seule |
 
 Les tests « vraie base » utilisent deux comptes de test (`test-a@gestion-test.fr`, `test-b@gestion-test.fr`) et suppriment leurs espaces à la fin.

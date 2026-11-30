@@ -28,7 +28,7 @@
 <link rel="apple-touch-startup-image" media="(device-width: 810px) and (device-height: 1080px) and (-webkit-device-pixel-ratio: 2) and (orientation: portrait)" href="demarrage-1620x2160.png">
 <link rel="icon" type="image/png" sizes="192x192" href="icon-192.png">
 <script src="supabase.js"></script>
-<script>window.APP_SUPABASE = {"url": "https://bcfcrqmpeyaoovluvhhn.supabase.co", "cle": "sb_publishable_23UtXl16W2EQ61M3In4R8A_wIEDNHDm", "vapid": "", "dropbox": ""}; window.APP_VERSION = {"id": "3e7298a", "date": "2026-11-30T13:50"};</script>
+<script>window.APP_SUPABASE = {"url": "https://bcfcrqmpeyaoovluvhhn.supabase.co", "cle": "sb_publishable_23UtXl16W2EQ61M3In4R8A_wIEDNHDm", "vapid": "", "dropbox": ""}; window.APP_VERSION = {"id": "172808e", "date": "2026-11-30T15:31"};</script>
 
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
@@ -1273,12 +1273,35 @@ async function chargerBanque(actualiser) {
 const normTxt = t => String(t || "").normalize("NFD").replace(/[\u0300-\u036f]/g, "").toUpperCase();
 const MOTS_VIDES = new Set(["M", "MME", "MR", "MLLE", "ET", "DE", "DU", "LA", "LE", "LES", "VIR", "INST", "SCI", "EXEMPLE"]);
 /* Quel locataire a fait ce virement ? (nom dans le libellé, ou mots choisis dans sa fiche) */
+const RX_CAF = / (CAF|CNAF|APL|ALS|ALF|ALLOCATIONS? (FAMILIALES?|LOGEMENT)) /;
+/* Virement de la CAF pour un locataire en versement direct : numéro d'allocataire, puis nom, puis le seul concerné */
+function bailCAFduVirement(op) {
+  const lib = " " + normTxt(op.libelle).replace(/[^A-Z0-9]+/g, " ") + " "; if (!RX_CAF.test(lib)) return null;
+  const C = S.baux.filter(b => b.caf && b.caf.direct && b.caf.debut && op.date.slice(0, 7) >= b.caf.debut); if (!C.length) return null;
+  const chiffres = lib.replace(/\D/g, ""), parNum = C.filter(b => { const n = String(b.caf.allocataire || "").replace(/\D/g, ""); return n.length >= 5 && chiffres.includes(n); });
+  if (parNum.length === 1) return parNum[0];
+  const parNom = C.filter(b => normTxt(b.nom).replace(/[^A-Z0-9]+/g, " ").split(" ").filter(m => m.length >= 3 && !MOTS_VIDES.has(m)).some(m => lib.includes(" " + m + " ")));
+  return parNom.length === 1 ? parNom[0] : C.length === 1 ? C[0] : null;
+}
+/* Le virement de la CAF paie la part CAF des mois en attente (le plus ancien d'abord) ; déjà saisi à la main : on relie */
+function imputerCAF(b, op, ids, soldes) {
+  const manuel = S.paiements.find(p => p.bailId === b.id && estPaieCAF(p) && (!p.tx || !ids.has(String(p.tx))) && Math.abs(+p.montant - op.montant) < 0.01 && Math.abs(daysBetween(P(p.date), P(op.date))) <= 15);
+  if (manuel) { if (manuel.tx && String(manuel.tx) !== String(op.tx_id)) manuel.txAutre = manuel.tx; manuel.tx = op.tx_id; return true; }
+  const L = echeancesBail(b, op.date.slice(0, 7)).filter(x => x.caf && x.caf.reste > 0.009); if (!L.length) return false;
+  let reste = r2(op.montant), dernier = null;
+  for (const x of L) { if (reste <= 0) break; const part = r2(Math.min(reste, x.caf.reste)); reste = r2(reste - part); dernier = { id: "tx" + op.tx_id + "-" + x.m, bailId: b.id, mois: x.m, montant: part, date: op.date, mode: "caf", tx: op.tx_id, lot: "tx" + op.tx_id }; S.paiements.push(dernier); }
+  if (reste > 0 && dernier) dernier.montant = r2(dernier.montant + reste); /* rappel de la CAF : couvre aussi la part du locataire de ce mois */
+  L.forEach(x => { const e = echeance(b, x.m); if (e && solde(e)) soldes.push([b.id, x.m]); });
+  return true;
+}
 function bailDuVirement(op) {
   const lib = " " + normTxt(op.libelle).replace(/[^A-Z0-9]+/g, " ") + " ";
   if (/ (CAUTION|DEPOT|GARANTIE) /.test(lib)) return null;
   const cands = S.baux.filter(b => {
+    if (b.caf && b.caf.direct && RX_CAF.test(lib)) return false; /* c'est la CAF, pas le locataire */
     if (b.motsBanque) return normTxt(b.motsBanque).split(/[,;]+/).map(x => x.trim()).filter(Boolean).some(m => lib.includes(" " + m.replace(/[^A-Z0-9]+/g, " ").trim() + " "));
     const mots = normTxt(b.nom).replace(/[^A-Z0-9]+/g, " ").split(" ").filter(m => m.length >= 3 && !MOTS_VIDES.has(m));
+    if (estTutelle(b)) { const t = normTxt(b.payeur.organisme || "").replace(/[^A-Z0-9]+/g, " ").split(" ").find(m => m.length >= 3 && !MOTS_VIDES.has(m)); if (t) mots.push(t); } /* virement de la tutelle (ex. UDAF) */
     return mots.length && mots.some(m => lib.includes(" " + m + " "));
   });
   return cands.length === 1 ? cands[0] : null;
@@ -1314,6 +1337,8 @@ function rapprocherBanque() {
   const lies = new Set(S.paiements.filter(p => p.tx).map(p => String(p.tx)));
   for (const op of BANQUE.ops.slice().sort((a, b) => a.date.localeCompare(b.date))) {
     if (!(op.montant > 0) || lies.has(op.tx_id) || moisClos(op.date)) continue;
+    const bc = bailCAFduVirement(op);
+    if (bc) { if (imputerCAF(bc, op, ids, soldes)) { lies.add(op.tx_id); n++; } continue; }
     const b = bailDuVirement(op); if (!b) continue;
     const debut = b.suiviDepuis || mk(P(b.dateEntree)); if (op.date.slice(0, 7) < debut || P(op.date) < P(b.dateEntree)) continue;
     // déjà saisi à la main ? même montant, à 12 jours près, pas encore relié à un virement
@@ -1341,9 +1366,9 @@ const quittanceAutoPossible = () => !!(S.sci.quittanceAuto && estProprio() && GM
 async function apresLoyersRecus() {
   const L = RECUS.map(([id, m]) => { const b = bail(id), e = b && echeance(b, m); return e && qAFaire(e) ? { b, m, e } : null; }).filter(Boolean); RECUS = [];
   if (!L.length) return;
-  const avec = L.filter(x => x.b.email), noms = L.map(x => nomCourt(x.b.nom)).join(", ");
+  const avec = L.filter(x => emailDe(x.b)), noms = L.map(x => nomCourt(x.b.nom)).join(", ");
   if (quittanceAutoPossible() && avec.length) {
-    let n = 0; for (const x of avec) { if (await envoyerQuittanceValidee(x.b.id, x.m, x.b.email, true)) n++; else break; }
+    let n = 0; for (const x of avec) { if (await envoyerQuittanceValidee(x.b.id, x.m, emailDe(x.b), true)) n++; else break; }
     const rate = avec.length - n, sans = L.length - avec.length;
     toast(n ? `🧾 ${n} quittance${n > 1 ? "s" : ""} envoyée${n > 1 ? "s" : ""} automatiquement (${avec.slice(0, n).map(x => nomCourt(x.b.nom)).join(", ")})${rate ? ` · ${rate} non envoyée${rate > 1 ? "s" : ""}` : ""}${sans ? ` · ${sans} sans e-mail` : ""}` : "🧾 Quittance automatique pas envoyée : vérifie ton Gmail (Réglages › Envoi des e-mails).");
     return;
@@ -2055,6 +2080,24 @@ function loyerAt(b, m) {
   const r = revs[revs.length - 1];
   return r ? { hc: +r.loyerHC, ch: +r.charges } : { hc: +b.loyerHC || 0, ch: +b.charges || 0 };
 }
+/* ================= Aide au logement versée directement par la CAF au bailleur (tiers payant) =================
+   b.caf = { direct, allocataire, debut: "AAAA-MM", aides: [{ depuis, montant (null = à confirmer) }], auPayeur: ["AAAA-MM"] }
+   La CAF paie le mois M au début du mois M+1 : sa part n'est pas en retard avant le 10 du mois M+1 ("en attente CAF", normal).
+   Un mois "versé au payeur" (transition) : la CAF a versé l'aide au locataire ou à sa tutelle, tout le loyer est dû par le payeur.
+   b.payeur = { type: "locataire" | "tutelle", organisme, email, contact } : qui paie la part du locataire (et reçoit les courriers). */
+const LIMITE_CAF = 10;
+const estPaieCAF = p => p && p.mode === "caf";
+function aideCAF(b, m) {
+  const c = b && b.caf; if (!c || !c.direct || !c.debut || m < c.debut || (c.auPayeur || []).includes(m)) return null;
+  const a = (c.aides || []).filter(x => x.depuis <= m).sort((x, y) => x.depuis.localeCompare(y.depuis)).pop();
+  return { montant: a && a.montant !== null && a.montant !== "" && a.montant !== undefined && +a.montant >= 0 ? +a.montant : null };
+}
+const limiteCAF = m => { const n = addM(m, 1); return new Date(+n.slice(0, 4), +n.slice(5, 7) - 1, LIMITE_CAF, 23, 59); };
+const estTutelle = b => !!(b && b.payeur && b.payeur.type === "tutelle");
+const payeurNom = b => estTutelle(b) ? (b.payeur.organisme || "la tutelle") : "le locataire";
+const emailDe = b => (estTutelle(b) && b.payeur.email) || (b && b.email) || "";
+/* Loyer entièrement réglé (part du locataire ET part de la CAF) : c'est là qu'on peut faire la quittance */
+const solde = e => e.statut === "paye" && !(e.caf && e.caf.reste > 0.009);
 /* Échéance d'un bail pour un mois donné (avec prorata d'entrée/sortie) */
 function echeance(b, m, ix) {
   const start = mk(P(b.dateEntree)), suivi = b.suiviDepuis || start;
@@ -2070,9 +2113,22 @@ function echeance(b, m, ix) {
   const dueDate = new Date(+m.slice(0, 4), +m.slice(5, 7) - 1, j);
   const pays = ix ? (ix.pay[m] || []) : S.paiements.filter(p => p.bailId === b.id && p.mois === m);
   const paye = r2(pays.reduce((s, p) => s + (+p.montant || 0), 0));
-  const reste = r2(Math.max(0, du - paye));
-  let statut;
-  if (du <= 0) statut = "paye";
+  let reste = r2(Math.max(0, du - paye));
+  let statut, caf = null, duLoc = du, payeLoc = paye;
+  const A = du > 0 ? aideCAF(b, m) : null;
+  if (A) {
+    /* versement direct CAF : deux parts, chacune son statut. Ce que l'un paie en trop couvre l'autre. */
+    const pC = r2(pays.filter(estPaieCAF).reduce((s, p) => s + (+p.montant || 0), 0)), pL = r2(paye - pC);
+    const partCAF = r2(Math.min(du, A.montant !== null ? A.montant : pC > 0 ? pC : Math.max(0, du - pL)));
+    duLoc = r2(du - partCAF); payeLoc = pL;
+    const resteCAF = r2(Math.max(0, partCAF - pC - Math.max(0, pL - duLoc))), lim = limiteCAF(m);
+    reste = r2(Math.max(0, duLoc - pL - Math.max(0, pC - partCAF)));
+    caf = { attendu: partCAF, paye: pC, reste: resteCAF, inconnu: A.montant === null, limite: lim, statut: resteCAF <= 0.009 ? "paye" : TODAY > lim ? "retard" : m > CUR ? "avenir" : "attente" };
+    if (duLoc <= 0.009 || reste <= 0.009) statut = "paye";
+    else if (TODAY > dueDate) statut = "retard";
+    else statut = pL > 0 ? "partiel" : "avenir";
+  }
+  else if (du <= 0) statut = "paye";
   else if (paye >= du - 0.009) statut = "paye";
   else if (TODAY > dueDate) statut = "retard";
   else statut = paye > 0 ? "partiel" : "avenir";
@@ -2080,7 +2136,7 @@ function echeance(b, m, ix) {
   if (reste > 0 && (statut === "retard" || statut === "partiel") && b.plan && +b.plan.mensualite > 0 && m <= planJusqua(b.plan)) statut = "etale";
   const retardJ = statut === "retard" ? daysBetween(dueDate, TODAY) : 0;
   const lastPay = pays.map(p => p.date).sort().pop();
-  return { b, m, hc, ch, extras, exT, du, paye, reste, statut, dueDate, retardJ, from, to, days, prorata: f < 1, lastPay, pays,
+  return { b, m, hc, ch, extras, exT, du, paye, reste, statut, dueDate, retardJ, from, to, days, prorata: f < 1, lastPay, pays, caf, duLoc, payeLoc, aidePayeur: !!(b.caf && (b.caf.auPayeur || []).includes(m)),
     quittance: S.quittances[b.id + "|" + m], relances: ix ? (ix.rel[m] || []) : S.relances.filter(r => r.bailId === b.id && r.mois === m) };
 }
 /* Mémoire de calcul : pendant un affichage, chaque calcul de loyers n'est fait qu'une fois (vidée à chaque modification) */
@@ -2172,11 +2228,12 @@ function verserSomme(bailId) {
       const b = bail(bailId); // relu ici : la synchro a pu remplacer la fiche pendant que la fenêtre était ouverte
       let reste = r2(+d.montant); if (!(reste > 0)) { toast("Le montant doit être supérieur à 0."); return false; }
       const lot = uid(), payes = [];
+      const rx = x => d.mode === "caf" && x.caf ? x.caf.reste : x.reste;
       for (const x of ordreImputation(b, d.date.slice(0, 7), addM(CUR, 12))) {
-        if (reste <= 0) break; if (x.reste <= 0) continue;
-        const part = r2(Math.min(reste, x.reste)); reste = r2(reste - part);
+        if (reste <= 0) break; if (rx(x) <= 0) continue;
+        const part = r2(Math.min(reste, rx(x))); reste = r2(reste - part);
         S.paiements.push({ id: uid(), bailId, mois: x.m, montant: part, date: d.date, mode: d.mode, lot });
-        if (part >= x.reste - 0.009) payes.push(x.m);
+        if (part >= rx(x) - 0.009) payes.push(x.m);
       }
       if (reste > 0) toast(`${eur(reste)} de trop : rien à rembourser au-delà de 12 mois d'avance.`);
       else if (d.etaler && poserPlan(b, +d.mens, d.debut)) toast(`${eur(d.montant)} enregistrés · reste étalé : ${eur(b.plan.mensualite)} par mois pendant ${Math.ceil(b.plan.dette / b.plan.mensualite - 1e-9)} mois`);
@@ -2201,7 +2258,7 @@ function docDemandeAssurance(bailId) {
   <p>Bonjour ${esc(prenomL)},</p><p>Comme chaque année, pouvez-vous nous envoyer l'<b>attestation d'${assTxt(b)}</b> ${estPro(b) ? "des locaux" : "du logement"} situé${estPro(b) ? "s" : ""} ${esc(adresseBien(bi))} ?</p>
   <p>C'est un document d'une page que votre assureur vous donne (souvent téléchargeable dans votre espace en ligne ou votre appli d'assurance). Une photo ou un PDF suffit.</p>
   <p class="small">${estPro(b) ? "Rappel : votre bail vous oblige à assurer les locaux (incendie, dégât des eaux, responsabilité civile)." : "Rappel : l'assurance contre les risques locatifs (incendie, dégât des eaux…) est obligatoire pour le locataire (loi n° 89-462 du 6 juillet 1989, article 7 g)."}</p><p>Merci d'avance,</p>${signature()}`;
-  showDoc(html, { titre: "Demande d'attestation d'assurance", fichier: `Demande-assurance-${slug(b.nom)}`, to: b.email, bailId: b.id,
+  showDoc(html, { titre: "Demande d'attestation d'assurance", fichier: `Demande-assurance-${slug(b.nom)}`, to: emailDe(b), bailId: b.id,
     email: { objet: `Votre attestation d'${assTxt(b)}`, corps: `Bonjour ${prenomL},\n\nComme chaque année, pouvez-vous nous envoyer l'attestation d'${assTxt(b)} ${estPro(b) ? "des locaux" : "du logement"} ? C'est une page que votre assureur vous donne (souvent dans votre espace en ligne). Une photo ou un PDF suffit, en réponse à ce message.\n\nMerci d'avance,\n${S.sci.gerant || ""}` } });
 }
 function assuranceRecue(bailId, dejaRangee) {
@@ -2230,7 +2287,7 @@ function docPointLocataire(bailId) {
     dette > 0 ? `Il reste ${eur(dette)} de retard à rattraper.` : "Vous n'avez aucun retard.",
     p && dette > 0 ? `Comme convenu, chaque mois vous payez ${eur(mensuel)} (${eur(loyer)} de loyer + ${eur(Math.min(p.mensualite, dette))} de rattrapage), avant le ${jour} du mois.` : "",
     fin ? `Si tout est payé à temps, le retard sera rattrapé en ${fm(fin)}.` : "", "", "Le détail est dans le document joint. Une question ? Répondez simplement à ce message.", "", "Bonne journée,", S.sci.gerant || ""].filter((x, i, a) => x !== "" || a[i - 1] !== "").join("\n");
-  showDoc(html, { titre: "Point sur le loyer", fichier: `Point-loyer-${slug(b.nom)}-${CUR}`, to: b.email, bailId: b.id, email: { objet: `Votre loyer : où vous en êtes (${fm(CUR)})`, corps },
+  showDoc(html, { titre: "Point sur le loyer", fichier: `Point-loyer-${slug(b.nom)}-${CUR}`, to: emailDe(b), bailId: b.id, email: { objet: `Votre loyer : où vous en êtes (${fm(CUR)})`, corps },
     onSent: () => { S.faits["pt-" + b.id + "-" + CUR] = iso(TODAY); }, sentLabel: "Déjà envoyé autrement" });
 }
 function docPlan(bailId) {
@@ -2244,11 +2301,12 @@ function docPlan(bailId) {
   <h2>Échéancier</h2><table><thead><tr><th>Mois</th><th class="right">Versement</th><th class="right">Reste dû après</th></tr></thead><tbody>${lignes.join("")}</tbody></table>
   <p>Si un versement ou un loyer courant n'est pas payé à sa date, et après une mise en demeure restée sans effet pendant 15 jours, la totalité de la somme restant due deviendra immédiatement exigible. Le bailleur conserve alors tous ses droits, notamment ceux prévus par la clause résolutoire du bail.</p>
   ${faitA()}<div class="sign"><div><b>Le bailleur</b><br>${esc(estPerso() ? S.sci.gerant || "" : S.sci.nom || "")}<br><span class="small">Signature</span></div><div><b>Le locataire</b><br>${esc(b.nom)}<br><span class="small">Signature précédée de « bon pour accord »</span></div></div>`;
-  showDoc(html, { titre: "Plan d'apurement", fichier: `Plan-apurement-${slug(b.nom)}`, to: b.email, bailId: b.id, email: { objet: "Plan de remboursement de votre dette locative", corps: `Bonjour,\n\nComme convenu, voici le plan de remboursement : ${eur(p.mensualite)} par mois en plus du loyer, à partir ${deM(p.debut)}, jusqu'à rembourser ${eur(p.dette)}. Merci de nous le retourner signé.\n\nBonne journée,\n${S.sci.gerant || ""}` } });
+  showDoc(html, { titre: "Plan d'apurement", fichier: `Plan-apurement-${slug(b.nom)}`, to: emailDe(b), bailId: b.id, email: { objet: "Plan de remboursement de votre dette locative", corps: `Bonjour,\n\nComme convenu, voici le plan de remboursement : ${eur(p.mensualite)} par mois en plus du loyer, à partir ${deM(p.debut)}, jusqu'à rembourser ${eur(p.dette)}. Merci de nous le retourner signé.\n\nBonne journée,\n${S.sci.gerant || ""}` } });
 }
 const toutesEcheances = (upTo = CUR) => S.baux.flatMap(b => echeancesBail(b, upTo));
 const STATUT = { paye: ["ok", "Payé"], partiel: ["warn", "Partiel"], retard: ["bad", "En retard"], avenir: ["warn", "À venir"], etale: ["warn", "Étalé"] };
-const pillStatut = e => { const [c, l] = STATUT[e.statut]; return `<span class="pill ${c}">${l}${e.statut === "retard" ? " · " + e.retardJ + " j" : ""}</span>`; };
+const pillStatut = e => { const [c, l] = STATUT[e.statut]; if (e.caf && !(e.duLoc > 0.009)) return pillCAF(e);
+  return `<span class="pill ${c}">${e.caf ? (estTutelle(e.b) ? "Tutelle : " : "Locataire : ") + l.toLowerCase() : l}${e.statut === "retard" ? " · " + e.retardJ + " j" : ""}</span>${e.caf ? pillCAF(e) : ""}`; };
 const fait = k => S.faits[k];
 
 /* ================= Indice de référence des loyers (IRL, INSEE, métropole) ================= */
@@ -2319,7 +2377,7 @@ function revInfo(b) {
 /* ================= Tâches automatiques ================= */
 /* Quittance utile ? (payé, pas envoyée, et pas marquée "pas besoin") */
 const qInutile = e => !!(e.b.sansQuittance || (S.faits || {})["qno-" + e.b.id + "|" + e.m]);
-const qAFaire = e => e.statut === "paye" && e.du > 0 && !e.quittance && !qInutile(e);
+const qAFaire = e => solde(e) && e.du > 0 && !e.quittance && !qInutile(e);
 function quittancePasBesoin(bid, m) {
   avecAnnuler(() => { S.faits = S.faits || {}; const l = bid ? [{ b: bail(bid), m }] : toutesEcheances().filter(qAFaire);
     l.forEach(e => S.faits["qno-" + e.b.id + "|" + e.m] = iso(TODAY)); save(); render();
@@ -2371,7 +2429,7 @@ function taches() {
     const niv = e.relances.length;
     add({ bailId: e.b.id, key: "imp-" + e.b.id + e.m, prio: e.retardJ > 10 || niv ? "urgent" : "soon", date: e.dueDate,
       t: `Loyer impayé : ${esc(e.b.nom)} — ${fm(e.m)}`,
-      d: `${esc(bienLabel(bien(e.b.bienId)))} · reste ${eur(e.reste)} · ${e.retardJ} jours de retard` + (niv ? ` · ${niv} relance(s) déjà envoyée(s)` : " · aucune relance envoyée"),
+      d: `${esc(bienLabel(bien(e.b.bienId)))} · reste ${eur(e.reste)}${e.caf ? ` (sa part, aide CAF déduite)` : ""}${estTutelle(e.b) ? ` · à demander à ${esc(e.b.payeur.organisme)}` : ""} · ${e.retardJ} jours de retard` + (niv ? ` · ${niv} relance(s) déjà envoyée(s)` : " · aucune relance envoyée"),
       acts: [["Relancer", `relance('${e.b.id}','${e.m}')`, "primary"], ["Saisir un paiement", `saisirPaiement('${e.b.id}','${e.m}')`]] });
   });
   const impayesParBail = {};
@@ -2386,7 +2444,18 @@ function taches() {
   ech.filter(qAFaire).forEach(e => {
     add({ bailId: e.b.id, key: "q-" + e.b.id + e.m, prio: "soon", date: e.dueDate, t: `Quittance à envoyer : ${esc(e.b.nom)} — ${fm(e.m)}`,
       d: `Loyer reçu${e.lastPay ? " le " + fds(e.lastPay) : ""} · ${eur(e.du)}`,
-      acts: [[peutEnvoyer() && e.b.email ? "Envoyer la quittance" : "Voir la quittance", peutEnvoyer() && e.b.email ? `envoyerQuittance('${e.b.id}','${e.m}')` : `quittance('${e.b.id}','${e.m}')`, "primary"], ["Pas besoin", `quittancePasBesoin('${e.b.id}','${e.m}')`, "ghost"]] });
+      acts: [[peutEnvoyer() && emailDe(e.b) ? "Envoyer la quittance" : "Voir la quittance", peutEnvoyer() && emailDe(e.b) ? `envoyerQuittance('${e.b.id}','${e.m}')` : `quittance('${e.b.id}','${e.m}')`, "primary"], ["Pas besoin", `quittancePasBesoin('${e.b.id}','${e.m}')`, "ghost"]] });
+  });
+  // 2b. Aide CAF versée au bailleur : retard de la CAF (après le 10 du mois suivant), montant à confirmer, impayé à signaler
+  S.baux.filter(b => b.caf && b.caf.direct).forEach(b => {
+    echeancesBail(b).filter(e => e.caf && e.caf.statut === "retard").forEach(e => add({ bailId: b.id, key: "cafr-" + b.id + e.m, prio: "soon", date: e.caf.limite, t: `CAF : aide ${deM(e.m)} pas reçue (${esc(b.nom)})`,
+      d: `${e.caf.inconnu ? "L'aide (montant à confirmer) était attendue" : eur(e.caf.reste) + " attendus"} avant le 10 ${moisCAF(e.m)}. Ce n'est pas un retard du locataire. Regarde ton espace partenaire CAF ou appelle-la.`,
+      acts: [["✓ La CAF a payé", `encaisserCAF('${b.id}','${e.m}')`, "primary"], ["Espace partenaire ↗", "window.open('https://www.caf.fr/partenaires','_blank','noopener')"]] }));
+    if (isActive(b) && [CUR, addM(CUR, 1)].some(m => { const a = aideCAF(b, m); return a && a.montant === null; })) add({ bailId: b.id, key: "cafm-" + b.id + CUR, prio: "info", date: TODAY, t: `Montant de l'aide CAF à confirmer : ${esc(b.nom)}`,
+      d: "En attendant, ce que le locataire ne paie pas est compté comme attendu de la CAF. Note le montant dès que tu le connais (courrier de la CAF ou 1er versement).", acts: [["Saisir le montant", `nouveauMontantCAF('${b.id}')`, "primary"]] });
+    const L = moisImpayesLoc(b), k = "caf-imp-" + b.id + "-" + (L[0] ? L[0].m : "");
+    if (L.length >= 2 && !fait(k)) add({ bailId: b.id, key: k, prio: "urgent", date: TODAY, done: true, t: `Signaler l'impayé à la CAF : ${esc(b.nom)}`,
+      d: `Sa part n'est pas payée depuis ${L.length} mois (${eur(r2(L.reduce((s, e) => s + e.reste, 0)))}). Obligatoire quand la CAF te verse l'aide : sinon elle peut te demander de la rembourser.`, acts: [["Préparer le signalement", `signalerImpayeCAF('${b.id}')`, "primary"]] });
   });
   // 3. Loyers attendus sous 7 jours
   ech.filter(e => e.statut === "avenir" || e.statut === "partiel").filter(e => daysBetween(TODAY, e.dueDate) <= 7).forEach(e => {
@@ -2564,7 +2633,7 @@ function docTeom(taxeId, bailId) {
   <p>Vous avez occupé le logement du ${fd(p.du)} au ${fd(p.au)}, soit ${p.jours} jours sur ${daysBetween(new Date(t.annee, 0, 1), new Date(t.annee, 11, 31)) + 1}. Votre part est donc de :</p>
   <table><tbody><tr><td>Taxe d'ordures ménagères ${t.annee}</td><td class="right">${eur(p.teomLot ?? t.teom)}</td></tr><tr><td>Calcul</td><td class="right">${eur(p.teomLot ?? t.teom)} × ${p.jours} / ${daysBetween(new Date(t.annee, 0, 1), new Date(t.annee, 11, 31)) + 1} jours</td></tr><tr><td><b>À régler</b></td><td class="right"><b>${eur(p.montant)}</b></td></tr></tbody></table>
   <p>Merci de nous régler cette somme${S.sci.iban ? " par virement sur le compte " + esc(S.sci.iban) : ""}. L'avis de taxe foncière est à votre disposition sur simple demande.</p><p>Veuillez agréer, Madame, Monsieur, nos salutations distinguées.</p>${signature()}`;
-  showDoc(html, { titre: "Ordures ménagères " + t.annee, fichier: `TEOM-${t.annee}-${slug(b.nom)}`, to: b.email, bailId: b.id,
+  showDoc(html, { titre: "Ordures ménagères " + t.annee, fichier: `TEOM-${t.annee}-${slug(b.nom)}`, to: emailDe(b), bailId: b.id,
     email: { objet: `Taxe d'ordures ménagères ${t.annee}`, corps: `Bonjour,\n\nVous trouverez ci-joint le calcul de votre part de la taxe d'ordures ménagères ${t.annee} : ${eur(p.montant)} (${p.jours} jours dans le logement).\n\nMerci et bonne journée,\n${S.sci.gerant || ""}` },
     onSent: () => { p.demandeLe = iso(TODAY); }, sentLabel: "Déjà demandée autrement" });
 }
@@ -2648,7 +2717,7 @@ function docAvenantOpen(bailId, i) {
   <h2>Article 3 – Le reste du bail</h2><p>Toutes les autres clauses du bail restent inchangées.</p>
   ${faitA()}<p>En deux exemplaires.</p><div class="sign"><div><b>Le bailleur</b><br>${esc(estPerso() ? S.sci.gerant || "" : S.sci.nom || "")}<br><span class="small">Signature précédée de « lu et approuvé »</span></div><div><b>Le locataire</b><br>${esc(b.nom)}<br><span class="small">Signature précédée de « lu et approuvé »</span></div></div>`;
   const prenomL = String(nomCourt(b.nom)).split(/\s+/)[0];
-  showDoc(html.replace(/« lu et approuvé »/g, '"lu et approuvé"'), { titre: `Avenant n° ${r.num}`, fichier: `Avenant-${r.num}-${slug(b.nom)}-${r.depuis}`, to: b.email, bailId: b.id,
+  showDoc(html.replace(/« lu et approuvé »/g, '"lu et approuvé"'), { titre: `Avenant n° ${r.num}`, fichier: `Avenant-${r.num}-${slug(b.nom)}-${r.depuis}`, to: emailDe(b), bailId: b.id,
     email: { objet: "Avenant à votre bail", corps: `Bonjour ${prenomL},\n\nComme convenu, voici l'avenant à votre bail. À partir du loyer ${deM(r.depuis)}, vous paierez ${eur(apres)} par mois (${eur(r.loyerHC)} de loyer + ${eur(r.charges)} de charges).\n\nMerci de le signer avec la mention "lu et approuvé" et de nous le renvoyer (une photo suffit).\n\nBonne journée,\n${S.sci.gerant || ""}` } });
 }
 
@@ -3200,11 +3269,15 @@ function carteLocataire(b) {
       : `<button class="primary" onclick="encaisser('${b.id}','${retards[0].m}')">✓ A payé</button><button onclick="relance('${b.id}','${retards[0].m}')">✉ Relancer</button>${tot > 0 ? `<button class="ghost" onclick="editPlan('${b.id}')">Étaler</button>` : ""}`;
   }
   else if (!e) { etat = "Pas de loyer ce mois-ci"; cls = "info"; dot = "info"; }
+  else if (e.statut === "paye" && e.caf && e.caf.reste > 0.009) {
+    const r = e.caf.statut === "retard"; etat = `${e.duLoc > 0.009 ? `Part ${estTutelle(b) ? "tutelle" : "locataire"} payée · ` : ""}${texteCAF(e)}`; cls = r ? "warn" : "ok"; dot = r ? "warn" : "info"; montant = eur(e.caf.reste);
+    act = `<button class="${r ? "primary" : ""}" onclick="encaisserCAF('${b.id}','${CUR}')">✓ La CAF a payé</button>`;
+  }
   else if (e.statut === "paye") {
     dot = "ok"; cls = "ok";
     if (e.quittance || !(e.du > 0)) etat = "Payé · quittance envoyée";
     else if (qInutile(e)) etat = "Payé";
-    else { etat = "Payé · quittance à envoyer"; act = (peutEnvoyer() && b.email ? `<button class="primary" onclick="envoyerQuittance('${b.id}','${CUR}')">📄 Envoyer la quittance</button>` : `<button onclick="quittance('${b.id}','${CUR}')">📄 Voir la quittance</button>`) + `<button class="ghost" onclick="quittancePasBesoin('${b.id}','${CUR}')">Pas besoin</button>`; }
+    else { etat = "Payé · quittance à envoyer"; act = (peutEnvoyer() && emailDe(b) ? `<button class="primary" onclick="envoyerQuittance('${b.id}','${CUR}')">📄 Envoyer la quittance</button>` : `<button onclick="quittance('${b.id}','${CUR}')">📄 Voir la quittance</button>`) + `<button class="ghost" onclick="quittancePasBesoin('${b.id}','${CUR}')">Pas besoin</button>`; }
   } else if (e.statut === "partiel") { etat = `A payé ${eur(e.paye)} sur ${eur(e.du)} · il manque`; cls = "warn"; dot = "warn"; montant = eur(e.reste); act = `<button class="primary" onclick="encaisser('${b.id}','${CUR}')">✓ Le reste est arrivé</button><button onclick="editPlan('${b.id}')">Étaler le reste</button>`; }
   else { etat = `Attendu le ${fds(e.dueDate)}`; cls = "warn"; dot = "warn"; montant = eur(e.reste); act = `<button class="primary" onclick="encaisser('${b.id}','${CUR}')">✓ A payé</button><button class="ghost" onclick="saisirPaiement('${b.id}','${CUR}')">Autre montant</button>`; }
   return `<article class="tile ${cls}">
@@ -3218,7 +3291,7 @@ function pageAccueil(T) {
   const actifs = S.baux.filter(b => isActive(b) || P(b.dateEntree) > TODAY).sort((a, b) => a.nom.localeCompare(b.nom));
   const vides = logements().filter(bi => !bailActifDuBien(bi.id) && !S.baux.some(b => b.bienId === bi.id && P(b.dateEntree) > TODAY));
   const anciens = S.baux.filter(b => b.dateSortie && P(b.dateSortie) < TODAY).sort((a, b) => b.dateSortie.localeCompare(a.dateSortie));
-  const mois = S.baux.map(b => echeance(b, CUR)).filter(Boolean), recus = mois.filter(e => e.statut === "paye").length;
+  const mois = S.baux.map(b => echeance(b, CUR)).filter(Boolean), cafAtt = mois.filter(e => e.statut === "paye" && e.caf && e.caf.reste > 0.009).length, recus = mois.filter(e => e.statut === "paye").length - cafAtt;
   const items = aFaireCourt(T), vis = items.slice(0, 3);
   const attendu = mois.reduce((t, e) => t + e.du, 0), encaisse = mois.reduce((t, e) => t + Math.min(e.paye, e.du), 0);
   const enRetard = mois.filter(e => e.statut === "retard").length, etales = mois.filter(e => e.statut === "etale").length, pct = attendu ? Math.round(encaisse / attendu * 100) : 0;
@@ -3230,7 +3303,7 @@ function pageAccueil(T) {
     <p class="hero-amount">${eur(encaisse)} <small>/ ${eur(attendu)}</small></p>
     <div class="hero-bar" role="progressbar" aria-valuenow="${pct}" aria-valuemin="0" aria-valuemax="100" aria-label="${pct} % encaissés"><i style="width:${pct}%"></i></div>
     <div class="hero-foot">
-      <div class="hero-stats"><span><i class="dot ok"></i><b>${recus}</b> payé${recus > 1 ? "s" : ""}</span><span><i class="dot warn"></i><b>${mois.length - recus - enRetard - etales}</b> attendu${mois.length - recus - enRetard - etales > 1 ? "s" : ""}</span>${etales ? `<span><i class="dot info"></i><b>${etales}</b> étalé${etales > 1 ? "s" : ""}</span>` : ""}<span><i class="dot bad"></i><b>${enRetard}</b> en retard</span></div>
+      <div class="hero-stats"><span><i class="dot ok"></i><b>${recus}</b> payé${recus > 1 ? "s" : ""}</span><span><i class="dot warn"></i><b>${mois.length - recus - cafAtt - enRetard - etales}</b> attendu${mois.length - recus - cafAtt - enRetard - etales > 1 ? "s" : ""}</span>${cafAtt ? `<span><i class="dot info"></i><b>${cafAtt}</b> attente CAF</span>` : ""}${etales ? `<span><i class="dot info"></i><b>${etales}</b> étalé${etales > 1 ? "s" : ""}</span>` : ""}<span><i class="dot bad"></i><b>${enRetard}</b> en retard</span></div>
       <button class="cta" onclick="lancerPoint()">⚡ Faire le point</button>
     </div>
   </section>
@@ -3429,7 +3502,7 @@ function docEdl(id) {
   ${e.remarques ? `<h2>Remarques</h2><p>${nl2br(e.remarques)}</p>` : ""}
   <p class="small">${e.type === "entree" ? "Le locataire peut demander à compléter cet état des lieux dans les 10 jours suivant sa signature, et pendant le premier mois de la période de chauffe pour les éléments de chauffage." : "La comparaison avec l'état des lieux d'entrée sert à établir les éventuelles retenues sur le dépôt de garantie, hors usure normale."}</p>
   ${faitA(P(e.date) || TODAY)}<div class="sign"><div><b>Le bailleur</b><br><span class="small">Signature</span></div><div><b>Le(s) locataire(s)</b><br><span class="small">Signature précédée de « lu et approuvé »</span></div></div>`;
-  showDoc(html, { titre: `État des lieux ${e.type === "entree" ? "d'entrée" : "de sortie"}`, fichier: `EDL-${e.type}-${slug(b.nom || "")}-${e.date}`, to: b.email, bailId: b.id, photos,
+  showDoc(html, { titre: `État des lieux ${e.type === "entree" ? "d'entrée" : "de sortie"}`, fichier: `EDL-${e.type}-${slug(b.nom || "")}-${e.date}`, to: emailDe(b), bailId: b.id, photos,
     email: { objet: `État des lieux ${e.type === "entree" ? "d'entrée" : "de sortie"}`, corps: `Bonjour,\n\nVoici l'état des lieux ${e.type === "entree" ? "d'entrée" : "de sortie"} du ${fd(e.date)}, avec les photos.\n\nBonne journée,\n${S.sci.gerant || ""}` } });
 }
 /* ================= Fiche d'un bien et ses documents ================= */
@@ -4004,10 +4077,10 @@ function pageBail(id) {
   return `<div><a class="back" href="#locataires">← Accueil</a>
   <div class="profil">${avatar(b.nom)}<div><h1>${esc(b.nom)}</h1><p>${esc(bienLabel(bi))} · ${esc(adresseBien(bi))}</p></div></div></div>
   <div class="contacts">${b.tel ? `<a class="chip" href="tel:${esc(b.tel.replace(/\s/g, ""))}">📞 ${esc(b.tel)}</a>` : ""}${b.email ? `<button class="chip" onclick="copierTexte('${esc(b.email)}')">✉️ ${esc(b.email)}</button>` : `<button class="chip" onclick="editBail('${b.id}')">✉️ Ajouter l'e-mail</button>`}</div>
-  <div class="row"><button class="primary" onclick="documentsPour('${b.id}')">📄 Documents</button><button onclick="editBail('${b.id}')">Modifier</button>${menuPlus([estPro(b) ? null : ["📝 Générer le bail", `docBailOpen('${b.id}')`], ["📈 Réviser le loyer", `revision('${b.id}')`], ["✍️ Avenant au bail", `avenant('${b.id}')`], ["🔑 Il s'en va (départ)", `finBail('${b.id}')`], !LECTURE && b.typeBail !== "mobilite" && b.typeBail !== "etudiant" ? [estPro(b) ? "📤 Lui donner congé" : "📤 Lui donner congé (vente, reprise)", `congeBailleur('${b.id}')`] : null, SB && !LECTURE ? ["🔗 Son espace locataire", `ouvrirPortail('${b.id}')`] : null, S.sci.relanceAuto && !LECTURE ? [b.sansRelanceAuto ? "🔔 Remettre les relances automatiques" : "🔕 Pas de relance automatique pour lui", `basculerRelanceBail('${b.id}')`] : null])}</div>
+  <div class="row"><button class="primary" onclick="documentsPour('${b.id}')">📄 Documents</button><button onclick="editBail('${b.id}')">Modifier</button>${menuPlus([estPro(b) ? null : ["📝 Générer le bail", `docBailOpen('${b.id}')`], ["📈 Réviser le loyer", `revision('${b.id}')`], ["🏛 Aide CAF / tutelle", `editCAF('${b.id}')`], ["✍️ Avenant au bail", `avenant('${b.id}')`], ["🔑 Il s'en va (départ)", `finBail('${b.id}')`], !LECTURE && b.typeBail !== "mobilite" && b.typeBail !== "etudiant" ? [estPro(b) ? "📤 Lui donner congé" : "📤 Lui donner congé (vente, reprise)", `congeBailleur('${b.id}')`] : null, SB && !LECTURE ? ["🔗 Son espace locataire", `ouvrirPortail('${b.id}')`] : null, S.sci.relanceAuto && !LECTURE ? [b.sansRelanceAuto ? "🔔 Remettre les relances automatiques" : "🔕 Pas de relance automatique pour lui", `basculerRelanceBail('${b.id}')`] : null])}</div>
   <div class="kpis">
     <div class="kpi"><span>Loyer actuel</span><b>${eur(l.hc + l.ch)}</b><small>${eur(l.hc)} + ${eur(l.ch)} de charges</small></div>
-    ${(() => { const pe = planEtat(b), suit = pe && !pe.fait && pe.ok; return `<div class="kpi ${dette && !suit ? "bad" : ""}"><span>Doit</span><b>${eur(dette)}</b><small>${!dette ? "rien, tout est payé" : suit ? "étalé, il suit l'accord" : "loyers en retard"}</small></div>`; })()}
+    ${(() => { const pe = planEtat(b), suit = pe && !pe.fait && pe.ok; return `<div class="kpi ${dette && !suit ? "bad" : ""}"><span>Doit</span><b>${eur(dette)}</b><small>${!dette ? (b.caf && b.caf.direct ? "rien (sa part, aide CAF déduite)" : "rien, tout est payé") : suit ? "étalé, il suit l'accord" : b.caf && b.caf.direct ? "sa part en retard (sans la CAF)" : "loyers en retard"}</small></div>`; })()}
   </div>
   ${(() => { const p = planEtat(b);
     if (!dette && !p) return "";
@@ -4017,6 +4090,7 @@ function pageBail(id) {
         <p class="note">Rattrapé : <b>${eur(Math.max(0, r2(b.plan.dette - p.dette)))}</b> sur ${eur(b.plan.dette)} · reste <b>${eur(p.dette)}</b>${p.fait ? "" : p.ok ? " · ✅ il suit l'accord" : ` · ⚠️ en retard sur l'accord de ${eur(p.manque)}`}</p>`
       : `<p>Il doit <b>${eur(dette)}</b>. S'il ne peut pas tout payer d'un coup, étale-le : il paie son loyer, plus une petite somme chaque mois.</p>`}
       <div class="row"><button class="primary" onclick="verserSomme('${b.id}')">Il a versé une somme</button><button onclick="editPlan('${b.id}')">${p ? "Modifier l'étalement" : "Étaler"}</button>${p ? `<button class="ghost" onclick="docPlan('${b.id}')">Accord à signer</button>` : ""}<button class="ghost" onclick="docPointLocataire('${b.id}')">📩 Point au locataire</button></div></section>`; })()}
+  ${sectionCAF(b)}
   ${(() => { const T = taches().filter(t => t.bailId === b.id).map(t => { const n = esc(b.nom); let tt = t.t.split(" : " + n).join("").split(n + " : ").join("").split(" de " + n).join("").split(" à " + n).join("").split(n).join("").replace(/\s+:\s*$/, "").trim(); tt = tt.charAt(0).toUpperCase() + tt.slice(1); return { ...t, t: tt, acts: (t.acts || []).filter(a => !/go\('bail-/.test(a[1])) }; }); return T.length ? `<section class="tasks"><h2 class="sec">À faire pour ${prenom(b.nom)}</h2>${T.map(taskHtml).join("")}</section>` : ""; })()}
   ${parcoursBail(b)}
   <div class="stack">
@@ -4035,6 +4109,7 @@ function pageBail(id) {
       <dt>Type</dt><dd>${esc(TYPES_BAIL[b.typeBail] || "")}</dd><dt>Paiement le</dt><dd>${esc(b.jourPaiement || 1)} du mois</dd>
       <dt>Charges</dt><dd>${b.chargesMode === "forfait" ? "forfait" + cq("forfait") : "provision + régul. annuelle" + cq("provision")}</dd>
       <dt>Indice ${indiceDe(b)}${cq(indiceDe(b) === "IRL" ? "irl" : "ilc")}</dt><dd>${esc(b.irlTrimestre || "—")} ${b.irlValeur ? "= " + fmtIrl(b.irlValeur) : ""}</dd>
+      ${estTutelle(b) ? `<dt>Payé par</dt><dd>${esc(b.payeur.organisme)}${b.payeur.email ? " · " + esc(b.payeur.email) : ""}</dd>` : ""}${b.caf && b.caf.direct ? `<dt>Aide CAF</dt><dd>versée à la SCI depuis ${fm(b.caf.debut)}${b.caf.allocataire ? " · n° " + esc(b.caf.allocataire) : ""}</dd>` : ""}
       <dt>Garant${cq("garant")}</dt><dd>${esc(b.garantNom || "—")}</dd><dt>Assurance jusqu'au</dt><dd>${b.assuranceFin ? fds(b.assuranceFin) : "—"}</dd>
     </dl>${b.notes ? `<p class="note">${nl2br(b.notes)}</p>` : ""}</div>
     ${(b.revisions || []).length ? `<h3 style="margin-top:14px">Révisions et avenants</h3><ul class="note">${b.revisions.map((r, i) => r.type === "avenant" ? `<li>${fm(r.depuis)} : avenant n° ${r.num}, ${eur(r.loyerHC)} + ${eur(r.charges)} de charges <button class="small ghost" onclick="docAvenantOpen('${b.id}',${i})">Avenant</button></li>` : `<li>${fm(r.depuis)} : ${eur(r.loyerHC)} HC (IRL ${esc(r.trimestre)} ${esc(r.irlNouveau)}) <button class="small ghost" onclick="docRevisionOpen('${b.id}',${i})">Courrier</button></li>`).join("")}</ul>` : ""}
@@ -4056,6 +4131,7 @@ function prochainsMois(b) {
     else if (prec && (l.hc !== prec.hc || l.ch !== prec.ch)) notes.push("changement");
     if (rv && rv.statut === "pret" && moisEffet(iso(rv.anniv > TODAY ? rv.anniv : TODAY)) === m) notes.push(`révision possible : ${eur(rv.nouveau)} HC`);
     if (e.prorata) notes.push(`prorata ${e.to - e.from + 1} j`);
+    if (e.caf) notes.push(e.caf.inconnu ? "dont aide CAF à confirmer" : `dont ${eur(e.caf.attendu)} de la CAF (versés début ${moisCAF(m)})`); else if (e.aidePayeur) notes.push(`aide versée à ${payeurNom(b)}`);
     const deja = m === CUR ? e.paye : 0;
     L.push({ m, total: r2(e.du + ratt), hc: e.hc, ch: e.ch, notes, deja, statut: m === CUR ? e.statut : "" });
     prec = l;
@@ -4066,17 +4142,124 @@ function prochainsMois(b) {
     <p class="note">Calculé avec le bail, les avenants, les révisions et l'étalement en cours. Pratique pour répondre à "je dois combien le mois prochain ?".</p></details>`;
 }
 function actionsEcheance(e) {
-  const a = [], mail = peutEnvoyer() && e.b.email;
+  const a = [], mail = peutEnvoyer() && emailDe(e.b);
+  if (e.caf && e.caf.reste > 0.009 && e.caf.statut !== "avenir") a.push(`<button class="small ${e.statut === "paye" ? "primary" : ""}" onclick="encaisserCAF('${e.b.id}','${e.m}')">✓ CAF a payé</button>`);
   if (e.statut !== "paye") a.push(`<button class="small primary" onclick="encaisser('${e.b.id}','${e.m}')">A payé</button>`, `<button class="small" onclick="saisirPaiement('${e.b.id}','${e.m}')">Autre montant…</button>`);
-  if (e.statut === "paye" && e.du > 0 && !e.quittance && qInutile(e)) a.push(`<button class="small ghost" onclick="quittance('${e.b.id}','${e.m}')">Quittance</button>`);
-  else if (e.statut === "paye" && e.du > 0) a.push(!e.quittance && mail ? `<button class="small primary" onclick="envoyerQuittance('${e.b.id}','${e.m}')">Envoyer la quittance</button><button class="small ghost" onclick="quittance('${e.b.id}','${e.m}')">Voir</button>` : `<button class="small ${e.quittance ? "" : "primary"}" onclick="quittance('${e.b.id}','${e.m}')">Quittance</button>`);
-  if (e.paye > 0 && e.statut !== "paye") a.push(`<button class="small" onclick="quittance('${e.b.id}','${e.m}')">Reçu partiel</button>`);
+  if (solde(e) && e.du > 0 && !e.quittance && qInutile(e)) a.push(`<button class="small ghost" onclick="quittance('${e.b.id}','${e.m}')">Quittance</button>`);
+  else if (solde(e) && e.du > 0) a.push(!e.quittance && mail ? `<button class="small primary" onclick="envoyerQuittance('${e.b.id}','${e.m}')">Envoyer la quittance</button><button class="small ghost" onclick="quittance('${e.b.id}','${e.m}')">Voir</button>` : `<button class="small ${e.quittance ? "" : "primary"}" onclick="quittance('${e.b.id}','${e.m}')">Quittance</button>`);
+  if (e.paye > 0 && !solde(e)) a.push(`<button class="small" onclick="quittance('${e.b.id}','${e.m}')">Reçu partiel</button>`);
   if (e.statut === "retard") a.push(`<button class="small danger" onclick="relance('${e.b.id}','${e.m}')">Relancer</button>`);
   if (e.statut === "avenir") a.push(`<button class="small ghost" onclick="avis('${e.b.id}','${e.m}')">Avis</button>`);
   if (e.pays.length) a.push(`<button class="small ghost" title="Annuler le dernier paiement" aria-label="Annuler le dernier paiement" onclick="annulerPaiement('${e.b.id}','${e.m}')">↺</button>`);
   return a.join("");
 }
 
+/* ================= Aide CAF versée au bailleur, tutelle : fiche, réglages, paiements, signalement ================= */
+const moisCAF = m => fm(addM(m, 1)); /* mois où la CAF verse l'aide du mois m */
+/* La part CAF d'un mois, en mots simples */
+function texteCAF(e) {
+  const c = e.caf; if (!c) return "";
+  const mt = c.inconnu ? ": montant à confirmer," : eur(c.attendu) + " :";
+  if (c.statut === "paye") return `CAF ${eur(c.paye)} reçue`;
+  if (c.statut === "retard") return `CAF ${mt} en retard (attendue avant le 10 ${moisCAF(e.m)})`;
+  if (c.statut === "avenir") return `CAF ${mt} versée début ${moisCAF(e.m)}`;
+  return `CAF ${mt} en attente, normal jusqu'au 10 ${moisCAF(e.m)}`;
+}
+const pillCAF = e => { const c = e.caf; if (!c || !(c.attendu > 0 || c.reste > 0)) return "";
+  return c.statut === "paye" ? `<span class="pill ok">CAF reçue</span>` : c.statut === "retard" ? `<span class="pill warn">Retard CAF</span>` : `<span class="pill info">${c.statut === "avenir" ? "CAF à venir" : "En attente CAF"}</span>`; };
+/* Mois du locataire en retard (sa part seulement) */
+const moisImpayesLoc = b => echeancesBail(b).filter(e => e.statut === "retard" && e.reste > 0.009);
+function sectionCAF(b) {
+  const c = b.caf, tut = estTutelle(b);
+  if (!(c && c.direct) && !tut && !(c && (c.auPayeur || []).length)) return "";
+  const e = echeance(b, CUR), Ep = echeance(b, addM(CUR, -1)), A = aideCAF(b, CUR) || aideCAF(b, addM(CUR, 1)) || (c && c.debut ? aideCAF(b, c.debut) : null);
+  const enAttente = echeancesBail(b).filter(x => x.caf && x.caf.reste > 0.009 && x.caf.statut !== "avenir");
+  const recuInconnu = echeancesBail(b).filter(x => x.caf && x.caf.inconnu && x.caf.paye > 0).pop();
+  const lignes = [];
+  if (tut) lignes.push(`<li><span class="tx"><b>Payé par ${esc(b.payeur.organisme || "la tutelle")}</b><small>${[b.payeur.contact, b.payeur.email].filter(Boolean).map(esc).join(" · ") || "ajoute son e-mail"} · quittances et courriers partent à cette adresse</small></span></li>`);
+  if (c && c.direct) lignes.push(`<li><span class="tx"><b>CAF : ${A && A.montant !== null ? eur(A.montant) + " par mois" : "montant à confirmer"}</b><small>versée à la SCI depuis le loyer ${deM(c.debut)} (payé début ${moisCAF(c.debut)})${c.allocataire ? " · allocataire " + esc(c.allocataire) : ""}${S.sci.cafTiers ? " · tiers SCI " + esc(S.sci.cafTiers) : ""}</small></span></li>`);
+  [Ep, e].filter(x => x && x.caf).forEach(x => lignes.push(`<li><span class="tx"><span style="text-transform:capitalize">${fm(x.m)}</span><small>${x.duLoc > 0.009 ? `part ${tut ? "tutelle" : "locataire"} ${eur(x.duLoc)} : ${x.statut === "paye" ? "payée" : x.statut === "retard" ? "en retard" : "à payer"} · ` : ""}${texteCAF(x)}</small></span>${pillCAF(x)}</li>`));
+  (c && c.auPayeur || []).filter(m => m >= addM(CUR, -6)).forEach(m => lignes.push(`<li><span class="tx"><span style="text-transform:capitalize">${fm(m)}</span><small>aide versée à ${esc(payeurNom(b))} : tout le loyer est dû par ${esc(payeurNom(b))}</small></span><button class="small ghost" onclick="moisAuPayeur('${b.id}','${m}')">Annuler</button></li>`));
+  return `<section class="card caf" id="caf"><h2>🏛 Aide au logement${tut ? " et tutelle" : ""}${cq("caf")}</h2>
+    <ul class="todo plat">${lignes.join("")}</ul>
+    ${recuInconnu ? `<div class="banner q-banner"><span>La CAF a versé <b>${eur(recuInconnu.caf.paye)}</b> pour ${fm(recuInconnu.m)}. C'est le montant de l'aide ?</span><button class="small primary" onclick="confirmerMontantCAF('${b.id}','${recuInconnu.m}',${recuInconnu.caf.paye})">Oui, ${eur(recuInconnu.caf.paye)} par mois</button></div>` : ""}
+    <div class="row">${enAttente.length ? `<button class="primary" onclick="encaisserCAF('${b.id}','${enAttente[0].m}')">✓ La CAF a payé ${fm(enAttente[0].m)}</button>` : ""}${c && c.direct ? `<button onclick="nouveauMontantCAF('${b.id}')">Nouveau montant</button>` : ""}<button class="${enAttente.length ? "ghost" : ""}" onclick="editCAF('${b.id}')">Modifier</button>${c && c.direct ? `<button class="ghost" onclick="moisAuPayeur('${b.id}')">Un mois versé ${tut ? "à la tutelle" : "au locataire"}</button>` : ""}</div>
+    <details class="pli-mini"><summary>Pourquoi ?</summary><p class="note">La CAF verse l'aide du mois au début du mois suivant. Jusqu'au 10, c'est normal qu'elle ne soit pas arrivée : ce n'est pas un retard du locataire. Seule sa part à lui compte dans ce qu'il doit. Si sa part n'est pas payée pendant 2 mois, tu dois le signaler à la CAF (l'appli te le dira).</p></details></section>`;
+}
+function bascCAF(f) { const on = f.direct.checked, t = f.payeurType.value === "tutelle"; f.querySelectorAll(".caf-c").forEach(x => x.hidden = !on); f.querySelectorAll(".tut-c").forEach(x => x.hidden = !t); }
+function editCAF(bailId) {
+  const b = bail(bailId); if (!b) return;
+  const c = b.caf || {}, p = b.payeur || { type: "locataire" }, premier = !(c.aides || []).length;
+  modal(`Aide CAF et payeur — ${esc(b.nom)}`, `
+    ${sel("Qui paie le loyer (sa part) ?", "payeurType", p.type || "locataire", [["locataire", "Le locataire lui-même"], ["tutelle", "Une tutelle ou curatelle (UDAF, ATI…)"]], "full", 'onchange="bascCAF(this.form)"')}
+    <div class="full f tut-c" ${p.type === "tutelle" ? "" : "hidden"}>${fld("Organisme", "organisme", p.organisme || "", "text", "full", 'placeholder="UDAF de la Manche"')}${fld("E-mail de la tutelle", "temail", p.email || "", "email")}${fld("Interlocuteur", "contact", p.contact || "", "text")}<p class="full note">Les quittances, avis et relances partiront à cette adresse.</p></div>
+    <label class="fl chk full"><input type="checkbox" name="direct" ${c.direct ? "checked" : ""} onchange="bascCAF(this.form)"> La CAF verse l'aide au logement directement à la SCI</label>
+    <div class="full f caf-c" ${c.direct ? "" : "hidden"}>
+      ${fld("Numéro d'allocataire", "allocataire", c.allocataire || "", "text")}${fld("À partir du loyer de", "debut", c.debut || CUR, "month")}
+      ${premier ? fld("Montant de l'aide par mois (€)", "montant", "", "number", "", 'placeholder="vide = à confirmer"') : `<p class="full note">Montant : touche "Nouveau montant" sur la fiche pour le changer à partir d'un mois.</p>`}
+      ${fld(estPerso() ? "Ton numéro de tiers CAF (bailleur)" : "Numéro de tiers CAF de la SCI", "tiers", S.sci.cafTiers || "", "text", "full")}
+      <p class="full note">La CAF paie le mois au début du mois suivant. Avant le 10, l'appli affiche "en attente CAF" (normal), pas un retard.</p></div>`,
+    d => {
+      const b = bail(bailId); if (!b) return;
+      if (d.payeurType === "tutelle") { if (!String(d.organisme || "").trim()) { toast("Indique le nom de l'organisme de tutelle."); return false; } b.payeur = { type: "tutelle", organisme: d.organisme.trim(), email: String(d.temail || "").trim(), contact: String(d.contact || "").trim() }; }
+      else delete b.payeur;
+      if (d.direct) {
+        if (!/^\d{4}-\d{2}$/.test(d.debut || "")) { toast("Indique le mois de début."); return false; }
+        const cc = Object.assign({ aides: [], auPayeur: [] }, b.caf || {}); cc.direct = true; cc.allocataire = String(d.allocataire || "").trim(); cc.debut = d.debut;
+        if (premier) cc.aides = [{ depuis: d.debut, montant: d.montant === "" || d.montant === undefined ? null : r2(+d.montant) }];
+        b.caf = cc;
+      } else if (b.caf) { b.caf = Object.assign({}, b.caf, { direct: false }); }
+      if (String(d.tiers || "").trim() !== (S.sci.cafTiers || "")) S.sci.cafTiers = String(d.tiers || "").trim();
+      toast(d.direct ? `✓ CAF notée : sa part sera attendue début de chaque mois suivant` : "✓ Enregistré");
+    }, { after: bascCAF });
+}
+function nouveauMontantCAF(bailId) {
+  const b = bail(bailId); if (!b || !b.caf) return;
+  const A = aideCAF(b, CUR) || aideCAF(b, b.caf.debut);
+  modal(`Nouveau montant de l'aide — ${esc(b.nom)}`, `<p class="full note">Les mois d'avant ne changent pas. Laisse vide si le montant n'est pas encore connu.</p>
+    ${fld("Montant par mois (€)", "montant", A && A.montant !== null ? A.montant : "", "number", "", 'placeholder="vide = à confirmer"')}${fld("À partir du loyer de", "depuis", CUR < b.caf.debut ? b.caf.debut : CUR, "month", "", "required")}`,
+    d => { const b = bail(bailId); if (!/^\d{4}-\d{2}$/.test(d.depuis || "")) { toast("Indique le mois."); return false; }
+      if (d.depuis < b.caf.debut) { toast(`L'aide directe commence en ${fm(b.caf.debut)}.`); return false; }
+      b.caf.aides = (b.caf.aides || []).filter(x => x.depuis !== d.depuis).concat([{ depuis: d.depuis, montant: d.montant === "" ? null : r2(+d.montant) }]).sort((x, y) => x.depuis.localeCompare(y.depuis));
+      toast(d.montant === "" ? `✓ Montant à confirmer à partir ${deM(d.depuis)}` : `✓ ${eur(+d.montant)} par mois à partir ${deM(d.depuis)}`); });
+}
+function confirmerMontantCAF(bailId, m, montant) {
+  const b = bail(bailId); if (!b || !b.caf) return;
+  avecAnnuler(() => { const deb = (b.caf.aides || []).filter(x => x.depuis <= m && x.montant === null).map(x => x.depuis).pop() || m;
+    b.caf.aides = (b.caf.aides || []).filter(x => x.depuis !== deb).concat([{ depuis: deb, montant: r2(montant) }]).sort((x, y) => x.depuis.localeCompare(y.depuis));
+    save(); render(); toast(`✓ Aide CAF : ${eur(montant)} par mois à partir ${deM(deb)}`); });
+}
+/* Mois de transition : la CAF a versé l'aide au locataire (ou à sa tutelle) au lieu de la SCI */
+function moisAuPayeur(bailId, mois) {
+  const b = bail(bailId); if (!b || !b.caf) return;
+  if (mois) { avecAnnuler(() => { b.caf.auPayeur = (b.caf.auPayeur || []).filter(x => x !== mois); save(); render(); toast(`${fm(mois)} : la CAF verse à nouveau sa part à la SCI`); }); return; }
+  modal(`Aide versée ${estTutelle(b) ? "à la tutelle" : "au locataire"}`, `<p class="full note">Pour ce mois, la CAF n'a rien versé à la SCI : tout le loyer est dû par ${esc(payeurNom(b))}.</p>${fld("Mois", "mois", CUR, "month", "", "required")}`,
+    d => { const b = bail(bailId); if (!/^\d{4}-\d{2}$/.test(d.mois || "")) return false; b.caf.auPayeur = [...new Set([...(b.caf.auPayeur || []), d.mois])].sort(); toast(`✓ ${fm(d.mois)} : tout est dû par ${payeurNom(b)}`); });
+}
+/* La CAF a payé : on enregistre sa part (montant demandé s'il n'est pas encore connu) */
+function encaisserCAF(bailId, m) {
+  const b = bail(bailId), e = b && echeance(b, m); if (!e || !e.caf || e.caf.reste <= 0.009) return;
+  modal(`La CAF a payé — ${esc(b.nom)}, ${fm(m)}`, `<p class="full note">${e.caf.inconnu ? "Le montant de l'aide n'est pas encore connu : indique ce qui est arrivé sur le compte." : `Part attendue de la CAF : <b>${eur(e.caf.reste)}</b>.`}</p>
+    ${fld("Montant reçu de la CAF (€)", "montant", e.caf.inconnu ? "" : e.caf.reste, "number", "", "required")}${fld("Reçu le", "date", iso(TODAY), "date", "", "required")}
+    ${e.caf.inconnu ? `<label class="fl chk full"><input type="checkbox" name="retenir" checked> C'est le montant de l'aide chaque mois</label>` : ""}`,
+    d => { const v = r2(+d.montant), b = bail(bailId); if (!(v > 0)) { toast("Le montant doit être supérieur à 0."); return false; }
+      S.paiements.push({ id: uid(), bailId, mois: m, montant: v, date: d.date, mode: "caf" });
+      if (d.retenir && b.caf) { const deb = (b.caf.aides || []).filter(x => x.depuis <= m && x.montant === null).map(x => x.depuis).pop() || m; b.caf.aides = (b.caf.aides || []).filter(x => x.depuis !== deb).concat([{ depuis: deb, montant: v }]).sort((x, y) => x.depuis.localeCompare(y.depuis)); }
+      toast(`✓ CAF : ${eur(v)} reçus pour ${fm(m)}`); });
+}
+/* Obligation du bailleur : signaler à la CAF l'impayé de la part du locataire (2 mois) */
+function signalerImpayeCAF(bailId) {
+  const b = bail(bailId), bi = bien(b.bienId), L = moisImpayesLoc(b), tot = r2(L.reduce((s, e) => s + e.reste, 0)), c = b.caf || {};
+  const html = `<div class="two-col">${enTeteBailleur()}<div class="right"><b>Caisse d'allocations familiales</b><br>Service des aides au logement</div></div>${faitA()}
+    <p><b>Objet : signalement d'un impayé de loyer (aide versée au bailleur)</b></p>
+    <p>Allocataire : <b>${esc(b.nom)}</b>${c.allocataire ? ` · numéro d'allocataire <b>${esc(c.allocataire)}</b>` : ""}<br>Bailleur : ${esc(S.sci.nom || S.sci.gerant || "")}${S.sci.cafTiers ? ` · numéro de tiers <b>${esc(S.sci.cafTiers)}</b>` : ""}<br>Logement : ${esc(adresseBien(bi))}</p>
+    <p>Madame, Monsieur,</p><p>Je vous signale que la part du loyer restant à la charge de l'allocataire (loyer et charges, aide déduite) n'est plus payée. Montant impayé à ce jour : <b>${eur(tot)}</b>.</p>
+    <table><thead><tr><th>Mois</th><th class="right">Part du locataire</th><th class="right">Payé</th><th class="right">Reste</th></tr></thead><tbody>${L.map(x => `<tr><td>${fm(x.m)}</td><td class="right">${eur(x.caf ? x.duLoc : x.du)}</td><td class="right">${eur(x.caf ? x.payeLoc : x.paye)}</td><td class="right">${eur(x.reste)}</td></tr>`).join("")}<tr><td><b>Total</b></td><td></td><td></td><td class="right"><b>${eur(tot)}</b></td></tr></tbody></table>
+    ${estTutelle(b) ? `<p>L'allocataire est suivi par ${esc(b.payeur.organisme)}${b.payeur.email ? " (" + esc(b.payeur.email) + ")" : ""}, qui en est informé.</p>` : ""}
+    <p>Je reste à votre disposition pour mettre en place un plan d'apurement.</p><p>Veuillez agréer, Madame, Monsieur, l'expression de mes salutations distinguées.</p>${signature()}`;
+  showDoc(html, { titre: "Signalement d'impayé à la CAF", fichier: `Signalement-CAF-${slug(b.nom)}-${CUR}`, bailId: b.id, email: { objet: `Signalement d'impayé${c.allocataire ? " — allocataire " + c.allocataire : ""}`, corps: `Bonjour,\n\nVeuillez trouver ci-joint le signalement d'un impayé de loyer pour ${b.nom}${c.allocataire ? " (allocataire " + c.allocataire + ")" : ""} : ${eur(tot)}.\n\nCordialement,\n${S.sci.gerant || ""}\n${S.sci.nom || ""}` }, sentLabel: "C'est signalé", onSent: () => { S.faits["caf-imp-" + b.id + "-" + (L[0] ? L[0].m : CUR)] = iso(TODAY); } });
+  setTimeout(() => toastActions("Sur caf.fr : Partenaires › Bailleurs › Signaler un impayé (ou envoie ce courrier).", [["Ouvrir caf.fr ↗", "window.open('https://www.caf.fr/partenaires/bailleurs','_blank','noopener')"]]), 400);
+}
 function pageLoyers() {
   const m = view.loyersMois, rows = S.baux.map(b => echeance(b, m)).filter(Boolean).sort((a, b) => ({ retard: 0, partiel: 1, etale: 2, avenir: 3, paye: 4 }[a.statut] - { retard: 0, partiel: 1, etale: 2, avenir: 3, paye: 4 }[b.statut]) || a.dueDate - b.dueDate);
   const tot = rows.reduce((s, e) => s + e.du, 0), paye = rows.reduce((s, e) => s + Math.min(e.paye, e.du), 0);
@@ -4093,6 +4276,9 @@ const menuPlus = (items, label = "Plus") => `<details class="menu-plus" onclick=
 document.addEventListener("click", ev => { document.querySelectorAll("details.menu-plus[open]").forEach(d => { if (!d.contains(ev.target)) d.open = false; }); });
 /* Ce qui se passe pour un loyer, en mots simples */
 function sousTitreLoyer(e) {
+  if (e.caf) { const q = estTutelle(e.b) ? "tutelle" : "locataire", loc = !(e.duLoc > 0.009) ? "" : e.statut === "paye" ? `part ${q} payée` : e.statut === "retard" ? `part ${q} ${eur(e.reste)} : ${e.retardJ} j de retard` : e.statut === "etale" ? `part ${q} : reste étalé` : e.statut === "partiel" ? `part ${q} : reçu ${eur(e.payeLoc)} sur ${eur(e.duLoc)}` : `part ${q} ${eur(e.duLoc)} le ${fds(e.dueDate)}`;
+    return [loc, texteCAF(e)].filter(Boolean).join(" · ") + (solde(e) && e.quittance ? " · quittance envoyée" : ""); }
+  if (e.aidePayeur) return (e.statut === "paye" ? "payé" : e.statut === "retard" ? `${e.retardJ} j de retard` : `à payer le ${fds(e.dueDate)}`) + ` · aide versée à ${payeurNom(e.b)} : tout dû par ${payeurNom(e.b)}`;
   if (e.statut === "paye") return `payé${e.lastPay ? " le " + fds(e.lastPay) : ""}${e.quittance ? " · quittance envoyée" : ""}`;
   if (e.statut === "retard") return `${e.paye ? `reçu ${eur(e.paye)} · ` : ""}dû le ${fds(e.dueDate)} · ${e.retardJ} j de retard`;
   if (e.statut === "etale") return `reçu ${eur(e.paye)} · le reste est étalé`;
@@ -4101,7 +4287,8 @@ function sousTitreLoyer(e) {
 }
 /* Les seuls boutons utiles pour un loyer (le reste est dans la fiche) */
 function actionsCourtes(e) {
-  const a = [], mail = peutEnvoyer() && e.b.email;
+  const a = [], mail = peutEnvoyer() && emailDe(e.b);
+  if (e.caf && e.caf.statut === "retard") a.push(`<button class="small primary" onclick="encaisserCAF('${e.b.id}','${e.m}')">✓ CAF a payé</button>`);
   if (e.statut !== "paye" && e.statut !== "avenir") a.push(`<button class="small primary" onclick="encaisser('${e.b.id}','${e.m}')">✓ A payé</button>`, `<button class="small" onclick="saisirPaiement('${e.b.id}','${e.m}')">Autre montant</button>`);
   if (e.statut === "avenir" && daysBetween(TODAY, e.dueDate) <= 7) a.push(`<button class="small" onclick="encaisser('${e.b.id}','${e.m}')">✓ A payé</button>`);
   if (e.statut === "retard") a.push(`<button class="small danger" onclick="relance('${e.b.id}','${e.m}')">Relancer</button>`);
@@ -4183,14 +4370,16 @@ function tresorerie() {
     const d = t ? null : S.depenses.filter(x => x.bienId === bi.id && x.categorie === "Taxe foncière").sort((a, b) => b.date.localeCompare(a.date))[0];
     return s + (t ? +t.total : d ? +d.montant : 0); }, 0);
   const jourFrac = 1 - (TODAY.getDate() - 1) / new Date(TODAY.getFullYear(), TODAY.getMonth() + 1, 0).getDate();
-  const loyers = {}; S.baux.forEach(b => echeancesBail(b, addM(CUR, 11)).forEach(e => { if (e.m >= CUR) loyers[e.m] = r2((loyers[e.m] || 0) + e.reste); }));
+  const loyers = {}, cafs = {}, fin12 = addM(CUR, 11); S.baux.forEach(b => echeancesBail(b, fin12).forEach(e => { if (e.m >= CUR) loyers[e.m] = r2((loyers[e.m] || 0) + e.reste);
+    /* aide CAF versée au bailleur : arrive début du mois suivant */
+    if (e.caf && e.caf.reste > 0 && e.m >= addM(CUR, -1)) { const mv = addM(e.m, 1) < CUR ? CUR : addM(e.m, 1); if (mv <= fin12) { loyers[mv] = r2((loyers[mv] || 0) + e.caf.reste); cafs[mv] = r2((cafs[mv] || 0) + e.caf.reste); } } }));
   let solde = depart; const mois = [];
   for (let k = 0; k < 12; k++) {
     const m = addM(CUR, k), frac = k ? 1 : jourFrac;
     const prets = avecTableau ? r2((S.prets || []).reduce((s, p) => s + tableauPret(p).filter(x => x.date.slice(0, 7) === m && (k || P(x.date) >= TODAY)).reduce((t, x) => t + totalEch(x), 0), 0)) : r2(pretsMoyen * frac);
     const taxe = m.slice(5) === "10" && (k || TODAY.getDate() <= 15) ? r2(tf) : 0, cour = r2(courantes * frac), entrees = loyers[m] || 0;
     solde = r2(solde + entrees - prets - taxe - cour);
-    mois.push({ m, entrees, prets, taxe, courantes: cour, sorties: r2(prets + taxe + cour), solde });
+    mois.push({ m, entrees, caf: cafs[m] || 0, prets, taxe, courantes: cour, sorties: r2(prets + taxe + cour), solde });
   }
   const bas = mois.reduce((a, x) => x.solde < a.solde ? x : a, mois[0]), seuil = +S.sci.seuilTreso || 0;
   return { depart, banque, mois, bas, seuil, courantes, pretsMoyen, avecTableau, tf, sous: mois.find(x => x.solde < seuil) || null };
@@ -4582,16 +4771,19 @@ function donneesConnecteur() {
   try {
     const actifs = S.baux.filter(b => isActive(b)), y = TODAY.getFullYear();
     const mois = actifs.map(b => ({ b, e: echeance(b, CUR) })).filter(x => x.e);
-    const impayes = S.baux.flatMap(b => echeancesBail(b).filter(e => e.reste > 0 && (e.statut === "retard" || e.statut === "etale" || e.statut === "partiel")).map(e => ({ locataire: b.nom, logement: (bien(b.bienId) || {}).nom || "", mois: e.m, du: e.du, paye: e.paye, reste: e.reste, statut: e.statut === "etale" ? "étalé (accord en cours)" : e.statut === "partiel" ? "payé en partie" : "en retard" })));
+    const qui = b => estTutelle(b) ? `tutelle (${b.payeur.organisme})` : "locataire";
+    const impayes = S.baux.flatMap(b => echeancesBail(b).filter(e => e.reste > 0 && (e.statut === "retard" || e.statut === "etale" || e.statut === "partiel")).map(e => ({ locataire: b.nom, logement: (bien(b.bienId) || {}).nom || "", mois: e.m, qui_doit: qui(b), du: e.caf ? e.duLoc : e.du, paye: e.caf ? e.payeLoc : e.paye, reste: e.reste, statut: e.statut === "etale" ? "étalé (accord en cours)" : e.statut === "partiel" ? "payé en partie" : "en retard", ...(e.caf ? { note: "part du locataire seulement : l'aide CAF versée au bailleur est suivie à part" } : {}) })))
+      .concat(S.baux.flatMap(b => echeancesBail(b).filter(e => e.caf && e.caf.statut === "retard").map(e => ({ locataire: b.nom, logement: (bien(b.bienId) || {}).nom || "", mois: e.m, qui_doit: "CAF (aide versée au bailleur)", du: e.caf.attendu, paye: e.caf.paye, reste: e.caf.reste, statut: `retard CAF : attendue avant le 10 ${moisCAF(e.m)}${e.caf.inconnu ? " (montant à confirmer)" : ""}` }))));
+    const attenteCAF = S.baux.flatMap(b => echeancesBail(b).filter(e => e.caf && e.caf.reste > 0.009 && e.caf.statut === "attente").map(e => ({ locataire: b.nom, mois: e.m, montant: e.caf.reste, montant_a_confirmer: e.caf.inconnu, arrive_avant_le: iso(e.caf.limite).slice(0, 10), statut: "en attente CAF (normal, pas un retard)" })));
     let T = []; try { T = taches().map(t => ({ priorite: t.prio === "urgent" ? "urgent" : t.prio === "soon" ? "bientôt" : "info", quoi: sansHtml(t.t), detail: sansHtml(t.d), date: t.date ? iso(new Date(t.date)) : "" })); } catch (e) {}
-    let tr = null; try { const t = tresorerie(); if (t) tr = { solde_depart: t.depart, seuil_alerte: t.seuil, plus_bas: { mois: t.bas.m, solde: t.bas.solde }, mois: t.mois.map(x => ({ mois: x.m, loyers: x.entrees, prets: x.prets, taxe_fonciere: x.taxe, depenses_courantes: x.courantes, solde: x.solde })) }; } catch (e) {}
+    let tr = null; try { const t = tresorerie(); if (t) tr = { solde_depart: t.depart, seuil_alerte: t.seuil, plus_bas: { mois: t.bas.m, solde: t.bas.solde }, mois: t.mois.map(x => ({ mois: x.m, loyers: x.entrees, dont_caf: x.caf || 0, prets: x.prets, taxe_fonciere: x.taxe, depenses_courantes: x.courantes, solde: x.solde })) }; } catch (e) {}
     const rec = recettes(y), deps = S.depenses.filter(d => (d.date || "").startsWith(String(y)));
     const parCat = {}; deps.forEach(d => { parCat[d.categorie] = r2((parCat[d.categorie] || 0) + +d.montant); });
     const fin = addDays(TODAY, 90); let ev = []; try { ev = icsAgenda().ev.filter(e => e.d <= fin).sort((a, b) => a.d - b.d).map(e => ({ date: iso(e.d), quoi: e.t.replace(/^\W+\s*/, ""), detail: e.desc })); } catch (e) {}
     return { v: 1, maj: new Date().toISOString(), espace: S.sci.nom || "", sci: estPerso() ? "biens en nom propre" : "SCI" + (S.sci.regime ? " à l'" + S.sci.regime : ""),
       resume: { mois: fm(CUR), loyers_attendus: r2(mois.reduce((s, x) => s + x.e.du, 0)), loyers_recus: r2(mois.reduce((s, x) => s + Math.min(x.e.paye, x.e.du), 0)), logements: S.biens.length, locataires_actuels: actifs.length,
-        en_retard: actifs.map(b => ({ locataire: b.nom, doit: detteBail(b) })).filter(x => x.doit > 0), quittances_a_envoyer: toutesEcheances().filter(qAFaire).length, taches_urgentes: T.filter(t => t.priorite === "urgent").length },
-      locataires: actifs.map(b => { const bi = bien(b.bienId) || {}, rv = revInfo(b); return { id: b.id, nom: b.nom, colocataires: b.colocataires || "", logement: bi.nom || "", adresse: adresseBien(bi), entree: b.dateEntree, type_bail: b.typeBail, loyer_hc: +b.loyerHC || 0, charges: +b.charges || 0, jour_paiement: +b.jourPaiement || 0, depot: +b.depot || 0, doit: detteBail(b), email: b.email || "", telephone: b.tel || "", fin_assurance: b.assuranceFin || "", prochaine_revision: rv && rv.anniv ? iso(rv.anniv) : "", depart_prevu: b.dateSortie || "" }; }),
+        en_retard: actifs.map(b => ({ locataire: b.nom, qui_doit: qui(b), doit: detteBail(b) })).filter(x => x.doit > 0), attente_caf: attenteCAF, retard_caf: impayes.filter(x => x.qui_doit.startsWith("CAF")).map(x => ({ locataire: x.locataire, mois: x.mois, reste: x.reste })), quittances_a_envoyer: toutesEcheances().filter(qAFaire).length, taches_urgentes: T.filter(t => t.priorite === "urgent").length },
+      locataires: actifs.map(b => { const bi = bien(b.bienId) || {}, rv = revInfo(b); return { id: b.id, nom: b.nom, colocataires: b.colocataires || "", logement: bi.nom || "", adresse: adresseBien(bi), entree: b.dateEntree, type_bail: b.typeBail, loyer_hc: +b.loyerHC || 0, charges: +b.charges || 0, jour_paiement: +b.jourPaiement || 0, depot: +b.depot || 0, doit: detteBail(b), email: b.email || "", telephone: b.tel || "", fin_assurance: b.assuranceFin || "", prochaine_revision: rv && rv.anniv ? iso(rv.anniv) : "", depart_prevu: b.dateSortie || "", payeur: estTutelle(b) ? { type: "tutelle", organisme: b.payeur.organisme, email: b.payeur.email || "", interlocuteur: b.payeur.contact || "" } : "le locataire", ...(b.caf && b.caf.direct ? { aide_caf_versee_au_bailleur: { allocataire: b.caf.allocataire || "", depuis_le_loyer_de: b.caf.debut, montant_mensuel: (() => { const a = aideCAF(b, CUR < b.caf.debut ? b.caf.debut : CUR); return a && a.montant !== null ? a.montant : "à confirmer"; })(), mois_verses_au_payeur: b.caf.auPayeur || [], regle: "la CAF paie le mois M au début du mois M+1 : pas en retard avant le 10" } } : {}) }; }),
       logements: S.biens.map(bi => { const b = actifs.find(x => x.bienId === bi.id); if (bi.immeuble) return { id: bi.id, nom: bi.nom, adresse: adresseBien(bi), type: "IMMEUBLE : fiche qui regroupe des lots (acte, assurance, taxe foncière, travaux communs) — ce n'est PAS un logement à louer", lots: lotsDe(bi.id).map(l => l.nom), prix_achat_global: +bi.prixAchat || 0 }; return { id: bi.id, nom: bi.nom, adresse: adresseBien(bi), type: bi.type || "", meuble: bi.meuble || "", ...(immeubleDe(bi) ? { lot_de_l_immeuble: immeubleDe(bi).nom } : {}), surface: bi.surface || "", dpe: bi.dpe || "", dpe_valide_jusqua: bi.dpeValidite || "", locataire: b ? b.nom : "vacant", loyer_total: b ? r2((+b.loyerHC || 0) + (+b.charges || 0)) : 0 }; }),
       impayes, taches: T.slice(0, 60), echeances: ev, tresorerie: tr,
       compta: { annee: y, loyers_encaisses: r2(Object.values(rec).reduce((s, r) => s + (r.loyers || 0), 0)), charges_encaissees: r2(Object.values(rec).reduce((s, r) => s + (r.charges || 0), 0)), depenses_total: r2(deps.reduce((s, d) => s + +d.montant, 0)), depenses_par_categorie: parCat,
@@ -6065,7 +6257,7 @@ function enTeteBailleur() {
   const s = S.sci;
   return `<div><b>${esc(estPerso() ? (s.gerant || s.nom || "……") : (s.nom || "SCI ……"))}</b><br>${esc(s.siege || "")}${s.siren ? "<br>SIREN " + esc(s.siren) : ""}${s.telephone ? "<br>" + esc(s.telephone) : ""}${s.email ? "<br>" + esc(s.email) : ""}</div>`;
 }
-function enTeteLocataire(b) { const bi = bien(b.bienId); return `<div class="right"><b>${esc(b.nom)}</b>${b.colocataires ? "<br>" + esc(b.colocataires) : ""}<br>${esc(bi ? bi.adresse : "")}<br>${esc(bi ? [bi.cp, bi.ville].join(" ") : "")}</div>`; }
+function enTeteLocataire(b) { const bi = bien(b.bienId); return `<div class="right"><b>${esc(b.nom)}</b>${b.colocataires ? "<br>" + esc(b.colocataires) : ""}${estTutelle(b) ? "<br>représenté(e) par " + esc(b.payeur.organisme) : ""}<br>${esc(bi ? bi.adresse : "")}<br>${esc(bi ? [bi.cp, bi.ville].join(" ") : "")}</div>`; }
 const faitA = (d = TODAY) => `<p class="right">Fait à ${esc(S.sci.ville || "……")}, le ${fd(d)}</p>`;
 const signature = () => estPerso() ? `<p class="right" style="margin-top:28px">${esc(S.sci.gerant || "Le bailleur")}<br><br><br>Signature</p>` : `<p class="right" style="margin-top:28px">Pour la ${esc(S.sci.nom || "SCI")},<br>${esc(S.sci.gerant || "le gérant")}, gérant<br><br><br>Signature</p>`;
 const periode = e => `du ${fd(new Date(+e.m.slice(0, 4), +e.m.slice(5) - 1, e.from))} au ${fd(new Date(+e.m.slice(0, 4), +e.m.slice(5) - 1, e.to))}`;
@@ -7980,7 +8172,7 @@ function docAttestation(bailId) {
   <table><tbody><tr><td>Loyer mensuel hors charges</td><td class="right">${eur(l.hc)}</td></tr><tr><td>Charges mensuelles</td><td class="right">${eur(l.ch)}</td></tr><tr><td><b>Total mensuel</b></td><td class="right"><b>${eur(l.hc + l.ch)}</b></td></tr></tbody></table>
   <p>${retard.length ? `À ce jour, il reste dû la somme de ${eur(retard.reduce((s, e) => s + e.reste, 0))}.` : "À ce jour, le locataire est à jour du paiement de ses loyers et charges."}</p>
   <p>Attestation établie pour servir et valoir ce que de droit.</p>${faitA()}${signature()}`;
-  showDoc(html, { titre: "Attestation de loyer", fichier: `Attestation-loyer-${slug(b.nom)}`, to: b.email, bailId: b.id, email: { objet: "Attestation de loyer", corps: `Bonjour,\n\nVoici l'attestation de loyer demandée.\n\nBonne journée,\n${S.sci.gerant || ""}` } });
+  showDoc(html, { titre: "Attestation de loyer", fichier: `Attestation-loyer-${slug(b.nom)}`, to: emailDe(b), bailId: b.id, email: { objet: "Attestation de loyer", corps: `Bonjour,\n\nVoici l'attestation de loyer demandée.\n\nBonne journée,\n${S.sci.gerant || ""}` } });
 }
 /* Envoyer un document à un locataire : choisir parmi ce que l'appli sait produire et ce qu'il y a dans le Drive */
 function documentsPour(bailId) {
@@ -7999,27 +8191,28 @@ function documentsPour(bailId) {
 
 function docQuittance(bailId, m) {
   const b = bail(bailId), e = b && echeance(b, m); if (!e) return null;
-  const bi = bien(b.bienId), total = e.statut === "paye";
+  const bi = bien(b.bienId), total = solde(e);
   const montant = total ? e.du : e.paye;
+  const cafL = e.caf && e.caf.paye > 0 ? `<table><tbody><tr><td>dont aide au logement versée par la CAF${e.b.caf && e.b.caf.allocataire ? ` (allocataire ${esc(e.b.caf.allocataire)})` : ""}</td><td class="right">${eur(Math.min(e.caf.paye, montant))}</td></tr><tr><td>reste payé par ${estTutelle(b) ? "le locataire (via " + esc(b.payeur.organisme) + ")" : "le locataire"}</td><td class="right">${eur(r2(Math.max(0, montant - e.caf.paye)))}</td></tr></tbody></table>` : "";
   const html = `<div class="two-col">${enTeteBailleur()}${enTeteLocataire(b)}</div>
   <h1>${total ? "Quittance de loyer" : "Reçu de paiement partiel"}</h1><p class="center">Période ${periode(e)}</p>
   <p style="margin-top:18px">Adresse du logement loué : <b>${esc(adresseBien(bi))}</b></p>
   <p>Je soussigné(e) ${quiSigne()}, déclare avoir reçu de <b>${esc(b.nom)}</b>${b.colocataires ? " et " + esc(b.colocataires) : ""} la somme de <b>${eur(montant)}</b> (${enLettres(montant)})${total ? `, au titre du paiement du loyer et des charges pour la période ${periode(e)}, et lui en donne quittance, sous réserve de tous mes droits.` : `, à valoir sur le loyer et les charges de la période ${periode(e)}. Ce reçu ne vaut pas quittance : il reste dû ${eur(e.reste)}.`}</p>
-  <h2>Détail</h2>${lignesMontants(e)}
+  <h2>Détail</h2>${lignesMontants(e)}${cafL}
   <p>Date du paiement : ${e.lastPay ? fd(e.lastPay) : "—"}</p>
   ${faitA(e.lastPay ? P(e.lastPay) : TODAY)}${signature()}
   <p class="small" style="margin-top:30px">Cette quittance annule tous les reçus qui auraient pu être établis précédemment en cas de paiement partiel du montant du présent terme. Elle est à conserver pendant 3 ans par le locataire (loi n° 89-462 du 6 juillet 1989, art. 21).</p>`;
-  return { html, o: { titre: total ? "Quittance" : "Reçu partiel", fichier: `Quittance-${slug(b.nom)}-${m}`, to: b.email, bailId: b.id,
+  return { html, o: { titre: total ? "Quittance" : "Reçu partiel", fichier: `Quittance-${slug(b.nom)}-${m}`, to: emailDe(b), bailId: b.id,
     email: { objet: `Quittance de loyer – ${fm(m)}`, corps: `Bonjour,\n\nVous trouverez ci-joint votre ${total ? "quittance de loyer" : "reçu"} pour ${fm(m)} (${eur(montant)}).\n\nBonne journée,\n${S.sci.gerant || ""}\n${S.sci.nom || ""}` },
     onSent: total ? () => { S.quittances[b.id + "|" + m] = iso(TODAY); } : null, sentLabel: "Déjà envoyée autrement" } };
 }
-function quittance(bailId, m) { const e = bail(bailId) && echeance(bail(bailId), m); if (e && !e.paye && e.statut !== "paye") return avis(bailId, m); const d = docQuittance(bailId, m); if (!d) return toast("Pas de loyer suivi pour ce mois-là."); showDoc(d.html, d.o); }
+function quittance(bailId, m) { const e = bail(bailId) && echeance(bail(bailId), m); if (e && !e.paye && !solde(e)) return avis(bailId, m); const d = docQuittance(bailId, m); if (!d) return toast("Pas de loyer suivi pour ce mois-là."); showDoc(d.html, d.o); }
 const ENVOIS = new Set();
 /* Rien ne part sans validation : on ouvre l'aperçu, l'envoi se fait depuis l'aperçu */
 async function envoyerQuittance(bailId, m, silencieux) { if (!silencieux) quittance(bailId, m); return false; }
 /* Envoi après validation explicite (lot confirmé) */
 async function envoyerQuittanceValidee(bailId, m, adresse, auto) {
-  const b = bail(bailId), d = docQuittance(bailId, m), cle = bailId + "|" + m, dest = adresse || (b && b.email);
+  const b = bail(bailId), d = docQuittance(bailId, m), cle = bailId + "|" + m, dest = adresse || (b && emailDe(b));
   if (!d || !dest) return false;
   if (ENVOIS.has(cle) || S.quittances[cle]) return !!S.quittances[cle];
   ENVOIS.add(cle);
@@ -8035,9 +8228,9 @@ function envoyerToutesQuittances() {
     const liste = toutesEcheances().filter(qAFaire); // respecte "Pas besoin" (qno-) et sansQuittance
     if (!liste.length) { toast("Aucune quittance à envoyer."); return fin(0); }
     if (!peutEnvoyer()) { if (SB && !GMAIL) { toast("Pour envoyer les quittances d'ici, branche d'abord ton Gmail."); reglage("gmail"); } else toast("Tu ne peux pas envoyer d'e-mails depuis cet espace (lecture seule)."); return fin(0); }
-    const avec = liste.filter(e => e.b.email), sans = liste.filter(e => !e.b.email), avant = avec.map(e => e.b.email);
+    const avec = liste.filter(e => emailDe(e.b)), sans = liste.filter(e => !emailDe(e.b)), avant = avec.map(e => emailDe(e.b));
     const ligne = (e, i) => `<li class="q-lot"><label class="chk" style="display:flex;gap:10px;align-items:center;flex:1"><input type="checkbox" name="q${i}" checked onchange="majBoutonQuittances()"><span class="tx"><b>${esc(nomCourt(e.b.nom))}</b> · ${fm(e.m)} · ${eur(e.du)}<small>${esc(bienLabel(bien(e.b.bienId)))}</small></span></label>
-      <div class="q-mail"><input type="email" name="m${i}" value="${esc(e.b.email)}" aria-label="Adresse e-mail de ${esc(e.b.nom)}" autocomplete="off"><button type="button" class="small ghost" onclick="quittance('${e.b.id}','${e.m}')">Voir</button></div></li>`;
+      <div class="q-mail"><input type="email" name="m${i}" value="${esc(emailDe(e.b))}" aria-label="Adresse e-mail de ${esc(e.b.nom)}" autocomplete="off"><button type="button" class="small ghost" onclick="quittance('${e.b.id}','${e.m}')">Voir</button></div></li>`;
     modal(`Quittances à envoyer (${liste.length})`, `
       <p class="full note">Vérifie la liste (tu peux décocher, corriger une adresse ou voir chaque quittance), puis valide. Elles partiront de <b>${esc(GMAIL ? GMAIL.adresse : "?")}</b>, avec la quittance en PDF.</p>
       ${avec.length ? `<ul class="todo full lot-q">${avec.map(ligne).join("")}</ul><p class="full note small">Une adresse corrigée ici est aussi corrigée sur la fiche du locataire.</p>` : `<p class="full note">Aucun locataire n'a d'adresse e-mail : télécharge les PDF ci-dessous.</p>`}
@@ -8051,7 +8244,7 @@ function envoyerToutesQuittances() {
           choix.push([avec[i], m]); }
         if (!choix.length) { toast("Rien de coché."); return false; }
         // seule une adresse vraiment modifiée est gardée sur la fiche (un locataire peut avoir plusieurs mois dans la liste)
-        choix.forEach(([e, m]) => { const i = avec.indexOf(e); if (m !== avant[i]) e.b.email = m; });
+        choix.forEach(([e, m]) => { const i = avec.indexOf(e); if (m !== avant[i]) { if (estTutelle(e.b)) e.b.payeur.email = m; else e.b.email = m; } });
         setTimeout(async () => { let n = 0; toast(`Envoi de ${choix.length} quittance${choix.length > 1 ? "s" : ""}…`);
           for (const [e, m] of choix) { if (await envoyerQuittanceValidee(e.b.id, e.m, m)) n++; else break; }
           toast(n === choix.length ? `✓ ${n} quittance${n > 1 ? "s" : ""} envoyée${n > 1 ? "s" : ""}` : `${n} envoyée${n > 1 ? "s" : ""}, ${choix.length - n} non envoyée${choix.length - n > 1 ? "s" : ""} (réessaie plus tard)`); fin(n); }, 50);
@@ -8073,22 +8266,22 @@ function avis(bailId, m) {
   const b = bail(bailId), e = echeance(b, m), bi = bien(b.bienId);
   showDoc(`<div class="two-col">${enTeteBailleur()}${enTeteLocataire(b)}</div><h1>Avis d'échéance</h1><p class="center">Loyer ${deM(m)}</p>
   <p style="margin-top:18px">Logement : <b>${esc(adresseBien(bi))}</b></p><p>Nous vous remercions de bien vouloir régler la somme ci-dessous avant le <b>${fd(e.dueDate)}</b>.</p>
-  ${lignesMontants(e)}${e.paye ? `<p>Déjà reçu : ${eur(e.paye)} · <b>reste à payer : ${eur(e.reste)}</b></p>` : ""}
+  ${lignesMontants(e)}${e.caf && e.caf.attendu > 0 ? `<p>Dont aide au logement versée directement par la CAF : ${eur(e.caf.attendu)}${e.caf.inconnu ? " (montant à confirmer)" : ""} · <b>à votre charge : ${eur(e.duLoc)}</b></p>` : ""}${e.paye && !e.caf ? `<p>Déjà reçu : ${eur(e.paye)} · <b>reste à payer : ${eur(e.reste)}</b></p>` : e.caf && e.payeLoc > 0 ? `<p>Déjà reçu de votre part : ${eur(e.payeLoc)} · <b>reste à payer : ${eur(e.reste)}</b></p>` : ""}
   ${S.sci.iban ? `<p>Paiement par virement sur le compte : <b>${esc(S.sci.iban)}</b> (au nom de ${esc(S.sci.nom)})</p>` : ""}
   ${faitA()}<p class="small" style="margin-top:30px">Ce document n'est pas une quittance.</p>`,
-    { titre: "Avis d'échéance", fichier: `Avis-echeance-${slug(b.nom)}-${m}`, to: b.email, bailId: b.id, email: { objet: `Loyer ${deM(m)}`, corps: `Bonjour,\n\nVoici l'avis d'échéance pour le loyer ${deM(m)} : ${eur(e.reste)} à régler avant le ${fds(e.dueDate)}.\n\nMerci et bonne journée,\n${S.sci.gerant || ""}` } });
+    { titre: "Avis d'échéance", fichier: `Avis-echeance-${slug(b.nom)}-${m}`, to: emailDe(b), bailId: b.id, email: { objet: `Loyer ${deM(m)}`, corps: `Bonjour,\n\nVoici l'avis d'échéance pour le loyer ${deM(m)} : ${eur(e.reste)} à régler avant le ${fds(e.dueDate)}.\n\nMerci et bonne journée,\n${S.sci.gerant || ""}` } });
 }
 function relance(bailId, m) {
   const b = bail(bailId), e = echeance(b, m), bi = bien(b.bienId), niv = Math.min(e.relances.length, 2), N = NIVEAUX[niv];
   const dettes = echeancesBail(b).filter(x => x.statut === "retard" || x.statut === "etale"), totalDette = dettes.reduce((s, x) => s + x.reste, 0);
-  const tableau = `<table><thead><tr><th>Mois</th><th class="right">Dû</th><th class="right">Payé</th><th class="right">Reste</th></tr></thead><tbody>${dettes.map(x => `<tr><td>${fm(x.m)}</td><td class="right">${eur(x.du)}</td><td class="right">${eur(x.paye)}</td><td class="right">${eur(x.reste)}</td></tr>`).join("")}<tr><td><b>Total dû</b></td><td></td><td></td><td class="right"><b>${eur(totalDette)}</b></td></tr></tbody></table>`;
+  const tableau = `<table><thead><tr><th>Mois</th><th class="right">Dû</th><th class="right">Payé</th><th class="right">Reste</th></tr></thead><tbody>${dettes.map(x => `<tr><td>${fm(x.m)}</td><td class="right">${eur(x.caf ? x.duLoc : x.du)}</td><td class="right">${eur(x.caf ? x.payeLoc : x.paye)}</td><td class="right">${eur(x.reste)}</td></tr>`).join("")}<tr><td><b>Total dû</b></td><td></td><td></td><td class="right"><b>${eur(totalDette)}</b></td></tr></tbody></table>`;
   const corps = [
     `<p>Madame, Monsieur,</p><p>Sauf erreur ou omission de notre part, nous n'avons pas encore reçu le paiement de votre loyer ${deM(m)} pour le logement situé ${esc(adresseBien(bi))}, qui était à régler le ${fd(e.dueDate)}.</p>${tableau}<p>Il s'agit peut-être d'un simple oubli. Nous vous remercions de bien vouloir régulariser la situation dans les meilleurs délais${S.sci.iban ? ", par virement sur le compte " + esc(S.sci.iban) : ""}. Si vous rencontrez une difficulté, n'hésitez pas à nous contacter pour trouver une solution ensemble.</p><p>Si votre paiement a été effectué entre-temps, merci de ne pas tenir compte de ce courrier.</p>`,
     `<p>Madame, Monsieur,</p><p>Malgré notre précédent rappel, nous constatons que votre loyer n'est toujours pas réglé. À ce jour, vous restez nous devoir :</p>${tableau}<p>Nous vous demandons de régler cette somme sous <b>8 jours</b> à réception de ce courrier. À défaut, nous serons contraints de vous adresser une mise en demeure et d'en informer votre garant${b.garantNom ? " (" + esc(b.garantNom) + ")" : ""}.</p>`,
     `<p><b>Lettre recommandée avec accusé de réception</b></p><p>Madame, Monsieur,</p><p>Malgré nos relances, vous restez redevable de la somme de <b>${eur(totalDette)}</b> au titre des loyers et charges du logement situé ${esc(adresseBien(bi))} :</p>${tableau}<p>Par la présente, nous vous <b>mettons en demeure</b> de régler cette somme sous <b>8 jours</b> à compter de la réception de ce courrier.</p><p>À défaut de paiement dans ce délai, nous ferons délivrer un commandement de payer par commissaire de justice, visant la clause résolutoire prévue au bail, et engagerons la procédure judiciaire de recouvrement et de résiliation du bail. Votre garant sera également sollicité.</p><p>Vous pouvez solliciter des aides auprès de la CAF, du Fonds de solidarité pour le logement (FSL) de votre département ou de l'ADIL.</p>`
   ][niv];
   showDoc(`<div class="two-col">${enTeteBailleur()}${enTeteLocataire(b)}</div>${faitA()}<p><b>Objet : ${N.titre}</b></p>${corps}<p>Veuillez agréer, Madame, Monsieur, l'expression de nos salutations distinguées.</p>${signature()}`,
-    { titre: N.court + " (" + (niv + 1) + "/3)", fichier: `${slug(N.court)}-${slug(b.nom)}-${m}`, to: b.email, bailId: b.id,
+    { titre: N.court + " (" + (niv + 1) + "/3)", fichier: `${slug(N.court)}-${slug(b.nom)}-${m}`, to: emailDe(b), bailId: b.id,
       email: { objet: N.titre, corps: niv === 0 ? tonsRelance(b, m, e, totalDette).gentil : tonsRelance(b, m, e, totalDette).officiel, tons: tonsRelance(b, m, e, totalDette) },
       onSent: () => S.relances.push({ id: uid(), bailId, mois: m, niveau: niv, date: iso(TODAY) }), sentLabel: "Marquer la relance comme envoyée" });
 }
@@ -8099,7 +8292,7 @@ function docRevisionOpen(id, i, secours) {
   <p>Madame, Monsieur,</p><p>Conformément à la clause de révision prévue à votre bail ${estPro(b) ? `pour les locaux situés ${esc(adresseBien(bi))}, votre loyer est révisé selon la variation de l'${INDICES[indiceDe(b)].nom.replace(/^I/, "i")} (${indiceDe(b)}) publié par l'INSEE.` : `pour le logement situé ${esc(adresseBien(bi))}, et à l'article 17-1 de la loi du 6 juillet 1989, votre loyer est révisé selon la variation de l'indice de référence des loyers (IRL) publié par l'INSEE.`}</p>
   <table><tbody><tr><td>Loyer hors charges actuel</td><td class="right">${eur(r.ancien)}</td></tr><tr><td>Indice de référence (${esc(r.trimestreAncien || "")})</td><td class="right">${esc(r.irlAncien)}</td></tr><tr><td>Nouvel indice (${esc(r.trimestre)})</td><td class="right">${esc(r.irlNouveau)}</td></tr><tr><td>Calcul</td><td class="right">${eur(r.ancien)} × ${esc(r.irlNouveau)} ÷ ${esc(r.irlAncien)}</td></tr><tr><td><b>Nouveau loyer hors charges</b></td><td class="right"><b>${eur(r.loyerHC)}</b></td></tr><tr><td>Charges (inchangées)</td><td class="right">${eur(r.charges)}</td></tr><tr><td><b>Nouveau total mensuel</b></td><td class="right"><b>${eur(r.loyerHC + r.charges)}</b></td></tr></tbody></table>
   <p>Ce nouveau loyer s'applique à compter de l'échéance du <b>${fd(r.depuis + "-01")}</b> (loyer ${deM(r.depuis)}).</p><p>Veuillez agréer, Madame, Monsieur, nos salutations distinguées.</p>${signature()}`,
-    { titre: "Révision du loyer", fichier: `Revision-loyer-${slug(b.nom)}-${r.depuis}`, to: b.email, bailId: b.id, email: { objet: "Révision annuelle de votre loyer", corps: `Bonjour,\n\nComme prévu dans votre bail, votre loyer est révisé selon l'indice IRL. À partir du loyer ${deM(r.depuis)}, il passe à ${eur(r.loyerHC)} hors charges, soit ${eur(r.loyerHC + r.charges)} charges comprises. Le détail est dans le courrier joint.\n\nBonne journée,\n${S.sci.gerant || ""}` } });
+    { titre: "Révision du loyer", fichier: `Revision-loyer-${slug(b.nom)}-${r.depuis}`, to: emailDe(b), bailId: b.id, email: { objet: "Révision annuelle de votre loyer", corps: `Bonjour,\n\nComme prévu dans votre bail, votre loyer est révisé selon l'indice IRL. À partir du loyer ${deM(r.depuis)}, il passe à ${eur(r.loyerHC)} hors charges, soit ${eur(r.loyerHC + r.charges)} charges comprises. Le détail est dans le courrier joint.\n\nBonne journée,\n${S.sci.gerant || ""}` } });
 }
 const MOBILIER = ["Literie avec couette ou couverture", "Occultation des fenêtres des chambres (volets, rideaux)", "Plaques de cuisson", "Four ou four à micro-ondes", "Réfrigérateur avec compartiment congélation (≤ -6 °C)", "Vaisselle (pour prendre les repas)", "Ustensiles de cuisine", "Table et sièges", "Étagères de rangement", "Luminaires", "Matériel d'entretien ménager"];
 function docBailOpen(id) {
@@ -8142,7 +8335,7 @@ function docBailOpen(id) {
   ${meuble || mob ? `<h2>Annexe : inventaire et état du mobilier</h2><p class="small">Mobilier minimum d'un logement meublé (décret n° 2015-981 du 31 juillet 2015). À compléter et signer à l'entrée.</p><table><thead><tr><th>Élément</th><th class="right">Nombre</th><th class="right">État à l'entrée</th></tr></thead><tbody>${MOBILIER.map(x => `<tr><td>${x}</td><td class="right"> </td><td class="right"> </td></tr>`).join("")}</tbody></table>` : ""}
   <p style="margin-top:20px">Fait à ${esc(s.ville || "……")}, le ${fd(P(b.dateEntree) > TODAY ? iso(TODAY) : b.dateEntree)}, en autant d'exemplaires originaux que de parties.</p>
   <div class="sign"><div><b>Le bailleur</b><br>${estPerso() ? esc(s.gerant || "……") : `${esc(s.nom || "")}, représentée par ${esc(s.gerant || "……")}`}<br><span class="small">Signature précédée de « lu et approuvé »</span></div><div><b>Le(s) locataire(s)</b><br>${esc(b.nom)}${b.colocataires ? ", " + esc(b.colocataires) : ""}<br><span class="small">Signature précédée de « lu et approuvé »</span></div></div>`;
-  showDoc(html, { titre: "Bail – à relire avant signature", fichier: `Bail-${slug(b.nom)}`, to: b.email, bailId: b.id, email: { objet: "Votre bail de location", corps: `Bonjour,\n\nVous trouverez ci-joint le projet de bail pour le logement ${adresseBien(bi)}. Merci de le relire, nous le signerons ensemble le jour de l'état des lieux.\n\nBonne journée,\n${s.gerant || ""}` } });
+  showDoc(html, { titre: "Bail – à relire avant signature", fichier: `Bail-${slug(b.nom)}`, to: emailDe(b), bailId: b.id, email: { objet: "Votre bail de location", corps: `Bonjour,\n\nVous trouverez ci-joint le projet de bail pour le logement ${adresseBien(bi)}. Merci de le relire, nous le signerons ensemble le jour de l'état des lieux.\n\nBonne journée,\n${s.gerant || ""}` } });
 }
 function docBilanOpen(y) {
   const rec = recettes(y), couv = depensesCouvertes(), deps = S.depenses.filter(d => (d.date || "").startsWith(String(y)) && !couv.has(d.id)), perso = estPerso();
@@ -8279,7 +8472,7 @@ function docRegul(bailId, yy) {
   <table><thead><tr><th>Charges réelles récupérables</th><th class="right">Montant</th></tr></thead><tbody>${r.lignes.map(x => `<tr><td>${esc(x.l)}</td><td class="right">${eur(x.v)}</td></tr>`).join("")}<tr><td><b>Total des charges réelles</b></td><td class="right"><b>${eur(r.reelles)}</b></td></tr><tr><td>Provisions versées en ${yy}</td><td class="right">− ${eur(r.provisions)}</td></tr><tr><td><b>${r.solde >= 0 ? "Reste à payer" : "À vous rembourser"}</b></td><td class="right"><b>${eur(Math.abs(r.solde))}</b></td></tr></tbody></table>
   <p>${Math.abs(r.solde) < 0.01 ? "Les provisions couvrent exactement les charges : rien à payer." : r.suite === "loyer" ? (r.solde > 0 ? `Cette somme sera ajoutée au loyer ${deM(r.mois)}.` : `Cette somme sera déduite du loyer ${deM(r.mois)}.`) : r.solde > 0 ? "Merci de régler cette somme par virement." : "Nous vous rembourserons cette somme par virement."}</p>
   <p>Veuillez agréer, Madame, Monsieur, nos salutations distinguées.</p>${signature()}`;
-  showDoc(html, { titre: `Charges ${yy}`, fichier: `Regularisation-charges-${yy}-${slug(b.nom)}`, to: b.email, bailId: b.id,
+  showDoc(html, { titre: `Charges ${yy}`, fichier: `Regularisation-charges-${yy}-${slug(b.nom)}`, to: emailDe(b), bailId: b.id,
     email: { objet: `Régularisation des charges ${yy}`, corps: `Bonjour ${prenomL},\n\nVoici le décompte des charges ${yy} : ${eur(r.reelles)} de charges réelles pour ${eur(r.provisions)} de provisions versées. ${r.solde > 0 ? `Il reste ${eur(r.solde)} à payer` : r.solde < 0 ? `Nous vous devons ${eur(-r.solde)}` : "Rien à payer"}${r.suite === "loyer" && Math.abs(r.solde) >= 0.01 ? `, ${r.solde > 0 ? "ajoutés au" : "déduits du"} loyer ${deM(r.mois)}` : ""}.\n\nLe détail est dans le document joint.\n\nBonne journée,\n${S.sci.gerant || ""}` } });
 }
 
@@ -8687,7 +8880,7 @@ function docConge(bailId, d) {
   ${!c.meuble && d.motif !== "motif" ? `<p>Vous trouverez jointe à ce courrier la notice d'information relative aux obligations du bailleur et aux voies de recours et d'indemnisation du locataire (arrêté du 13 décembre 2017).</p>` : ""}
   <p>Veuillez agréer, Madame, Monsieur, nos salutations distinguées.</p>${signature()}`;
   b.conge = { motif: d.motif, prepare: iso(TODAY), fin: iso(c.ech), limite: iso(c.lim) }; save();
-  showDoc(html, { titre: "Congé du bailleur", fichier: `Conge-${d.motif}-${slug(b.nom)}`, to: b.email, bailId: b.id, email: { objet: "Congé de votre logement", corps: `Bonjour,\n\nVous trouverez ci-joint le congé de votre logement pour le ${fd(c.ech)}. Il vous est aussi adressé par lettre recommandée avec accusé de réception.\n\nCordialement` } });
+  showDoc(html, { titre: "Congé du bailleur", fichier: `Conge-${d.motif}-${slug(b.nom)}`, to: emailDe(b), bailId: b.id, email: { objet: "Congé de votre logement", corps: `Bonjour,\n\nVous trouverez ci-joint le congé de votre logement pour le ${fd(c.ech)}. Il vous est aussi adressé par lettre recommandée avec accusé de réception.\n\nCordialement` } });
 }
 function docRestitution(bailId) {
   const b = bail(bailId), l = b.retenues || [], tot = r2(l.reduce((s, x) => s + x.v, 0)), rendu = r2(Math.max(0, (+b.depot || 0) - tot)), lim = b.dateSortie ? addMonthsDate(P(b.dateSortie), tot ? 2 : 1) : null;
@@ -8695,7 +8888,7 @@ function docRestitution(bailId) {
   <p>Suite à votre départ du logement situé ${esc(adresseBien(bien(b.bienId)))}${b.dateSortie ? " le " + fd(b.dateSortie) : ""}, et à la comparaison des états des lieux d'entrée et de sortie, voici le décompte de votre dépôt de garantie.</p>
   <table><tbody><tr><td>Dépôt de garantie versé</td><td class="right">${eur(b.depot || 0)}</td></tr>${l.map(x => `<tr><td>Retenue : ${esc(x.l)}</td><td class="right">− ${eur(x.v)}</td></tr>`).join("")}<tr><td><b>Montant restitué</b></td><td class="right"><b>${eur(rendu)}</b></td></tr></tbody></table>
   <p>${tot ? "Les justificatifs (devis ou factures) sont joints ou disponibles sur simple demande. " : ""}La somme vous sera versée par virement${lim ? ` au plus tard le ${fd(lim)}` : ""}.</p><p>Veuillez agréer, Madame, Monsieur, nos salutations distinguées.</p>${signature()}`;
-  showDoc(html, { titre: "Restitution du dépôt", fichier: `Restitution-depot-${slug(b.nom)}`, to: b.email, bailId: b.id, email: { objet: "Votre dépôt de garantie", corps: `Bonjour,\n\nVoici le décompte de votre dépôt de garantie : ${eur(rendu)} vous seront rendus${tot ? ` (${eur(tot)} retenus, détail dans le document joint)` : ""}.\n\nBonne journée,\n${S.sci.gerant || ""}` } });
+  showDoc(html, { titre: "Restitution du dépôt", fichier: `Restitution-depot-${slug(b.nom)}`, to: emailDe(b), bailId: b.id, email: { objet: "Votre dépôt de garantie", corps: `Bonjour,\n\nVoici le décompte de votre dépôt de garantie : ${eur(rendu)} vous seront rendus${tot ? ` (${eur(tot)} retenus, détail dans le document joint)` : ""}.\n\nBonne journée,\n${S.sci.gerant || ""}` } });
 }
 
 /* ================= Logement vide : annonce et candidats ================= */
@@ -9640,6 +9833,7 @@ const LEXIQUE = {
   "2072": ["Déclaration 2072", "La déclaration annuelle d'une SCI à l'impôt sur le revenu (en mai). La SCI ne paie pas d'impôt : chaque associé déclare sa part du résultat dans sa propre déclaration."],
   ag: ["Assemblée générale (AG)", "Une fois par an, les associés approuvent les comptes de la SCI, dans les 6 mois après la fin de l'année. On écrit un procès-verbal qu'on garde dans le registre."],
   amortissement: ["Amortissement", "À l'impôt sur les sociétés, le prix des murs et des gros travaux se déduit petit à petit : une part chaque année, selon la durée pendant laquelle ils servent (50 ans pour les murs, 10 ans pour des travaux…). Le terrain ne se déduit jamais."],
+  caf: ["Aide au logement versée à la SCI", "Quand la CAF verse l'APL directement au bailleur, le loyer est coupé en deux : la part de la CAF (payée au début du mois suivant, normal jusqu'au 10) et la part du locataire (loyer + charges − aide). Seule la part du locataire compte dans ce qu'il doit. Si elle n'est pas payée pendant 2 mois, le bailleur doit le signaler à la CAF."],
   cfe: ["CFE", "Un impôt local des entreprises. Une SCI qui loue vide n'y est en général pas soumise ; en meublé, oui."],
   resultat: ["Résultat", "Ce qui est entré (loyers et charges reçus) moins ce qui est sorti (dépenses). C'est ce que la SCI a gagné sur l'année, avant impôts."],
   encadrement: ["Encadrement des loyers", "Dans certaines villes (Paris, Lille, Lyon, Villeurbanne, Montpellier, Bordeaux, Grenoble, et une partie de la Seine-Saint-Denis et du Pays basque), le loyer ne doit pas dépasser un plafond fixé par la préfecture. Le bail doit l'indiquer."],
