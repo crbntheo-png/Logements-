@@ -11,6 +11,8 @@ Règle pour chaque session :
 
 ## À faire (priorités)
 
+- [ ] **Remplacer le comptable (GTP, SCI à l'IS), suite de la vague 3** : ✅ amortissements (30/11). Reste, dans l'ordre : bilan et compte de résultat ; calcul de l'IS (15 % jusqu'à 42 500 €, puis 25 %) + acomptes (15/03, 15/06, 15/09, 15/12) et solde (15/05) dans À faire ; liasse 2065 + 2033 préremplie (vérifier si la saisie directe sur impots.gouv est possible pour une SCI à l'IS, sinon partenaire EDI) ; 2026 en parallèle du comptable.
+- [ ] **Théo** : demander à Jean-Christophe le bilan 2025, la liasse 2025 et le tableau des amortissements, puis Compta › Comptable › "Repartir du tableau du comptable" sur GTP. Regarder le délai de fin dans la lettre de mission.
 - [ ] **🚨 IA en pause pour tout le monde jusqu'au 1er décembre (Théo décide)** : budget de l'appli 3 $/mois dépassé (3,18 $ le 23/11), dont 2,29 $ par les tests. Proposition prête (supabase/ia_budget_tests.sql à écrire) : `ia_etat` compte à part les comptes …@gestion-test.fr (plafond 2/3 du budget), les vrais utilisateurs gardent leurs 3 $ → l'IA rouvre tout de suite. Refusé par la sécurité automatique tant que Théo n'a pas dit oui.
 - [ ] **Factures (Théo, 5 min)** : Compta › Dépenses › "📎 Ajouter les factures" sur ton espace GTP, puis "📦 Pack pour le comptable" et l'envoyer au comptable ; dire si la copie dans le Drive marche (dossier "Factures (Gestion locative)").
 - [ ] **Max (SCI NIMAR)** : dans À faire, toucher "Oui, bail commercial" pour l'EURL Velours & Végétal ; fiche "Immeuble / parties communes" › Transformer ; "Compléter avec mes papiers" sur chaque logement.
@@ -82,6 +84,17 @@ Repères : Indy SCI IS 24 à 32 € HT/mois, SCI AI 229 €/an (349 € avec val
 Payant, seulement si les demandes d'intégration le justifient : Bridge/Powens (devis), Youtrust (104 €/mois), GoCardless (~2 €/loyer), Stripe (vente de l'appli). Fiches détaillées : Historique du 14/11, Partie 2 B.
 
 ## Historique
+
+### 30/11/2026 — Amortissements de la SCI à l'IS (vague 3, brique 13) ; prêts jamais enregistrés en ligne : réparé
+- **Bug serveur réparé** : la liste des collections autorisées (`docs_coll_check`) oubliait `prets` depuis le 13/11. Chaque prêt était refusé, et tout le lot d'enregistrements du téléphone restait bloqué dans la file (message "Pas de connexion"). Ajout de `prets` et `immos` (supabase/prets_immos.sql, appliqué) ; historique des modifs aussi pour `immos`. 0 prêt en ligne au moment de la réparation : ceux saisis sur un téléphone partiront à sa prochaine ouverture (pas vérifiable d'ici).
+- **Amortissements** (`immos()`, `cumulImmo`, `dotImmo`, `dotationsAnnee`, `sectionAmort`, `editImmo`, `repriseComptable`, `amortDepuisAchat`, `tableauAmort`), seulement pour une SCI à l'IS :
+  - Compta › Comptable : carte "🧱 Amortissements" : "Repartir du tableau du comptable" (année du tableau, puis chaque ligne avec "déjà amorti au 31/12") ou "Calculer depuis le prix d'achat" (terrain 15 % jamais amorti ; bâti : gros œuvre 60 %/50 ans, toiture-façade 15 %/25 ans, installations 15 %/20 ans, agencements 10 %/10 ans).
+  - Linéaire, prorata la 1re année sur 360 jours. Après la reprise, l'appli continue à partir du cumul du comptable.
+  - Les dépenses "Travaux d'amélioration" faites après la reprise deviennent des lignes toutes seules (10 ans, modifiable).
+  - Résultat de la SCI à l'IS (`resultatAnnee`, donc PV d'AG) : travaux d'amélioration retirés des charges, dotations déduites. FEC : dotations au 31/12 (6811 / 28131, 28135…). Tableau complet en PDF. Tâche "Amortissements de la SCI à mettre en place" (s'il n'y a aucune ligne).
+  - Nouvelle collection `immos` (COLLS, blank, sauvegarde du lundi redéployée). Lexique "amortissement". Nouveauté listée (sans notification).
+- Tests : nouveau `tests/test117.js` 22/22 (calculs refaits à la main, reprise, travaux, résultat, FEC, écrans, prêt + amortissement enregistrés en ligne avec le compte de test). test42 40/40, test116 13/13, test111 13/13, test72 14/14, test23 OK. test5 : 2 erreurs de chargement réseau (déjà là avant le changement, environnement). En ligne (3e7298a).
+- Pas vérifié : les chiffres sur GTP (il faut le tableau des amortissements de Jean-Christophe) ; la durée exacte et la base (360 ou 365 jours) qu'il utilise.
 
 ### 24/11/2026 — suite complète des 98 tests, À faire épuré, budget IA épuisé par les tests
 

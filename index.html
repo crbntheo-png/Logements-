@@ -988,7 +988,7 @@ const KEY = "gestion-sci-v1";
 const blank = () => ({
   version: 1, demo: false,
   sci: { nom: "", siege: "", siren: "", gerant: "", ville: "", regime: "IR", familiale: false, iban: "", telephone: "", email: "", associes: [] },
-  biens: [], baux: [], paiements: [], depenses: [], quittances: {}, relances: [], faits: {}, rappels: [], irlPerso: {}, taxes: [], edl: [], fichiers: [], prets: [], banqueVus: {}
+  biens: [], baux: [], paiements: [], depenses: [], quittances: {}, relances: [], faits: {}, rappels: [], irlPerso: {}, taxes: [], edl: [], fichiers: [], prets: [], immos: [], banqueVus: {}
 });
 const uid = () => Math.random().toString(36).slice(2, 10);
 function loadLocal() {
@@ -999,7 +999,7 @@ let S = blank();
 
 /* Stockage : en ligne et partagé entre associés quand c'est possible (db),
    sinon dans ce navigateur. Chaque bien, bail, paiement… est un document. */
-const COLLS = ["biens", "baux", "paiements", "depenses", "relances", "rappels", "taxes", "edl", "fichiers", "prets"];
+const COLLS = ["biens", "baux", "paiements", "depenses", "relances", "rappels", "taxes", "edl", "fichiers", "prets", "immos"];
 const META_KEYS = ["sci", "faits", "quittances", "irlPerso", "demo", "lastExport", "banqueVus"];
 let DB = null, MODE = "chargement", synced = {}, writeQueue = Promise.resolve(), pendingRender = false;
 const metaObj = () => { const m = {}; META_KEYS.forEach(k => { if (S[k] !== undefined) m[k] = S[k]; }); return m; };
@@ -2463,6 +2463,8 @@ function taches() {
   ];
   if (GMAIL && GMAIL.mode !== "google") add({ key: "gmail-google", prio: "soon", date: TODAY, t: "Rebrancher ton Gmail avec Google", d: "Ton Gmail est branché avec un mot de passe d'application, qui ouvre toute ta boîte mail. La connexion Google ne permet que l'envoi : plus sûr, 1 minute.", acts: [["Rebrancher", "reglage('gmail')", "primary"]] });
   fisc.forEach(([k, t, lim, from, d]) => { const key = "fisc-" + k + "-" + y; if (k === "tf" && S.biens.length && S.biens.every(bi => taxeDe(bi.id, y) || (bi.sansBesoin || []).includes("taxe") || (immeubleDe(bi) && (immeubleDe(bi).sansBesoin || []).includes("taxe")))) return; if (TODAY >= from && TODAY <= addDays(lim, 30) && !fait(key)) add({ key, prio: TODAY > lim ? "urgent" : daysBetween(TODAY, lim) <= 15 ? "soon" : "info", date: lim, done: true, t, d: `Avant le ${fd(lim)}. ${d}`, acts: k === "tf" ? [["Saisir", "taxeFonciere()", "primary"]] : k === "ag" ? [["📝 Préparer le procès-verbal", `pvAG(${y - 1})`, "primary"]] : k === "2044" ? [["Voir mes montants", `view.comptaOnglet='comptable';view.comptaAnnee=${y - 1};go('compta');setTimeout(()=>{const e=document.getElementById('decl2044');if(e)e.scrollIntoView({block:'start'})},300)`, "primary"]] : [] }); });
+  // 10a. SCI à l'IS : amortissements pas encore commencés
+  if (estIS() && S.biens.length && !(S.immos || []).length && !S.sci.repriseAmort) add({ key: "amort-depart", prio: TODAY.getMonth() >= 10 || TODAY.getMonth() <= 4 ? "soon" : "info", date: TODAY, t: "Amortissements de la SCI à mettre en place", d: "Sans eux, la SCI paie trop d'impôt. Le plus simple : repartir du tableau du comptable.", acts: [["Commencer", "ouvrirAmort()", "primary"]] });
   // 10b. Part d'ordures ménagères à récupérer auprès des locataires
   (S.taxes || []).forEach(tx => tx.parts.filter(p => teomATraiter(tx, p)).forEach(p => { const b = bail(p.bailId); if (!b) return;
     add({ bailId: b.id, key: "teom-" + tx.id + p.bailId, prio: p.demandeLe ? "info" : "soon", date: TODAY, t: `Ordures ménagères ${tx.annee} : ${esc(b.nom)} doit ${eur(p.montant)}`,
@@ -4676,7 +4678,7 @@ async function chargerHistorique() {
   const r = await SB.from("docs_historique").select("id, coll, doc_id, action, avant, apres, par, auto, le").eq("espace_id", ESPACE).order("le", { ascending: false }).limit(300);
   HISTO = r.error ? { etat: "erreur", msg: r.error.message, L: [] } : { etat: "ok", L: r.data || [] }; render();
 }
-const NOMS_COLL = { paiements: "paiement", depenses: "dépense", baux: "locataire", biens: "logement", fichiers: "document", taxes: "taxe foncière", relances: "relance", rappels: "rappel", edl: "état des lieux", prets: "prêt" };
+const NOMS_COLL = { paiements: "paiement", depenses: "dépense", baux: "locataire", biens: "logement", fichiers: "document", taxes: "taxe foncière", relances: "relance", rappels: "rappel", edl: "état des lieux", immos: "ligne d'amortissement", prets: "prêt" };
 function decrireHisto(h) {
   const d = h.avant || {}, b = d.bailId && bail(d.bailId), nb = b ? nomCourt(b.nom) : "";
   const quoi = h.coll === "paiements" ? `le paiement ${nb ? "de " + esc(nb) + " " : ""}${eur(+d.montant || 0)}${d.mois ? " (" + fm(d.mois) + ")" : ""}`
@@ -4783,7 +4785,7 @@ ${estPerso() ? "" : (`  <section class="card"><h2>Part de chaque associé</h2>
   </section>
   ${Object.keys(parCat).length ? `<section class="card"><h2>Par catégorie</h2><div class="table-wrap" style="border:0"><table><tbody>${Object.entries(parCat).sort((a, b) => b[1] - a[1]).map(([c, v]) => `<tr><td>${esc(c)}</td><td class="num">${eur(v)}</td></tr>`).join("")}</tbody></table></div></section>` : ""}`,
     comptable: () => `<p class="note c-note">Pour préparer ta déclaration ou la donner à ton comptable. Rien d'obligatoire au quotidien.</p>
-  ${aideDeclaration(y, lignes, tot)}${declaration2044(y)}
+  ${aideDeclaration(y, lignes, tot)}${declaration2044(y)}${sectionAmort(y)}
   ${sectionClassement(y)}${carteFactures(y)}${sectionEntrees(y)}${sectionCloture()}
   ${estPerso() || y >= TODAY.getFullYear() ? "" : `<section class="card"><h2>📝 Assemblée générale : comptes ${y}</h2><p class="note">Obligatoire avant le 30 juin ${y + 1} : les associés approuvent les comptes. L'appli prépare le procès-verbal.</p><div class="row"><button class="primary" onclick="pvAG(${y})">📝 Préparer le procès-verbal</button></div></section>`}
   ${sectionPrets(y)}${sectionAvances()}`
@@ -8137,9 +8139,10 @@ function docBilanOpen(y) {
 function resultatAnnee(y) {
   const rec = recettes(y), couv = depensesCouvertes();
   const loyers = Object.values(rec).reduce((s, r) => s + (r.loyers || 0) + (r.charges || 0), 0);
-  const dep = S.depenses.filter(d => String(d.date || "").startsWith(String(y)) && !couv.has(d.id) && !HORS_RESULTAT.has(d.categorie)).reduce((s, d) => s + +d.montant, 0)
+  const is = estIS(); /* à l'IS, les travaux d'amélioration sont des immobilisations : on déduit leurs amortissements, pas leur prix */
+  const dep = S.depenses.filter(d => String(d.date || "").startsWith(String(y)) && !couv.has(d.id) && !HORS_RESULTAT.has(d.categorie) && !(is && d.categorie === "Travaux d'amélioration")).reduce((s, d) => s + +d.montant, 0)
     + [...S.biens.map(b => b.id), ""].reduce((s, id) => s + interetsTableaux(y, id), 0);
-  return r2(loyers - dep);
+  return r2(loyers - dep - dotationsAnnee(y));
 }
 function pvAG(y) {
   if (estPerso()) { toast("L'assemblée générale concerne les sociétés (SCI)."); return; }
@@ -8423,6 +8426,119 @@ function aideDeclaration(y, lignes, tot) {
     <p class="note">Chaque associé reporte ensuite sa part (colonne "Part de chaque associé" ci-dessous) sur sa déclaration 2044. Le remboursement du capital d'emprunt et l'achat du bien ne sont jamais déductibles.</p>`}
   </details>`;
 }
+/* ================= Amortissements (SCI à l'impôt sur les sociétés) =================
+   Le prix des murs et des gros travaux ne se déduit pas d'un coup : chaque année, on en déduit une part (la "dotation").
+   Linéaire, au prorata du temps la 1re année (année de 360 jours, mois de 30 jours, comme les logiciels comptables). Le terrain ne s'amortit jamais.
+   Reprise du tableau du comptable : chaque ligne garde "déjà amorti au 31/12 de l'année de reprise" (S.sci.repriseAmort), l'appli continue à partir de là.
+   Les travaux d'amélioration saisis en dépenses après la reprise deviennent des lignes toutes seules (10 ans, modifiable). */
+const NATURES_IMMO = {
+  terrain: { t: "Terrain", duree: 0, c: "2111", a: "" },
+  gros: { t: "Gros œuvre (murs, structure)", duree: 50, c: "2131", a: "28131" },
+  toit: { t: "Toiture, façade, étanchéité", duree: 25, c: "2131", a: "28131" },
+  instal: { t: "Installations (électricité, plomberie, chauffage)", duree: 20, c: "2135", a: "28135" },
+  agenc: { t: "Agencements intérieurs", duree: 10, c: "2135", a: "28135" },
+  travaux: { t: "Travaux d'amélioration", duree: 10, c: "2135", a: "28135" },
+  frais: { t: "Frais d'achat (notaire, agence)", duree: 50, c: "2131", a: "28131" },
+  mobilier: { t: "Meubles, équipements", duree: 7, c: "2184", a: "28184" },
+  autre: { t: "Autre", duree: 10, c: "2188", a: "28188" }
+};
+const GRILLE_IMMO = [["gros", 60], ["toit", 15], ["instal", 15], ["agenc", 10]]; /* part du bâti (sans le terrain) */
+const estIS = () => !estPerso() && S.sci.regime === "IS";
+const j360 = (a, b) => (b.getFullYear() - a.getFullYear()) * 360 + (b.getMonth() - a.getMonth()) * 30 + (Math.min(b.getDate(), 30) - Math.min(a.getDate(), 30));
+const biensImmo = () => S.biens.filter(b => !immeubleDe(b)); /* biens seuls et immeubles (pas les lots d'un immeuble) */
+/* les lignes : celles saisies + les travaux d'amélioration des dépenses faites après la reprise */
+function immos() {
+  const L = (S.immos || []).slice(), deja = new Set(L.map(i => i.depId).filter(Boolean)), rep = +S.sci.repriseAmort || 0;
+  if (estIS()) S.depenses.filter(d => d.categorie === "Travaux d'amélioration" && d.date && +d.date.slice(0, 4) > rep && !deja.has(d.id) && +d.montant > 0)
+    .forEach(d => L.push({ id: "dep" + d.id, depId: d.id, auto: true, bienId: d.bienId || "", nature: "travaux", libelle: libelleLisible(d.libelle) || "Travaux", valeur: +d.montant, date: d.date, duree: NATURES_IMMO.travaux.duree }));
+  return L;
+}
+/* déjà amorti à la fin de l'année y (31/12), sans arrondi */
+function cumulImmo(L, y) {
+  const v = +L.valeur || 0, n = +L.duree || 0; if (!(v > 0) || !(n > 0) || !L.date) return 0;
+  const deb = P(L.date), theo = an => { const f = new Date(an + 1, 0, 1); return f <= deb ? 0 : Math.min(v, v / n * j360(deb, f) / 360); };
+  const A = +L.cumulAu || 0, c = L.cumul === "" || L.cumul == null ? null : Math.min(v, Math.max(0, +L.cumul || 0));
+  if (!A || c === null) return theo(y);
+  return y < A ? Math.min(theo(y), c) : Math.min(v, c + v / n * (y - A));
+}
+const dotImmo = (L, y) => Math.max(0, r2(r2(cumulImmo(L, y)) - r2(cumulImmo(L, y - 1))));
+const dotationsAnnee = y => estIS() ? r2(immos().reduce((s, l) => s + dotImmo(l, y), 0)) : 0;
+function sectionAmort(y) {
+  if (!estIS()) return "";
+  const rep = +S.sci.repriseAmort || 0, nom = id => id && bien(id) ? bien(id).nom : "La SCI";
+  const L = immos().map(l => ({ l, dot: dotImmo(l, y), cum: r2(cumulImmo(l, y)) })).sort((a, b) => nom(a.l.bienId).localeCompare(nom(b.l.bienId)) || String(a.l.date).localeCompare(String(b.l.date)));
+  if (!L.length) return `<section class="card" id="amort"><h2>🧱 Amortissements${cq("amortissement")}</h2>
+    <p class="note">Le prix des murs et des gros travaux se déduit petit à petit, chaque année. Sans ça, la SCI paie trop d'impôt.</p>
+    <div class="row"><button class="primary" onclick="repriseComptable()">📋 Repartir du tableau du comptable</button><button onclick="amortDepuisAchat()">🧮 Calculer depuis le prix d'achat</button></div>
+    <details class="pli-mini"><summary>Lequel choisir ?</summary><p class="note">Tu as (ou tu as eu) un comptable : repars de son dernier tableau des amortissements (il est avec le bilan). L'appli continue avec exactement ses chiffres. Sinon, l'appli découpe le prix d'achat avec des durées courantes.</p></details></section>`;
+  const tot = r2(L.reduce((s, x) => s + x.dot, 0)), reste = r2(L.reduce((s, x) => s + (+x.l.duree > 0 && x.l.date && +x.l.date.slice(0, 4) <= y ? (+x.l.valeur || 0) - x.cum : 0), 0));
+  return `<details class="card rgl" id="amort" ${view.amortOuvert ? "open" : ""} ontoggle="view.amortOuvert=this.open"><summary><span class="rgl-ico" aria-hidden="true">🧱</span><span class="tx"><b>Amortissements</b><small>Déduit en ${y} : ${eur(tot)} · reste à amortir ${eur(reste)}</small></span>${ic("chevR", "chev")}</summary><div class="rgl-c">
+    ${rep ? `<p class="note">Repris du tableau du comptable au 31/12/${rep}.</p>` : ""}
+    <ul class="lr-list">${L.map(({ l, dot, cum }) => `<li class="lr"><div class="lr-main" onclick="editImmo('${l.id}')" role="button" tabindex="0"><span class="ico-cat" aria-hidden="true">${l.nature === "terrain" ? "🌱" : l.auto || l.nature === "travaux" ? "🛠️" : l.nature === "mobilier" ? "🛋️" : "🧱"}</span><span class="tx"><b>${esc(l.libelle || (NATURES_IMMO[l.nature] || NATURES_IMMO.autre).t)}</b><small>${esc(nom(l.bienId))} · ${eur(+l.valeur || 0)} · ${+l.duree > 0 ? `${l.duree} ans` : "jamais amorti"} · depuis ${l.date ? fds(l.date) : "?"}${l.auto ? " · vient de tes dépenses" : ""}</small></span><span class="lr-r"><b>${+l.duree > 0 ? eur(dot) : "—"}</b><small>${+l.duree > 0 ? `reste ${eur(Math.max(0, (+l.valeur || 0) - cum))}` : "terrain"}</small></span></div></li>`).join("")}</ul>
+    <div class="kpis"><div class="kpi"><span>Déduit en ${y}</span><b>${eur(tot)}</b><small>dotation aux amortissements</small></div><div class="kpi"><span>Résultat ${y}</span><b class="${resultatAnnee(y) < 0 ? "bad-txt" : ""}">${eur(resultatAnnee(y))}</b><small>après amortissements</small></div></div>
+    <div class="row"><button class="small primary" onclick="editImmo()">+ Ligne</button><button class="small" onclick="amortDepuisAchat()">🧮 Depuis le prix d'achat</button><button class="small" onclick="tableauAmort(${y})">📄 Tableau complet</button>${rep ? "" : `<button class="small ghost" onclick="repriseComptable()">📋 Repartir du comptable</button>`}</div>
+    <details class="pli-mini"><summary>Pourquoi ?</summary><p class="note">À l'impôt sur les sociétés, un bien et ses gros travaux ne sont pas une dépense de l'année : on en déduit une part chaque année, selon la durée pendant laquelle ils servent. Le terrain ne s'use pas, il n'est jamais déduit. La 1re année, on compte à partir de la date d'achat ou de fin des travaux.</p></details>
+  </div></details>`;
+}
+function dureeNature(s) { const n = NATURES_IMMO[s.value], f = s.form; if (n && f && f.duree) f.duree.value = n.duree; if (n && f && f.libelle && !f.libelle.value) f.libelle.placeholder = n.t; }
+function editImmo(id, pre) {
+  const base = id ? immos().find(x => x.id === id) : null, rep = +S.sci.repriseAmort || 0;
+  const L = base ? { ...base } : Object.assign({ id: uid(), bienId: "", nature: "travaux", libelle: "", valeur: "", date: "", duree: NATURES_IMMO.travaux.duree, cumul: "", cumulAu: rep || "" }, pre || {});
+  const avantRep = rep && (!L.date || +L.date.slice(0, 4) <= rep);
+  modal(base ? "Ligne d'amortissement" : "Nouvelle ligne d'amortissement", `
+    ${sel("Pour", "bienId", L.bienId || "", [["", "La SCI en général"], ...biensImmo().map(b => [b.id, b.nom])])}
+    ${sel("C'est quoi ?", "nature", L.nature, Object.entries(NATURES_IMMO).map(([k, n]) => [k, n.t]), "", 'onchange="dureeNature(this)"')}
+    ${fld("Nom (comme sur le tableau du comptable)", "libelle", L.libelle, "text", "full", `placeholder="${esc((NATURES_IMMO[L.nature] || NATURES_IMMO.autre).t)}"`)}
+    ${fld("Valeur (€)", "valeur", L.valeur, "number", "", "required")}
+    ${fld("Mis en service le", "date", L.date, "date", "", "required")}
+    ${fld("Durée (années, 0 = jamais)", "duree", L.duree, "number", "", 'step="1" min="0" max="100"')}
+    ${rep ? fld(`Déjà amorti au 31/12/${rep} (€)`, "cumul", +L.cumulAu === rep ? L.cumul : "", "number", "", avantRep ? "" : 'placeholder="0 si acheté après"') : ""}
+    ${L.auto ? `<p class="full note">Vient de ta dépense du ${fds(L.date)}. Change la durée si ton comptable en utilise une autre. Si c'était de l'entretien, change plutôt sa catégorie dans Dépenses.</p>` : ""}
+    <details class="pli-mini full"><summary>Pourquoi ?</summary><p class="note">Chaque année, l'appli déduit valeur ÷ durée (au prorata la 1re année). ${rep ? `"Déjà amorti" : la colonne des amortissements cumulés au 31/12/${rep} sur le tableau du comptable. L'appli continue à partir de là.` : ""}</p></details>`,
+    d => { const v = +d.valeur; if (!(v > 0) || !d.date) { toast("Indique la valeur et la date."); return false; }
+      const o = { id: L.auto ? uid() : L.id, bienId: d.bienId || "", nature: d.nature, libelle: d.libelle.trim() || (NATURES_IMMO[d.nature] || NATURES_IMMO.autre).t, valeur: r2(v), date: d.date, duree: Math.max(0, Math.round(+d.duree || 0)), ...(L.depId ? { depId: L.depId } : {}) };
+      if (rep && d.cumul !== "" && d.cumul != null) { o.cumul = r2(Math.min(v, Math.max(0, +d.cumul || 0))); o.cumulAu = rep; }
+      S.immos = S.immos || []; const i = S.immos.findIndex(x => x.id === o.id); if (i >= 0) S.immos[i] = o; else S.immos.push(o);
+      view.amortOuvert = true; setTimeout(() => toastActions("✓ Ligne enregistrée", [["+ Ligne suivante", "editImmo()"]]), 60); },
+    base && !base.auto ? { del: () => { S.immos = S.immos.filter(x => x.id !== id); }, delMsg: "Supprimer cette ligne d'amortissement ?" } : {});
+}
+function repriseComptable() {
+  modal("📋 Repartir du tableau du comptable", `<p class="full note">Prends le dernier tableau des amortissements de ton comptable (il est avec le bilan). Recopie chaque ligne : l'appli continue ensuite avec ses chiffres.</p>
+    ${fld("Ce tableau s'arrête au 31/12 de quelle année ?", "an", S.sci.repriseAmort || TODAY.getFullYear() - 1, "number", "full", 'step="1" required')}`,
+    d => { const an = Math.round(+d.an); if (!(an >= 1980 && an <= TODAY.getFullYear())) { toast("Année pas valable."); return false; }
+      S.sci.repriseAmort = an; view.amortOuvert = true; setTimeout(() => editImmo(null, { cumulAu: an, nature: "gros", duree: NATURES_IMMO.gros.duree }), 80); });
+}
+function prixPourAmort(s) { const b = bien(s.value), f = s.form; if (!b || !f) return; f.prix.value = +b.prixAchat || ""; f.date.value = b.dateAchat || ""; }
+function amortDepuisAchat(bienId) {
+  const B = biensImmo(); if (!B.length) { toastActions("Ajoute d'abord un bien.", [["+ Bien", "editBien()"]]); return; }
+  const b0 = bien(bienId) && !immeubleDe(bien(bienId)) ? bien(bienId) : B.find(b => !(S.immos || []).some(x => x.bienId === b.id)) || B[0];
+  modal("🧮 Calculer depuis le prix d'achat", `<p class="full note">L'appli découpe le prix : le terrain (jamais amorti) et 4 parties qui s'usent plus ou moins vite.${S.sci.repriseAmort ? "" : " Tu as un comptable ? Repars plutôt de son tableau : mêmes chiffres que lui."}</p>
+    ${sel("Bien", "bienId", b0.id, B.map(b => [b.id, b.nom]), "full", 'onchange="prixPourAmort(this)"')}
+    ${fld("Prix d'achat, frais compris (€)", "prix", +b0.prixAchat || "", "number", "", "required")}
+    ${fld("Date d'achat", "date", b0.dateAchat || "", "date", "", "required")}
+    ${fld("Part du terrain (%)", "terrain", 15, "number", "", 'step="1" min="0" max="80"')}
+    <details class="pli-mini full"><summary>Comment c'est découpé ?</summary><p class="note">Terrain : 15 % en général (plus en centre-ville), jamais amorti. Le reste : gros œuvre 60 % sur 50 ans, toiture et façade 15 % sur 25 ans, installations 15 % sur 20 ans, agencements 10 % sur 10 ans. Ce sont des durées courantes, admises par les impôts. Chaque ligne se modifie ensuite.</p></details>`,
+    d => { const prix = r2(+d.prix), t = Math.min(80, Math.max(0, +d.terrain || 0)), b = bien(d.bienId);
+      if (!b || !(prix > 0) || !d.date) { toast("Indique le prix et la date d'achat."); return false; }
+      if ((S.immos || []).some(x => x.bienId === b.id && !x.depId)) { setTimeout(() => toastActions(`${b.nom} a déjà des lignes : modifie-les une par une.`, [["Voir", "ouvrirAmort()"]]), 60); return; }
+      if (!(+b.prixAchat > 0)) b.prixAchat = prix; b.dateAchat = d.date;
+      const terrain = r2(prix * t / 100), bati = r2(prix - terrain); let mis = 0;
+      const L = [{ nature: "terrain", valeur: terrain }, ...GRILLE_IMMO.map(([k, pc], i) => { const v = i === GRILLE_IMMO.length - 1 ? r2(bati - mis) : r2(bati * pc / 100); mis = r2(mis + v); return { nature: k, valeur: v }; })];
+      S.immos = S.immos || [];
+      L.filter(l => l.valeur > 0).forEach(l => S.immos.push({ id: uid(), bienId: b.id, nature: l.nature, libelle: NATURES_IMMO[l.nature].t, valeur: l.valeur, date: d.date, duree: NATURES_IMMO[l.nature].duree }));
+      view.amortOuvert = true; setTimeout(() => toast(`✓ ${b.nom} : déduit chaque année ${eur(r2(L.reduce((s, l) => s + (NATURES_IMMO[l.nature].duree ? l.valeur / NATURES_IMMO[l.nature].duree : 0), 0)))}`), 60); });
+}
+function ouvrirAmort() { view.comptaOnglet = "comptable"; view.amortOuvert = true; if (location.hash !== "#compta") go("compta"); else render(); setTimeout(() => { const e = document.getElementById("amort"); if (e) e.scrollIntoView({ block: "start", behavior: "smooth" }); }, 250); }
+function tableauAmort(y) {
+  const nom = id => id && bien(id) ? bien(id).nom : "La SCI", L = immos().sort((a, b) => nom(a.bienId).localeCompare(nom(b.bienId)) || String(a.date).localeCompare(String(b.date)));
+  let T = [0, 0, 0, 0, 0];
+  const lignes = L.map(l => { const v = +l.valeur || 0, c0 = r2(cumulImmo(l, y - 1)), dt = dotImmo(l, y), c1 = r2(c0 + dt), vnc = r2(v - c1); T = [T[0] + v, T[1] + c0, T[2] + dt, T[3] + c1, T[4] + vnc];
+    return `<tr><td>${esc(l.libelle)}<div class="sub">${esc(nom(l.bienId))}</div></td><td>${l.date ? fds(l.date) : ""}</td><td class="num">${+l.duree > 0 ? l.duree + " ans" : "—"}</td><td class="num">${eur(v)}</td><td class="num">${eur(c0)}</td><td class="num"><b>${eur(dt)}</b></td><td class="num">${eur(c1)}</td><td class="num">${eur(vnc)}</td></tr>`; }).join("");
+  showDoc(`<h1>Tableau des amortissements ${y}</h1><p>${esc(S.sci.nom || "")}${S.sci.siren ? " · SIREN " + esc(S.sci.siren) : ""} · exercice du 01/01/${y} au 31/12/${y}${S.sci.repriseAmort ? ` · repris du tableau du comptable au 31/12/${S.sci.repriseAmort}` : ""}</p>
+    <table><thead><tr><th>Bien</th><th>Mis en service</th><th>Durée</th><th>Valeur</th><th>Amorti au 01/01</th><th>Dotation ${y}</th><th>Amorti au 31/12</th><th>Reste (VNC)</th></tr></thead><tbody>${lignes}
+    <tr><td><b>Total</b></td><td></td><td></td>${T.map((x, i) => `<td class="num">${i === 2 ? "<b>" + eur(r2(x)) + "</b>" : eur(r2(x))}</td>`).join("")}</tr></tbody></table>
+    <p class="small">Linéaire, au prorata du temps la 1re année (année de 360 jours). VNC : valeur nette comptable, ce qui reste à amortir.</p>`, { titre: "Amortissements " + y, fichier: `Amortissements-${y}` });
+}
 /* ================= Fichier des écritures comptables (FEC) pour le comptable ================= */
 const COMPTE_CAT = { "Taxe foncière": ["63512", "Taxes foncières"], "Charges de copropriété": ["614", "Charges locatives et de copropriété"], "Assurance propriétaire (PNO)": ["616", "Primes d'assurance"], "Assurance loyers impayés": ["616", "Primes d'assurance"], "Travaux d'entretien / réparation": ["615", "Entretien et réparations"], "Travaux d'amélioration": ["2135", "Agencements et aménagements"], "Intérêts d'emprunt": ["6611", "Intérêts des emprunts"], "Assurance emprunteur": ["616", "Primes d'assurance"], "Remboursement capital emprunt": ["164", "Emprunts"], "Échéance de prêt (capital + intérêts, à ventiler)": ["164", "Emprunts (à ventiler)"], "Achat du bien / frais d'acquisition": ["213", "Constructions"], "Frais bancaires": ["627", "Services bancaires"], "Honoraires (comptable, notaire, avocat…)": ["6226", "Honoraires"], "Diagnostics": ["6226", "Honoraires"], "Eau / électricité / gaz": ["6061", "Fournitures non stockables"], "Frais de gestion / annonces": ["6231", "Annonces et insertions"], "Autre": ["658", "Charges diverses"] };
 function exportFEC(y) { const f = contenuFEC(y); download(f.nom, f.texte, "text/plain"); toast("Fichier prêt : envoie-le à ton comptable, il l'importe directement."); }
@@ -8433,6 +8549,7 @@ function contenuFEC(y) {
     ecr("BQ", "Banque", p.date, `Loyer ${p.mois} ${nomCourt(b.nom)}`, "L" + p.id, [["512", "Banque", p.montant, 0], ["706", "Loyers", 0, lo], ...(ch ? [["708", "Charges refacturées", 0, ch]] : [])]); });
   (S.taxes || []).forEach(tx => tx.parts.filter(p => p.payeLe && p.payeLe.startsWith(String(y))).forEach(p => { const b = bail(p.bailId); ecr("BQ", "Banque", p.payeLe, `Ordures ménagères ${tx.annee} ${b ? nomCourt(b.nom) : ""}`, "T" + tx.id, [["512", "Banque", p.montant, 0], ["708", "Charges refacturées", 0, p.montant]]); }));
   S.depenses.filter(d => (d.date || "").startsWith(String(y))).forEach(d => { const [c, cl] = COMPTE_CAT[d.categorie] || COMPTE_CAT.Autre; ecr("BQ", "Banque", d.date, `${d.libelle || d.categorie}${d.bienId ? " · " + bienLabel(bien(d.bienId)) : ""}`, "D" + d.id, [[c, cl, +d.montant, 0], ["512", "Banque", 0, +d.montant]]); });
+  if (estIS()) immos().forEach(l => { const dt = dotImmo(l, y), n = NATURES_IMMO[l.nature] || NATURES_IMMO.autre; if (dt > 0 && n.a) ecr("OD", "Opérations diverses", `${y}-12-31`, `Dotation amortissement ${l.libelle}`, "A" + l.id, [["6811", "Dotations aux amortissements", dt, 0], [n.a, "Amortissements " + n.t, 0, dt]]); });
   E.sort((a, b) => a[3].localeCompare(b[3]));
   const tete = ["JournalCode", "JournalLib", "EcritureNum", "EcritureDate", "CompteNum", "CompteLib", "CompAuxNum", "CompAuxLib", "PieceRef", "PieceDate", "EcritureLib", "Debit", "Credit", "EcritureLet", "DateLet", "ValidDate", "Montantdevise", "Idevise"];
   return { nom: `${(S.sci.siren || "000000000").replace(/\s/g, "")}FEC${y}1231.txt`, texte: [tete, ...E].map(r => r.map(x => String(x).replace(/[\t\n]/g, " ")).join("\t")).join("\r\n") };
@@ -9497,6 +9614,7 @@ const LEXIQUE = {
   preavis: ["Préavis et congé", "Le locataire peut partir à tout moment avec 3 mois de préavis (1 mois en meublé ou en zone tendue). Toi, tu ne peux donner congé qu'à la fin du bail, 6 mois avant (3 en meublé), pour vendre, reprendre ou motif sérieux."],
   "2072": ["Déclaration 2072", "La déclaration annuelle d'une SCI à l'impôt sur le revenu (en mai). La SCI ne paie pas d'impôt : chaque associé déclare sa part du résultat dans sa propre déclaration."],
   ag: ["Assemblée générale (AG)", "Une fois par an, les associés approuvent les comptes de la SCI, dans les 6 mois après la fin de l'année. On écrit un procès-verbal qu'on garde dans le registre."],
+  amortissement: ["Amortissement", "À l'impôt sur les sociétés, le prix des murs et des gros travaux se déduit petit à petit : une part chaque année, selon la durée pendant laquelle ils servent (50 ans pour les murs, 10 ans pour des travaux…). Le terrain ne se déduit jamais."],
   cfe: ["CFE", "Un impôt local des entreprises. Une SCI qui loue vide n'y est en général pas soumise ; en meublé, oui."],
   resultat: ["Résultat", "Ce qui est entré (loyers et charges reçus) moins ce qui est sorti (dépenses). C'est ce que la SCI a gagné sur l'année, avant impôts."],
   encadrement: ["Encadrement des loyers", "Dans certaines villes (Paris, Lille, Lyon, Villeurbanne, Montpellier, Bordeaux, Grenoble, et une partie de la Seine-Saint-Denis et du Pays basque), le loyer ne doit pas dépasser un plafond fixé par la préfecture. Le bail doit l'indiquer."],
