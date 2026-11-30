@@ -43,3 +43,6 @@ Définis dans `.claude/agents/`. Le canal Appli les appelle pour les changements
 ## Identifiants des canaux
 
 (remplis à la création, pour les messages entre sessions)
+- SCI · Appli : `session_0155eTxaF3qbRpFUPwZbCifB` — https://claude.ai/code/session_0155eTxaF3qbRpFUPwZbCifB
+- SCI · GTP Invest : `session_0155eTxaaZr3Ksx7TagSUtCf` — https://claude.ai/code/session_0155eTxaaZr3Ksx7TagSUtCf
+- Ancien canal (historique) : `session_0155eTxYBuGwQ9qGA7AWBDez`
