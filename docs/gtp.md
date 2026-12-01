@@ -9,7 +9,9 @@ Les données personnelles (noms complets, e-mails, numéros CAF, SIREN, associé
 - Objectif : l'appli fait 2026 en parallèle, on compare case par case avec sa liasse, et on arrête le comptable en 2027 si c'est identique.
 
 ## Points d'attention sur les locataires
-- Beauchamps · 41 : sous tutelle (UDAF), aide CAF versée directement à la SCI à partir du loyer de décembre 2026, montant à confirmer ; novembre 2026 versé à la tutelle.
+- Beauchamps · 41 : pas une tutelle. C'est une MJAGBF (mesure d'aide à la gestion du budget familial) suivie par une déléguée de l'UDAF de la Manche, qui ne gère que les prestations (dont l'APL). Aide CAF versée directement à la SCI à partir du loyer de décembre 2026 ; l'APL de novembre arrive à l'UDAF en décembre, qui la reversera à la SCI.
+- Loyer du 41 : 612 €/mois hors charges. Preuves : compte du notaire (prorata 19-30/10/2026 = 244,80 € = 612 x 12/30) et bordereau CAF de janvier 2026 (612 € versés à l'ancien propriétaire ; 594 € en décembre 2025). Bail de 2015 : 500 € indexé (IRL T3 2014 = 125,24). Point faible : l'indexation IRL seule donnerait environ 580 € fin 2025 ; demander à l'ancien propriétaire s'il y a eu un avenant à 612 €.
+- Les 2 bordereaux CAF du 41 sont rangés dans l'appli comme "Quittance décembre 2025 / janvier 2026" sur Beauchamps · 43 : mauvais logement et mauvais nom, à corriger.
 - Beauchamps · 43 : étalement en cours (50 €/mois en plus du loyer dès décembre 2026).
 - Agon · RDC gauche : départ prévu en juin 2027.
 - Agon · 3e : e-mail du locataire inconnu.
@@ -21,6 +23,7 @@ Les données personnelles (noms complets, e-mails, numéros CAF, SIREN, associé
 - Messages rédigés pour Théo : ton oral, guillemets droits, pas de gras.
 
 ## Journal des changements faits dans les données
+- 01/12/2026 : rien modifié dans les données. Brouillon Gmail de réponse à l'UDAF (loyer 612 € + justificatifs, demande du justificatif de l'APL de novembre), à relire et envoyer par Théo.
 - 30/11/2026 : Beauchamps · 41 paramétré (tutelle, CAF directe dès décembre, novembre versé à la tutelle) et n° de tiers CAF de la SCI (par SQL, historique de l'appli gardé).
 
 ## À faire (GTP)
