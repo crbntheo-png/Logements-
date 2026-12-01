@@ -15,9 +15,8 @@ La gestion de GTP INVEST (données, papiers, comptable) est suivie dans `docs/gt
 
 - [ ] **Compta SCI à l'IS (améliorations)** : charges à payer et payées d'avance (aujourd'hui comptées à la date de paiement), rapport de gestion pour l'AG, numéros de cases de la 2065 page 1 (montants donnés en clair). Écrire le montant d'un paiement "venant de la CAF" depuis le connecteur Claude.
 
-- [ ] **🚨 IA en pause pour tout le monde jusqu'au 1er décembre (Théo décide)** : budget de l'appli 3 $/mois dépassé (3,18 $ le 23/11), dont 2,29 $ par les tests. Proposition prête (supabase/ia_budget_tests.sql à écrire) : `ia_etat` compte à part les comptes …@gestion-test.fr (plafond 2/3 du budget), les vrais utilisateurs gardent leurs 3 $ → l'IA rouvre tout de suite. Refusé par la sécurité automatique tant que Théo n'a pas dit oui.
 - [ ] **Max (SCI NIMAR)** : dans À faire, toucher "Oui, bail commercial" pour l'EURL Velours & Végétal ; fiche "Immeuble / parties communes" › Transformer ; "Compléter avec mes papiers" sur chaque logement.
-- [ ] **Budget IA (Théo)** : 3 $ par mois pour toute l'appli (réglage IA_BUDGET_MOIS absent) ; à monter si l'assistant et les lectures servent à d'autres utilisateurs.
+- [ ] **Budget IA (Théo)** : 3 $ par mois pour les vrais utilisateurs + 2 $ max pour les comptes de test (depuis le 30/11, `supabase/ia_budget_tests.sql`) (réglage IA_BUDGET_MOIS absent) ; à monter si l'assistant et les lectures servent à d'autres utilisateurs.
 - [ ] **Dropbox (Théo, 1 min)** : clé posée et en ligne. Reste : vérifier que les domaines sci-gestion-locative.com et gestion-locative-sci.pages.dev sont dans "Chooser / Saver / Embedder domains", puis essayer Docs › + Ajouter un document › 📦 Depuis Dropbox.
 - [ ] **Banque pour tous (Théo)** : envoyer les demandes de devis Enable Banking (formulaire "Get a quote") et Bridge ; avec un contrat Enable Banking, il suffit de poser le secret BANQUE_OUVERTE=1 (fonction banque-directe). En attendant, les autres utilisateurs reçoivent 0 compte.
 - [ ] **Banque en direct (Théo)** : application créée le 18/11. Reste : Réglages › Banque › Relier ma banque (connexion sur le site de la banque). Ancienne note : : Enable Banking, mode "restricted production". 1) https://enablebanking.com/sign-in/ (e-mail, lien reçu) ; 2) https://enablebanking.com/cp/applications › "Add a new application" : environnement Production, clé privée générée par défaut, nom "Gestion locative", URL de retour https://sci-gestion-locative.com/ › Register (un fichier .pem se télécharge, son nom = l'identifiant de l'application) ; 3) sur la page de l'application : "Link accounts" et relier le compte de la SCI ; 4) envoyer à Claude le contenu du .pem et l'identifiant. Ensuite (Claude, 1 session) : fonction serveur, choix de la banque dans l'appli, relevés lus dans les mêmes tables que Pennylane (le rapprochement des loyers marche tel quel). Limite : gratuit seulement pour les comptes que Théo relie lui-même ; pour les autres utilisateurs, contrat payant Enable Banking.
@@ -77,6 +76,12 @@ Repères : Indy SCI IS 24 à 32 € HT/mois, SCI AI 229 €/an (349 € avec val
 Payant, seulement si les demandes d'intégration le justifient : Bridge/Powens (devis), Youtrust (104 €/mois), GoCardless (~2 €/loyer), Stripe (vente de l'appli). Fiches détaillées : Historique du 14/11, Partie 2 B.
 
 ## Historique
+
+### 30/11/2026 — Canal SCI · Appli : budget IA des tests à part
+- `supabase/ia_budget_tests.sql` appliqué en base (accord de Théo : "Oui go") : `ia_etat` compte séparément les comptes …@gestion-test.fr. Vrais utilisateurs : 3 $ par mois rien que pour eux ; tests : bloqués à 2/3 du budget (2 $). Au pire 5 $ par mois en tout.
+- Vérifié en base : vrais utilisateurs à 0,92 $ sur 3 $ → l'IA est rouverte pour eux tout de suite ; compte de test à 2,29 $ (compté 3,43 $) → reste bloqué jusqu'au 1er décembre.
+- Aucun changement de l'appli ni de la fonction serveur `ia` (elle lit déjà `global_cout`), donc pas de mise en ligne. Non vérifié : un vrai appel IA depuis l'appli.
+- Jeton Cloudflare de l'environnement vérifié (actif) : `./deploy.sh` n'est plus bloqué.
 
 ### 30/11/2026 (4) — Organisation en canaux et experts
 - Deux canaux : **SCI · Appli** (code et mise en ligne, seul à toucher au code) et **SCI · GTP Invest** (gestion de GTP : données, papiers, comptable). L'ancien canal "Appli gestion SCI" devient l'historique. Rôles et règles : `docs/equipe.md`.
