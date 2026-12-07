@@ -12,11 +12,19 @@ DIST = os.path.join(ICI, "dist")
 
 def lire_env():
     env = {}
-    with open(os.path.join(ICI, ".env")) as f:
-        for ligne in f:
-            if "=" in ligne and not ligne.startswith("#"):
-                k, v = ligne.strip().split("=", 1)
-                env[k] = v
+    if os.path.exists(os.path.join(ICI, ".env")):
+        with open(os.path.join(ICI, ".env")) as f:
+            for ligne in f:
+                if "=" in ligne and not ligne.startswith("#"):
+                    k, v = ligne.strip().split("=", 1)
+                    env[k] = v
+    if not env.get("SUPABASE_URL"):
+        # Sans .env (nouveau canal) : on reprend la configuration PUBLIQUE de l'appli en ligne (adresse, clé publishable, clés publiques)
+        import urllib.request
+        page = urllib.request.urlopen(urllib.request.Request("https://sci-gestion-locative.com/", headers={"User-Agent": "Mozilla/5.0 build"}), timeout=30).read().decode("utf-8")
+        c = json.loads(re.search(r"window\.APP_SUPABASE = (\{.*?\});", page).group(1))
+        env.update({"SUPABASE_URL": c["url"], "SUPABASE_PUBLISHABLE_KEY": c["cle"], "VAPID_PUBLIC": c.get("vapid", ""), "DROPBOX_APP_KEY": c.get("dropbox", "")})
+        print("Pas de .env : configuration publique reprise de l'appli en ligne")
     return env
 
 

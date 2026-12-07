@@ -11,6 +11,8 @@ Règle pour chaque session :
 
 ## À faire (priorités)
 
+- [ ] **🚨 Mise en ligne bloquée (Théo, 2 min)** : le jeton Cloudflare est rangé en "secret réseau" ; l'environnement le met alors à la place de la clé temporaire que Cloudflare donne pour envoyer les fichiers → "Authorization failed" (vérifié le 07/12). Solution : dans les réglages de l'environnement "Logements-", supprimer le secret réseau api.cloudflare.com et remettre le même jeton en variable d'environnement `CLOUDFLARE_TOKEN` (lue par deploy.sh), puis nouvelle session. En attente de publication : mail d'avenant ordures ménagères (demande GTP du 07/12).
+
 La gestion de GTP INVEST (données, papiers, comptable) est suivie dans `docs/gtp.md` (canal SCI · GTP Invest). Ici : l'appli.
 
 - [ ] **Compta SCI à l'IS (améliorations)** : charges à payer et payées d'avance (aujourd'hui comptées à la date de paiement), rapport de gestion pour l'AG, numéros de cases de la 2065 page 1 (montants donnés en clair). Écrire le montant d'un paiement "venant de la CAF" depuis le connecteur Claude.
@@ -76,6 +78,13 @@ Repères : Indy SCI IS 24 à 32 € HT/mois, SCI AI 229 €/an (349 € avec val
 Payant, seulement si les demandes d'intégration le justifient : Bridge/Powens (devis), Youtrust (104 €/mois), GoCardless (~2 €/loyer), Stripe (vente de l'appli). Fiches détaillées : Historique du 14/11, Partie 2 B.
 
 ## Historique
+
+### 07/12/2026 — Canal SCI · Appli : mail d'avenant ordures ménagères (demande GTP) ; publication sans .env
+- `docAvenantOpen` + nouvelle `mailAvenantTeom` : pour un avenant "teom", le mail explique la taxe de l'année (part du lot si immeuble), le calcul ÷ 12 (arrondi au centime signalé), le nouveau total, la régularisation annuelle (ou "forfait"). Salutation : prénoms de tous les colocataires ; "à vous deux" / "à tous" si un nom n'a pas de prénom ("Margottet – Fravelle"). Toujours au vouvoiement : l'appli n'a pas de réglage de ton.
+- `teomChoix` : la mensualité proposée part de la part du lot (`teomLot`) et plus de la taxe de tout l'immeuble (remarque du relecteur).
+- Vérifié sur une copie locale GTP : Steve 140 € ÷ 12 = 11,67 €, total 526,67 € ; Margottet 133 € ÷ 12 = 11,09 €, total 623,09 €. test29 32/32 (2 vérifications ajoutées), test5 sans erreur, avant_apres : aucune différence ; relecteur : OK.
+- `build.py` : sans .env, reprend la configuration publique de l'appli en ligne ; `deploy.sh` : numéro de compte Cloudflare par défaut.
+- PAS EN LIGNE : envoi des fichiers refusé par Cloudflare (voir À faire).
 
 ### 30/11/2026 — Canal SCI · Appli : budget IA des tests à part
 - `supabase/ia_budget_tests.sql` appliqué en base (accord de Théo : "Oui go") : `ia_etat` compte séparément les comptes …@gestion-test.fr. Vrais utilisateurs : 3 $ par mois rien que pour eux ; tests : bloqués à 2/3 du budget (2 $). Au pire 5 $ par mois en tout.

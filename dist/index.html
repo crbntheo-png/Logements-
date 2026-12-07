@@ -28,7 +28,7 @@
 <link rel="apple-touch-startup-image" media="(device-width: 810px) and (device-height: 1080px) and (-webkit-device-pixel-ratio: 2) and (orientation: portrait)" href="demarrage-1620x2160.png">
 <link rel="icon" type="image/png" sizes="192x192" href="icon-192.png">
 <script src="supabase.js"></script>
-<script>window.APP_SUPABASE = {"url": "https://bcfcrqmpeyaoovluvhhn.supabase.co", "cle": "sb_publishable_23UtXl16W2EQ61M3In4R8A_wIEDNHDm", "vapid": "", "dropbox": ""}; window.APP_VERSION = {"id": "51b693b", "date": "2026-11-30T16:28"};</script>
+<script>window.APP_SUPABASE = {"url": "https://bcfcrqmpeyaoovluvhhn.supabase.co", "cle": "sb_publishable_23UtXl16W2EQ61M3In4R8A_wIEDNHDm", "vapid": "", "dropbox": ""}; window.APP_VERSION = {"id": "e21e9a2", "date": "2026-12-07T14:52"};</script>
 
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
@@ -2651,7 +2651,7 @@ const teomATraiter = (tx, p) => { const b = bail(p.bailId); return b && !p.payeL
 /* Ordures ménagères : toutes les façons de faire, sur un seul écran */
 function teomChoix(taxeId, bailId) {
   const t = S.taxes.find(x => x.id === taxeId), p = t.parts.find(x => x.bailId === bailId), b = bail(bailId), l = loyerAt(b, CUR);
-  const an1 = String(t.annee + 1), mensuel = r2(Math.ceil(t.teom / 12 * 100) / 100), opt = (v, titre, sous, chk) => `<label><input type="radio" name="choix" value="${v}" ${chk ? "checked" : ""}><span>${titre}<small>${sous}</small></span></label>`;
+  const an1 = String(t.annee + 1), mensuel = r2(Math.ceil((p.teomLot ?? t.teom) / 12 * 100) / 100), opt = (v, titre, sous, chk) => `<label><input type="radio" name="choix" value="${v}" ${chk ? "checked" : ""}><span>${titre}<small>${sous}</small></span></label>`;
   modal(`Ordures ménagères ${t.annee} — ${esc(nomCourt(b.nom))}`, `<p class="full note">${cq("teom")} Sa part pour ${t.annee} : <b>${eur(p.montant)}</b> (${p.jours} jours dans le logement)${p.demandeLe ? ` · demandée le ${fds(p.demandeLe)}` : ""}.</p>
     <div class="full choix">
       ${opt("demander", p.demandeLe ? "La lui redemander" : "La lui demander", "Un courrier avec le calcul, envoyé par e-mail après ton accord.", !p.demandeLe)}
@@ -2724,9 +2724,22 @@ function docAvenantOpen(bailId, i) {
   <h2>Article 2 – Date d'effet</h2><p>Ces changements s'appliquent à compter du loyer de <b>${fm(r.depuis)}</b> (échéance du ${fd(r.depuis + "-" + String(Math.min(r.jour || +b.jourPaiement || 1, 28)).padStart(2, "0"))}).</p>
   <h2>Article 3 – Le reste du bail</h2><p>Toutes les autres clauses du bail restent inchangées.</p>
   ${faitA()}<p>En deux exemplaires.</p><div class="sign"><div><b>Le bailleur</b><br>${esc(estPerso() ? S.sci.gerant || "" : S.sci.nom || "")}<br><span class="small">Signature précédée de « lu et approuvé »</span></div><div><b>Le locataire</b><br>${esc(b.nom)}<br><span class="small">Signature précédée de « lu et approuvé »</span></div></div>`;
-  const prenomL = String(nomCourt(b.nom)).split(/\s+/)[0];
+  // Prénoms de tous les locataires ; si un nom n'a pas de prénom lisible ("Margottet – Fravelle"), on salue "à vous deux" / "à tous"
+  const gens = [nomCourt(b.nom)].concat(String(b.colocataires || "").split(/\s*,\s*|\s+et\s+/)).map(x => String(x).trim()).filter(Boolean);
+  const pren = gens.map(x => /\s[–-]\s|&|\//.test(x) ? "" : x.split(/\s+/)[0]), plusieurs = gens.length > 1 || /\s[–-]\s|&|\//.test(gens[0] || "");
+  const prenomL = pren.every(Boolean) ? (pren.length > 2 ? pren.slice(0, -1).join(", ") + " et " + pren[pren.length - 1] : pren.join(" et ")) : plusieurs ? (gens.length > 2 ? "à tous" : "à vous deux") : pren[0] || "";
   showDoc(html.replace(/« lu et approuvé »/g, '"lu et approuvé"'), { titre: `Avenant n° ${r.num}`, fichier: `Avenant-${r.num}-${slug(b.nom)}-${r.depuis}`, to: emailDe(b), bailId: b.id,
-    email: { objet: "Avenant à votre bail", corps: `Bonjour ${prenomL},\n\nComme convenu, voici l'avenant à votre bail. À partir du loyer ${deM(r.depuis)}, vous paierez ${eur(apres)} par mois (${eur(r.loyerHC)} de loyer + ${eur(r.charges)} de charges).\n\nMerci de le signer avec la mention "lu et approuvé" et de nous le renvoyer (une photo suffit).\n\nBonne journée,\n${S.sci.gerant || ""}` } });
+    email: { objet: r.motif === "teom" ? "Avenant à votre bail : les ordures ménagères payées chaque mois" : "Avenant à votre bail", corps: r.motif === "teom" ? mailAvenantTeom(b, r, prenomL, apres)
+      : `Bonjour ${prenomL},\n\nComme convenu, voici l'avenant à votre bail. À partir du loyer ${deM(r.depuis)}, vous paierez ${eur(apres)} par mois (${eur(r.loyerHC)} de loyer + ${eur(r.charges)} de charges).\n\nMerci de le signer avec la mention "lu et approuvé" et de nous le renvoyer (une photo suffit).\n\nBonne journée,\n${S.sci.gerant || ""}` } });
+}
+// Mail de l'avenant "ordures ménagères chaque mois" : il explique tout seul le montant de l'année, le calcul ÷ 12, le nouveau total et la régularisation
+function mailAvenantTeom(b, r, prenoms, apres) {
+  const m = r2(r.charges - r.ancienCharges), an = +String(r.depuis).slice(0, 4), forfait = b.chargesMode === "forfait";
+  const tx = (S.taxes || []).filter(t => +t.annee < an && (t.parts || []).some(p => p.bailId === b.id)).sort((x, y) => y.annee - x.annee)[0] || taxeDe(b.bienId, an - 1);
+  const p = tx && (tx.parts || []).find(x => x.bailId === b.id), teom = tx ? r2(p && p.teomLot != null ? p.teomLot : tx.teom) : 0;
+  const calcul = teom > 0 && Math.abs(teom / 12 - m) < 0.02 ? `La taxe d'ordures ménagères du logement était de ${eur(teom)} en ${tx.annee}, soit ${eur(teom)} ÷ 12 = ${eur(m)} par mois${Math.abs(teom / 12 - m) > 0.001 ? " (arrondi au centime)" : ""}.` : m > 0 ? `Cela fait ${eur(m)} de plus par mois.` : "";
+  const detail = r.ancienCharges > 0 ? `${eur(r.loyerHC)} de loyer + ${eur(r.charges)} de charges, dont ${eur(m)} pour les ordures ménagères` : `${eur(r.loyerHC)} de loyer + ${eur(m)} pour les ordures ménagères`;
+  return `Bonjour ${prenoms},\n\nComme convenu, voici l'avenant à votre bail pour payer la taxe d'ordures ménagères un peu chaque mois, avec le loyer, au lieu d'une grosse somme une fois par an.\n\n${calcul ? calcul + "\n\n" : ""}À partir du loyer ${deM(r.depuis)}, vous paierez donc ${eur(apres)} par mois (${detail}).\n\n${forfait ? "Ce montant est un forfait : il ne sera pas recalculé en fin d'année." : "Chaque année, quand nous recevrons l'avis de taxe foncière, nous comparerons ce que vous avez versé au montant réel : s'il y a une différence, nous vous rembourserons ou vous demanderons le complément."}\n\nMerci de signer l'avenant avec la mention "lu et approuvé" et de nous le renvoyer (une photo suffit).\n\nBonne journée,\n${S.sci.gerant || ""}`;
 }
 
 /* ================= ⚡ Le point du mois : une question à la fois ================= */
