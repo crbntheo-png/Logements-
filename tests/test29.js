@@ -56,6 +56,10 @@ const check = (c, msg) => (c ? ok : ko).push(msg);
     check(r2.teomMensuel && r2.chApres > r2.chAvant, name + ` : charges ${r2.chAvant} → ${r2.chApres} à partir de janvier`);
     check(r2.doc && /Avenant n° 1/i.test(r2.doc) && /ordures ménagères/i.test(r2.doc) && /lu et approuvé/i.test(r2.doc), name + ' : le document d\'avenant est complet');
     check(r2.doc && !/[«»“”]/.test(r2.doc), name + ' : guillemets droits seulement dans l\'avenant');
+    const mail = await p.evaluate(x => { const t = S.taxes.find(y => y.id === x.t), b = bail(x.b), pt = t.parts.find(y => y.bailId === x.b), teom = pt.teomLot ?? t.teom; return { corps: CURDOC.o.email.corps, objet: CURDOC.o.email.objet, teom: eur(teom), m: eur(b.teomMensuel.montant), total: eur(loyerAt(b, b.teomMensuel.depuis).hc + loyerAt(b, b.teomMensuel.depuis).ch), an: String(t.annee) }; }, tx);
+    console.log(mail.corps);
+    check(/ordures ménagères/.test(mail.objet) && mail.corps.includes(mail.teom + ' en ' + mail.an) && mail.corps.includes('÷ 12 = ' + mail.m), name + ' : le mail explique la taxe de l\'année et le calcul ÷ 12');
+    check(mail.corps.includes(mail.total + ' par mois') && /avis de taxe foncière/.test(mail.corps) && !/[«»“”]/.test(mail.corps), name + ' : le mail donne le nouveau total et la régularisation');
     await p.evaluate(() => closeOverlay());
 
     // 3. "Je ne la demande pas" fait disparaître la tâche
