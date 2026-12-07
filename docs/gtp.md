@@ -31,7 +31,7 @@ Les données personnelles (noms complets, e-mails, numéros CAF, SIREN, associé
 - [ ] **Prêts** : saisir les prêts (Compta › Emprunts › + Prêt, ou importer le tableau de la banque), puis "Voir et ventiler" les 8 échéances (environ 1 540 €).
 - [ ] **CAF Beauchamps · 41** : noter le montant de l'aide dès qu'il est connu (fiche › "Nouveau montant") ; vérifier en janvier que le virement de la CAF se relie tout seul à décembre ; prévenir la CAF du changement de propriétaire si ce n'est pas fait ; loyer de novembre (dû par la tutelle) pas reçu au 30/11.
 - [ ] **Factures** : Compta › Dépenses › "📎 Ajouter les factures", puis "📦 Pack pour le comptable" ; dire si la copie dans le Drive marche.
-- [ ] **Avenants n° 1** (Beauchamps 41 et 43 : ordures ménagères dans les charges dès janvier 2027) : enregistrés, à envoyer et faire signer.
+- [ ] **Avenants n° 1** (Beauchamps 41 et 43 : ordures ménagères dans les charges dès janvier 2027 ; 41 : 623,09 €/mois, 43 : 526,67 €/mois) : textes des mails rédigés le 07/12, Théo les envoie depuis l'appli (UDAF en copie pour le 41). Reste : récupérer les avenants signés et les ranger dans l'appli.
 - [ ] **Taxe foncière Agon 2026** : récupérer la page "détail par local" de l'avis (impots.gouv › Espace professionnel › Consulter › Avis d'imposition) et remplacer la répartition à parts égales.
 - [ ] **Ordures ménagères Beauchamps 2026** : montants lus sur un scan peu lisible (133 € et 140 €), à confirmer.
 - [ ] **Anciens locataires** à créer dans l'historique du bon logement (fiche logement › + Ancien locataire).
