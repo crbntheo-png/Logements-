@@ -23,6 +23,7 @@ Les données personnelles (noms complets, e-mails, numéros CAF, SIREN, associé
 - Messages rédigés pour Théo : ton oral, guillemets droits, pas de gras.
 
 ## Journal des changements faits dans les données
+- 07/12/2026 (OK de Théo, par SQL, historique de l'appli gardé) : Agon : DPE sur les 3 fiches logement (3e : E, RDC droite : D, RDC gauche : E ; attestations 2026, valables jusqu'au 27/07/2035), surfaces 42 / 36 / 32,5 m², prix d'achat 190 000 € du 13/10/2023 réparti selon la surface (72 217,20 / 61 900,45 / 55 882,35), date d'achat ; Beauchamps 43 : prix 51 000 € (moitié de 102 000 €). 7 documents ajoutés (4 DPE, avis de taxe foncière sur les 3 lots). Taxe foncière Agon 2026 : 1 550 € dont 354 € d'ordures ménagères, répartie selon la surface (589,14 / 504,98 / 455,88 ; ordures 134,55 / 115,33 / 104,12), parts des locataires recalculées avec la même règle que l'appli (au prorata des jours).
 - 01/12/2026 : rien modifié dans les données. Brouillon Gmail de réponse à l'UDAF (loyer 612 € + justificatifs, demande du justificatif de l'APL de novembre), à relire et envoyer par Théo.
 - 30/11/2026 : Beauchamps · 41 paramétré (tutelle, CAF directe dès décembre, novembre versé à la tutelle) et n° de tiers CAF de la SCI (par SQL, historique de l'appli gardé).
 
@@ -32,7 +33,9 @@ Les données personnelles (noms complets, e-mails, numéros CAF, SIREN, associé
 - [ ] **CAF Beauchamps · 41** : noter le montant de l'aide dès qu'il est connu (fiche › "Nouveau montant") ; vérifier en janvier que le virement de la CAF se relie tout seul à décembre ; prévenir la CAF du changement de propriétaire si ce n'est pas fait ; loyer de novembre (dû par la tutelle) pas reçu au 30/11.
 - [ ] **Factures** : Compta › Dépenses › "📎 Ajouter les factures", puis "📦 Pack pour le comptable" ; dire si la copie dans le Drive marche.
 - [ ] **Avenants n° 1** (Beauchamps 41 et 43 : ordures ménagères dans les charges dès janvier 2027 ; 41 : 623,09 €/mois, 43 : 526,67 €/mois) : textes des mails rédigés le 07/12, Théo les envoie depuis l'appli (UDAF en copie pour le 41). Reste : récupérer les avenants signés et les ranger dans l'appli.
-- [ ] **Taxe foncière Agon 2026** : récupérer la page "détail par local" de l'avis (impots.gouv › Espace professionnel › Consulter › Avis d'imposition) et remplacer la répartition à parts égales.
+- [x] **Taxe foncière Agon 2026** : faite le 07/12. L'avis n'a qu'une ligne pour l'immeuble : il n'existe pas de détail par local, réparti selon la surface.
+- Taxe sur les logements vacants Agon (2025 et 2026, 1 169 € en 2026) : contestée les deux années, ne pas la mettre dans l'appli tant que la réclamation n'est pas tranchée.
+- [ ] Date d'achat de Beauchamps 41 et 43 (19/10/2026) pas notée sur les fiches.
 - [ ] **Ordures ménagères Beauchamps 2026** : montants lus sur un scan peu lisible (133 € et 140 €), à confirmer.
 - [ ] **Anciens locataires** à créer dans l'historique du bon logement (fiche logement › + Ancien locataire).
 - [ ] **Dossier Drive "02 - GTP Invest"** : le partager avec le compte de lecture de l'appli (étapes dans JOURNAL.md, Historique du 18/11), puis Docs › + Ajouter un dossier.
