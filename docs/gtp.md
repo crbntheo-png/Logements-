@@ -35,6 +35,7 @@ Les données personnelles (noms complets, e-mails, numéros CAF, SIREN, associé
 - [ ] **Avenants n° 1** (Beauchamps 41 et 43 : ordures ménagères dans les charges dès janvier 2027 ; 41 : 623,09 €/mois, 43 : 526,67 €/mois) : textes des mails rédigés le 07/12, Théo les envoie depuis l'appli (UDAF en copie pour le 41). Reste : récupérer les avenants signés et les ranger dans l'appli.
 - [x] **Taxe foncière Agon 2026** : faite le 07/12. L'avis n'a qu'une ligne pour l'immeuble : il n'existe pas de détail par local, réparti selon la surface.
 - Taxe sur les logements vacants Agon (2025 et 2026, 1 169 € en 2026) : contestée les deux années, ne pas la mettre dans l'appli tant que la réclamation n'est pas tranchée.
+- [ ] **CAF Steve (43)** : attestation de loyer + demande de versement direct remplies le 10/12 (formulaires officiels caf.fr, PDF dans le Drive, dossier "43 rue Saint Georges"). Théo signe, joint le RIB et envoie. Ensuite : noter l'aide dans l'appli dès le 1er versement et recalculer ce que Steve paie. "À jour" coché non (315 € de novembre étalés).
 - [ ] Date d'achat de Beauchamps 41 et 43 (19/10/2026) pas notée sur les fiches.
 - [ ] **Ordures ménagères Beauchamps 2026** : montants lus sur un scan peu lisible (133 € et 140 €), à confirmer.
 - [ ] **Anciens locataires** à créer dans l'historique du bon logement (fiche logement › + Ancien locataire).
