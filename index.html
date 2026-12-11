@@ -6415,13 +6415,13 @@ function fichierDeSource(src, base) {
   const f = { id, bienId: base.bienId || "", cat: base.cat || "Factures et travaux", nom: base.nom || src.titre || "Facture", titreDrive: src.titre || "", url: src.lien || "", type: src.type || "", date: iso(TODAY), auto: true };
   S.fichiers.push(f); return { f, cree: true };
 }
-function appliquerFacture(src, res, lot) {
+function appliquerFacture(src, res, lot, parToi) {
   if (res.type === "sur") {
-    const it = res.it, exD = it.dep || depDeOp(it.op), d = depenseDeItem(it, true);
+    const it = res.it, exD = it.dep || depDeOp(it.op), d = depenseDeItem(it, !parToi);
     const { f, cree } = fichierDeSource(src, { bienId: d.bienId, cat: CAT_DOC_DEP(d.categorie), nom: nomFacture(d) }); if (!f) return null;
     const avant = { bienId: f.bienId, cat: f.cat, boite: f.boite, depenseId: f.depenseId };
     lierFacture0(d, f); if (lot) f.lotFact = lot;
-    return { f: f.id, fc: cree ? 1 : 0, d: d.id, dc: exD ? 0 : 1, avant, t: `${eur(d.montant)} · ${libelleLisible(d.libelle) || d.categorie} · ${fds(d.date)}${exD ? "" : ` (rangée en "${d.categorie}")`}` };
+    return { f: f.id, fc: cree ? 1 : 0, d: d.id, dc: exD ? 0 : 1, dj: exD ? undefined : JSON.stringify(d), avant, t: `${eur(d.montant)} · ${libelleLisible(d.libelle) || d.categorie} · ${fds(d.date)}${exD ? "" : ` (rangée en "${d.categorie}")`}` };
   }
   if (res.type === "serie") {
     const o0 = res.ops.find(o => o.montant < 0) || res.ops[0], cat = catDuLibelle(o0.libelle, classerSortie(o0).cat) || "Eau / électricité / gaz";
@@ -6441,8 +6441,9 @@ function annulerFacturesAuto(lotId, i) {
   const L = i === undefined ? lot.L : [lot.L[i]].filter(Boolean);
   L.forEach(x => {
     const f = S.fichiers.find(y => y.id === x.f);
-    if (x.d) { const d = S.depenses.find(y => y.id === x.d); if (d) { if (x.dc) S.depenses = S.depenses.filter(y => y !== d); else if (d.factureId === x.f) delete d.factureId; } }
-    if (f) { if (x.fc) S.fichiers = S.fichiers.filter(y => y !== f); else { ["bienId", "cat", "boite", "depenseId", "serie"].forEach(k => { if (x.avant && x.avant[k] !== undefined) f[k] = x.avant[k]; else if (k !== "bienId" && k !== "cat") delete f[k]; }); delete f.lotFact; } }
+    if (x.d) { const d = S.depenses.find(y => y.id === x.d); if (d) { if (x.dc && (!x.dj || JSON.stringify(d) === x.dj)) S.depenses = S.depenses.filter(y => y !== d); else if (d.factureId === x.f) delete d.factureId; } } // modifiée depuis par toi : gardée
+    if (f) f.pasAuto = iso(TODAY); // refusée : plus jamais reliée seule
+    if (f) { if (x.fc && !S.depenses.some(y => y.factureId === f.id)) S.fichiers = S.fichiers.filter(y => y !== f); else { ["bienId", "cat", "boite", "depenseId", "serie"].forEach(k => { if (x.avant && x.avant[k] !== undefined) f[k] = x.avant[k]; else if (k !== "bienId" && k !== "cat") delete f[k]; }); delete f.lotFact; } }
     const v = factLues()[x.cle]; if (v) noterLue(x.cle, { ...v, r: v.its && v.its.length ? "prop" : v.serie ? "propSerie" : "non", auto: false });
   });
   lot.L = lot.L.filter(x => !L.includes(x));
@@ -6455,7 +6456,8 @@ function retirerSerie(fid) {
   avecAnnuler(() => {
     const cle = Object.keys(factLues()).find(k => { const v = factLues()[k]; return v.fid === fid || (v.gid && fid === "drv-" + String(v.gid).slice(0, 24) + "-fact"); });
     if (cle) noterLue(cle, { ...factLues()[cle], r: "non" });
-    delete f.serie; S.sci.factLots = (S.sci.factLots || []).map(l => ({ ...l, L: l.L.filter(x => x.f !== fid || !x.s) })).filter(l => l.L.length);
+    delete f.serie; f.pasAuto = iso(TODAY); // jamais re-reliée seule
+    S.sci.factLots = (S.sci.factLots || []).map(l => ({ ...l, L: l.L.filter(x => x.f !== fid || !x.s) })).filter(l => l.L.length);
     save(); render(); toast("Facture annuelle retirée : ces prélèvements redemandent leur facture");
   });
 }
@@ -6464,7 +6466,9 @@ function traiterFacturesLues(lues, source) {
   if (!lues || !lues.length) return { relies: 0, prop: 0 };
   const lot = "fl-" + uid(), L = [], pris = new Set(); let nProp = 0;
   for (const { src, an } of lues) {
-    const res = rapprocherFacture(an, pris), base = { m: src.m || "", nom: src.titre || src.nom || "", lien: src.lien || "", gid: src.gid || "", fid: src.fid || "", type: src.type || "", mt: an.montant || an.total || 0, dt: an.date || "", four: libelleLisible(an.four || "") || "" };
+    const res0 = rapprocherFacture(an, pris), fx = S.fichiers.find(x => x.id === (src.fid || "drv-" + String(src.gid || "").slice(0, 24) + "-fact"));
+    const res = fx && fx.pasAuto && (res0.type === "sur" || res0.type === "serie") ? (res0.type === "sur" ? { type: "prop", its: [res0.it] } : { ...res0, ok: false }) : res0; // refusée par toi : à confirmer seulement
+    const base = { t0: (factLues()[src.cle] || {}).t0 || iso(TODAY), vu: iso(TODAY), m: src.m || "", nom: src.titre || src.nom || "", lien: src.lien || "", gid: src.gid || "", fid: src.fid || "", type: src.type || "", mt: an.montant || an.total || 0, dt: an.date || "", four: libelleLisible(an.four || "") || "" };
     if (res.type === "sur" || (res.type === "serie" && res.ok)) {
       const x = appliquerFacture(src, res, lot); if (!x) continue; x.cle = src.cle; L.push(x);
       if (res.it) pris.add(res.it.k);
@@ -6507,7 +6511,9 @@ async function relierFacturesAuto(raison) {
   FACT_AUTO = true; const lues = [], mois = CUR; let nIA = 0, ecrit = false;
   try {
     // déjà lu ; "attente" (plus de crédit pour l'automatique) repris une fois le mois suivant ; une erreur de lecture : 3 essais au plus
-    const V = factLues(), dejaVu = (cle, m) => { const v = V[cle]; if (!v || (v.m || "") !== (m || "")) return false; if (v.r === "attente") return v.mois === mois || (v.essais || 1) >= 2; if (v.r === "erreur") return v.mois === mois || (v.essais || 1) >= 3; return true; };
+    const V = factLues(), dejaVu = (cle, m) => { const v = V[cle]; if (!v || (v.m || "") !== (m || "")) return false; if (v.r === "attente") return v.mois === mois || (v.essais || 1) >= 2; if (v.r === "erreur") return v.mois === mois || (v.essais || 1) >= 3;
+      if (v.r === "rien") return v.vu === iso(TODAY) || daysBetween(P(v.dt || v.t0 || v.t) || TODAY, TODAY) > 75; // paiement pas encore arrivé : réessayé chaque jour pendant 75 jours
+      return true; };
     const lies = new Set(S.depenses.map(d => d.factureId).filter(Boolean)), surDrive = new Set(S.fichiers.filter(f => f.url).map(f => idDriveFichier(f)).filter(Boolean));
     const recent = d => !d || daysBetween(P(String(d).slice(0, 10)) || TODAY, TODAY) <= 400;
     const A = [];
@@ -6517,6 +6523,7 @@ async function relierFacturesAuto(raison) {
     // 2. les papiers déjà rangés comme facture (Drive ou envoyés dans l'appli), pas encore reliés : texte seulement, jamais l'IA
     S.fichiers.filter(f => ["Factures et travaux", "Assurance", "Copropriété"].includes(f.cat) && !f.boite && !lies.has(f.id) && !f.serie && (f.chemin || f.url)).forEach(f => {
       const dv = f.url ? DOCS.fichiers.find(x => x.id === idDriveFichier(f)) : null, type = f.type || (dv && dv.type) || "", m = (dv && dv.modif) || f.date || "";
+      const gid = f.url ? idDriveFichier(f) : ""; if (f.pasAuto || (gid && V["g:" + gid] && V["g:" + gid].r !== "rien")) return; // refusée par toi, ou déjà lue depuis le dossier à trier
       if (!/pdf/.test(type) || !recent(m) || dejaVu("f:" + f.id, m)) return;
       A.push({ cle: "f:" + f.id, m, fid: f.id, titre: f.nom, type, ia: false, lire: async () => (await blobFichier(f)).bl });
     });
@@ -6544,7 +6551,7 @@ function facturesAConfirmer() {
     return v.its.length > 0;
   }).reverse();
 }
-const facturesSansPaiement = () => Object.entries(factLues()).map(([cle, v]) => ({ cle, ...v })).filter(v => (v.r === "rien" || v.r === "non") && v.gid && v.mt > 0 && !v.ecartee).reverse().slice(0, 15);
+const facturesSansPaiement = () => Object.entries(factLues()).map(([cle, v]) => ({ cle, ...v })).filter(v => (v.r === "rien" || v.r === "non") && (v.gid || (v.fid && S.fichiers.some(f => f.id === v.fid && !S.depenses.some(d => d.factureId === f.id)))) && v.mt > 0 && !v.ecartee && (!v.dt || daysBetween(P(v.dt), TODAY) <= 400)).reverse().slice(0, 15);
 function voirFacturesAConfirmer(relies) { if (relies) view.factRelies = true; view.comptaOnglet = "depenses"; if (location.hash !== "#compta") go("compta"); else render(); setTimeout(() => { const el = document.getElementById("fact-conf") || document.getElementById("factures"); if (el) el.scrollIntoView({ behavior: "smooth", block: "start" }); }, 150); }
 function voirFactureLue(cle) { const v = factLues()[cle]; if (!v) return; if (v.fid) ouvrirDocument(v.fid); else if (v.lien) window.open(v.lien, "_blank", "noopener"); }
 function carteFacturesAConfirmer() {
@@ -6573,7 +6580,7 @@ function confirmerFacture(cle) {
   avecAnnuler(() => {
     let x = null, msg = "";
     if (v.r === "propSerie") { const ops = opsHistorique().filter(o => cleCreancier(o.libelle) === v.serie.cle && o.date >= v.serie.du && o.date <= v.serie.au); x = appliquerFacture(src, { type: "serie", serie: v.serie, ops: ops.length ? ops : [{ libelle: v.serie.cle, montant: -1 }] }); msg = `✓ ${v.serie.cle} : ${v.serie.n} prélèvement${v.serie.n > 1 ? "s" : ""} couvert${v.serie.n > 1 ? "s" : ""} par cette facture`; }
-    else { const it = itemFacture(v.its[0]); if (it) { x = appliquerFacture(src, { type: "sur", it }); msg = `📎 Facture reliée au paiement de ${eur(it.montant)}`; } }
+    else { const it = itemFacture(v.its[0]); if (it) { x = appliquerFacture(src, { type: "sur", it }, null, true); msg = `📎 Facture reliée au paiement de ${eur(it.montant)}`; } }
     if (!x) { toast("Introuvable : la facture ou le paiement a changé."); return; }
     noterLue(cle, { ...factLues()[cle], r: "ok" }); save(); render(); toast(msg);
     const f = S.fichiers.find(y => y.id === x.f), d = x.d && S.depenses.find(y => y.id === x.d); if (f && d) copierFactureDrive(f, d);
@@ -6602,7 +6609,7 @@ function choisirPaiementFacture(cle) {
 }
 function lierFactureLueA(cle, k) {
   const v = factLues()[cle], it = itemFacture(k); if (!v || !it) return;
-  avecAnnuler(() => { const x = appliquerFacture({ cle, fid: v.fid, gid: v.gid, titre: v.nom, lien: v.lien, type: v.type }, { type: "sur", it }); if (!x) return;
+  avecAnnuler(() => { const x = appliquerFacture({ cle, fid: v.fid, gid: v.gid, titre: v.nom, lien: v.lien, type: v.type }, { type: "sur", it }, null, true); if (!x) return;
     noterLue(cle, { ...v, r: "ok" }); save(); render(); toast(`📎 Facture reliée au paiement de ${eur(it.montant)}`); });
 }
 /* Dans la fiche d'une dépense : sa facture et ses commentaires */
@@ -6616,7 +6623,11 @@ function blocFactureDep(d) {
 }
 function retirerFacture(id) {
   const d = S.depenses.find(x => x.id === id); if (!d) return;
-  avecAnnuler(() => { delete d.factureId; save(); closeOverlay(); toast("Facture détachée (elle reste dans les documents)"); });
+  avecAnnuler(() => { const f = S.fichiers.find(x => x.id === d.factureId); if (f) { f.pasAuto = iso(TODAY); // jamais re-reliée seule par l'appli
+      const cle = Object.keys(factLues()).find(k => { const v = factLues()[k]; return v.fid === f.id || (v.gid && f.id === "drv-" + String(v.gid).slice(0, 24) + "-fact"); });
+      if (cle) noterLue(cle, { ...factLues()[cle], r: "non", its: [] }); // proposée dans "sans paiement trouvé" : "Choisir le paiement"
+      S.sci.factLots = (S.sci.factLots || []).map(l => ({ ...l, L: l.L.filter(x => !(x.f === f.id && x.d === d.id)) })).filter(l => l.L.length); }
+    delete d.factureId; save(); closeOverlay(); toast("Facture détachée (elle reste dans les documents)"); });
 }
 const quiSuisJe = () => { const e = (SB_USER && SB_USER.email) || ""; const m = MEMBRES && SB_USER && MEMBRES.membres.find(x => x.user_id === SB_USER.id); return (m && m.role === "proprietaire" && S.sci.gerant) || (e ? e.split("@")[0] : "Moi"); };
 const notesHtml = d => (d.notes || []).map(n => `<p class="fact-note"><b>${esc(n.qui)}</b> <small>${fds(P(n.le))}</small><br>${esc(n.txt)}</p>`).join("") || `<p class="note small">Aucun commentaire.</p>`;

@@ -254,6 +254,55 @@ Votre nouvel échéancier : 12 prélèvements de 25,00 € à partir du 05/12/20
   ok(`"Retirer" : la série entière est enlevée (paiements pas rangés compris), la facture repasse "à confirmer" (${JSON.stringify(r)})`, !r.couvert && r.saur >= 11 && r.conf.includes('propSerie'));
   ok('pas de débordement à 390 px', !(await p.evaluate(() => document.documentElement.scrollWidth > innerWidth + 1)));
 
+  // ---------- 13. Retirée ou détachée par toi : jamais re-reliée seule (relecture : clé "f:drv-…" au lieu de "g:<id>") ----------
+  r = await p.evaluate(async ([PLOMBIER, SAUR]) => {
+    S.sci.factLues = {}; S.sci.factLots = []; S.fichiers = S.fichiers.filter(f => !/^drv-g/.test(f.id)); S.depenses = S.depenses.filter(d => !/^bq(pl|lm|s|x)/.test(d.id)); save();
+    const ops = [], op = (tx_id, date, montant, libelle) => ops.push({ tx_id, date, montant, libelle, source: 'enablebanking' });
+    for (let i = 0; i < 12; i++) { const d = new Date(2025, 11 + i, 5); op('s' + i, d.getFullYear() + '-' + String(d.getMonth() + 1).padStart(2, '0') + '-05', -25, 'PRLV SEPA SAUR50 · FACTURE SAUR50'); }
+    op('pl1', '2026-11-20', -180, 'VIR INST PLOMBERIE DUPONT · 88120045');
+    BANQUE = { etat: 'ok', principal: 'enablebanking', lien: { source: 'enablebanking' }, comptes: [], comptesTous: [], opsTous: ops.slice(), ops };
+    const idP = 'gPLOMB0000000000000000000001', idS = 'gSAUR00000000000000000000003', textes = { [idP]: PLOMBIER, [idS]: SAUR };
+    DOCS = { etat: 'pret', dossiers: {}, fichiers: [idP, idS].map((id, i) => ({ id, titre: 'Scan' + i + '.pdf', type: 'application/pdf', chemin: ['GTP', 'Factures à trier'], modif: '2026-12-0' + (i + 1) + 'T10:00:00Z', lien: 'https://drive.google.com/file/d/' + id + '/view', partage: true })) };
+    blobDrive = async x => new Blob([textes[x.id] || 'rien'], { type: 'application/pdf' }); texteSeulPdf = async bl => bl.text();
+    await relierFacturesAuto('a');
+    const dPl = () => S.depenses.find(d => d.banqueTx === 'pl1'), fS = () => S.fichiers.find(x => x.id.startsWith('drv-gSAUR'));
+    const avant = { pl: !!(dPl() && dPl().factureId), saur: !!(fS() && fS().serie) };
+    retirerSerie(fS().id); retirerFacture(dPl().id);
+    await relierFacturesAuto('b'); await relierFacturesAuto('c');
+    return { avant, pl: dPl().factureId || null, saur: !!fS().serie, sansPaiement: facturesSansPaiement().map(v => v.cle.slice(0, 7)).sort() };
+  }, [PLOMBIER, SAUR]);
+  ok(`"Retirer" la série et "Détacher" la facture : rien n'est re-relié aux passages suivants (${JSON.stringify(r)})`, r.avant.pl && r.avant.saur && !r.pl && !r.saur);
+  ok(`la facture détachée reste proposée ("sans paiement trouvé" : Choisir le paiement) (${r.sansPaiement.join(',')})`, r.sansPaiement.includes('g:gPLOM'));
+
+  // ---------- 14. Paiement pas encore arrivé : réessayé (75 jours), puis relié ; Annuler garde une dépense modifiée depuis ----------
+  r = await p.evaluate(async () => {
+    S.sci.factLues = {}; S.sci.factLots = []; save();
+    const id = 'gTARD0000000000000000000009', txt = 'MENUISERIE LEBRUN\nFacture du 05/12/2026\nPose de plinthes\nTotal TTC 312,00 €\nClient SCI TEST LOCATIF\nPaiement par virement sous 30 jours, merci de rappeler le numéro de facture. Garantie des travaux un an, pièces et main d oeuvre comprises.';
+    DOCS = { etat: 'pret', dossiers: {}, fichiers: [{ id, titre: 'Scan9.pdf', type: 'application/pdf', chemin: ['Factures à trier'], modif: '2026-12-06T10:00:00Z', lien: 'l', partage: true }] };
+    blobDrive = async () => new Blob([txt], { type: 'application/pdf' });
+    await relierFacturesAuto('j1'); const e1 = S.sci.factLues['g:' + id].r;
+    BANQUE.ops.push({ tx_id: 'mb1', date: '2026-12-10', montant: -312, libelle: 'VIR INST MENUISERIE LEBRUN', source: 'enablebanking' }); BANQUE.opsTous = BANQUE.ops.slice();
+    await relierFacturesAuto('j1bis'); const memeJour = !S.depenses.some(d => d.banqueTx === 'mb1');
+    S.sci.factLues['g:' + id].vu = '2026-12-10'; // le lendemain
+    await relierFacturesAuto('j2'); const d = S.depenses.find(x => x.banqueTx === 'mb1'), relie = !!(d && d.factureId);
+    // tu modifies la dépense créée par l'appli, puis tu annules le lot : la dépense reste, seule la facture est détachée
+    d.bienId = S.biens[0].id; d.notes = [{ qui: 'Moi', le: '2026-12-11', txt: 'plinthes salon' }]; save();
+    annulerFacturesAuto(S.sci.factLots[0].id);
+    const d2 = S.depenses.find(x => x.banqueTx === 'mb1');
+    return { e1, memeJour, relie, garde: !!d2, fact: d2 && d2.factureId || null, notes: d2 && d2.notes.length };
+  });
+  ok(`facture lue avant son paiement : "rien", reprise le lendemain et reliée quand le paiement arrive (${JSON.stringify(r)})`, r.e1 === 'rien' && r.memeJour && r.relie);
+  ok(`Annuler des jours plus tard : la dépense que tu as modifiée est gardée, seule la facture est détachée`, r.garde && !r.fact && r.notes === 1);
+
+  // ---------- 15. "C'est celui-là" sur un paiement sans catégorie : dépense "Autre" avec le message "Changer" ----------
+  r = await p.evaluate(async () => {
+    BANQUE.ops.push({ tx_id: 'zz1', date: '2026-12-02', montant: -55.55, libelle: 'VIR INST JEAN PAUL', source: 'enablebanking' }); BANQUE.opsTous = BANQUE.ops.slice();
+    S.sci.factLues['f:test'] = { r: 'rien', mt: 55.55, dt: '2026-12-01', gid: 'gZZ', nom: 'x.pdf', lien: 'l' };
+    lierFactureLueA('f:test', 'ozz1'); await new Promise(r => setTimeout(r, 3000));
+    const d = S.depenses.find(x => x.banqueTx === 'zz1'); return { cat: d && d.categorie, toast: document.getElementById('toast').innerText };
+  });
+  ok(`geste de l'utilisateur, catégorie inconnue : rangée en "Autre" avec "Changer" (${JSON.stringify(r)})`, r.cat === 'Autre' && /Changer/.test(r.toast));
+
   ok('aucune erreur JS ' + errs.join(' | '), !errs.length);
   await b.close(); console.log(KO ? `\n${KO} KO` : '\nTout est bon'); process.exit(KO ? 1 : 0);
 })().catch(e => { console.log('FATAL', e.message); process.exit(1); });
