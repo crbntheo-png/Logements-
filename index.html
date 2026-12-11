@@ -6528,7 +6528,7 @@ async function relierFacturesAuto(raison) {
       A.push({ cle: "f:" + f.id, m, fid: f.id, titre: f.nom, type, ia: false, lire: async () => (await blobFichier(f)).bl });
     });
     // paiement pas encore arrivé ("rien" depuis moins de 75 jours) : rapprochement refait avec ce qui a déjà été lu, sans retélécharger
-    Object.entries(V).forEach(([cle, v]) => { if (v.r !== "rien" || !(v.txt || v.doc) || daysBetween(P(v.dt || v.t0 || v.t) || TODAY, TODAY) > 75) return;
+    Object.entries(V).forEach(([cle, v]) => { if (v.r !== "rien" || v.ecartee || !(v.txt || v.doc) || daysBetween(P(v.dt || v.t0 || v.t) || TODAY, TODAY) > 75) return;
       if (v.fid ? !S.fichiers.some(f => f.id === v.fid && !f.pasAuto && !lies.has(f.id)) : surDrive.has(v.gid)) return;
       lues.push({ src: { cle, m: v.m, gid: v.gid, fid: v.fid, titre: v.nom, lien: v.lien, type: v.type }, an: v.doc ? analyseFacture("", v.doc) : analyseFacture(v.txt) }); });
     for (const src of A.slice(0, 12)) {

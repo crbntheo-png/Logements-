@@ -304,6 +304,14 @@ Votre nouvel échéancier : 12 prélèvements de 25,00 € à partir du 05/12/20
   });
   ok(`geste de l'utilisateur, catégorie inconnue : rangée en "Autre" avec "Changer" (${JSON.stringify(r)})`, r.cat === 'Autre' && /Changer/.test(r.toast));
 
+  // ---------- 16. "Pas une dépense" sur une facture sans paiement : le choix tient après les passages automatiques ----------
+  r = await p.evaluate(async () => {
+    S.sci.factLues['g:gECART'] = { r: 'rien', mt: 77.77, dt: iso(TODAY), gid: 'gECART', nom: 'ecart.pdf', lien: 'l', txt: 'Facture ECART 77,77 EUR' };
+    ecarterFactureLue('g:gECART'); FACT_AUTO = false; await relierFacturesAuto('t16'); FACT_AUTO = false; await relierFacturesAuto('t16b');
+    const v = S.sci.factLues['g:gECART']; return { ec: !!(v && v.ecartee), sans: facturesSansPaiement().some(x => x.cle === 'g:gECART') };
+  });
+  ok(`"Pas une dépense" tient après 2 passages automatiques (${JSON.stringify(r)})`, r.ec && !r.sans);
+
   ok('aucune erreur JS ' + errs.join(' | '), !errs.length);
   await b.close(); console.log(KO ? `\n${KO} KO` : '\nTout est bon'); process.exit(KO ? 1 : 0);
 })().catch(e => { console.log('FATAL', e.message); process.exit(1); });
