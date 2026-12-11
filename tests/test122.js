@@ -133,8 +133,8 @@ Votre nouvel échéancier : 12 prélèvements de 25,00 € à partir du 05/12/20
   ok('"C\'est celui-là" : la facture du plombier est reliée', !!r);
   // SAUR : "Oui" → la série est couverte
   await carte.locator('li', { hasText: 'SAUR' }).locator('button', { hasText: "Oui, c'est celle-là" }).click(); await p.waitForTimeout(200);
-  r = await p.evaluate(() => ({ saur: listeFactures(2026).manque.filter(x => /SAUR/.test(x.libelle)).length, carte: !!document.getElementById('fact-conf'), toast: document.getElementById('toast').innerText }));
-  ok(`SAUR confirmée : plus aucun prélèvement SAUR à retrouver, la carte disparaît (${JSON.stringify(r)})`, r.saur === 0 && !r.carte && /SAUR/.test(r.toast));
+  r = await p.evaluate(() => { const c = document.getElementById('fact-conf'); return { saur: listeFactures(2026).manque.filter(x => /SAUR/.test(x.libelle)).length, txt: c ? c.innerText : '', toast: document.getElementById('toast').innerText }; });
+  ok(`SAUR confirmée : plus aucun prélèvement SAUR à retrouver, plus rien "à confirmer", la facture annuelle reste listée avec "Retirer" (${JSON.stringify(r).slice(0, 300)})`, r.saur === 0 && !/à confirmer/.test(r.txt) && /Relié par l'appli/.test(r.txt) && /SAUR/.test(r.toast));
 
   // ---------- 5. Jamais deux fois le même fichier ----------
   await p.evaluate(() => { window.__lus = []; }); await p.evaluate(() => relierFacturesAuto('test2'));
@@ -163,7 +163,7 @@ Votre nouvel échéancier : 12 prélèvements de 25,00 € à partir du 05/12/20
     texteSeulPdf = async () => ''; window.__ia = 0;
     const a = await lireUneFacture(new Blob(['x']), 'application/pdf', 'scan.pdf', true); // hors ligne : pas d'IA
     SB = {}; SB_USER = { id: 'u1' }; MEMBRES = { membres: [{ user_id: 'u1', role: 'proprietaire' }] }; IA.credits = { docs_restants: 0 }; const b = await lireUneFacture(new Blob(['x']), 'application/pdf', 'scan.pdf', true); // plus de crédit
-    IA.credits = { docs_restants: 3 }; corpsLectureIA = async () => ({}); const c = await lireUneFacture(new Blob(['x']), 'application/pdf', 'scan.pdf', true);
+    IA.credits = { docs_restants: 10 }; corpsLectureIA = async () => ({}); const c = await lireUneFacture(new Blob(['x']), 'application/pdf', 'scan.pdf', true);
     const d = await lireUneFacture(new Blob(['x']), 'application/pdf', 'scan.pdf', false); // papier déjà rangé : jamais l'IA
     SB = null; SB_USER = null; MEMBRES = null; return { a: !!a.scan, b: !!b.attente, c: c.ia && c.an && c.an.montant, d: !!d.scan, ia: window.__ia };
   });
@@ -176,6 +176,83 @@ Votre nouvel échéancier : 12 prélèvements de 25,00 € à partir du 05/12/20
     return { old: ids.includes('p-old'), dbl: ids.includes('p-dbl'), n: ids.length - ref.length };
   });
   ok(`série : l'historique Pennylane d'avant la banque en direct est compté, pas ses doublons récents (${JSON.stringify(r)})`, r.old && !r.dbl && r.n === 1);
+
+  // ---------- 9. Relecture : vrais libellés GTP (conciergerie d'Agon, SAUR d'Agon-Coutainville, deux contrats EDF) ----------
+  r = await p.evaluate(() => {
+    S.sci.factLues = {}; S.sci.factLots = []; S.fichiers = S.fichiers.filter(f => !f.serie);
+    save(); S.biens[0].adresse = '4 rue des Dunes'; S.biens[0].cp = '50230'; S.biens[0].ville = 'Agon-Coutainville'; CACHE_SOI = null; CACHE_CLE.clear();
+    const ops = [], op = (tx_id, date, montant, libelle) => ops.push({ tx_id, date, montant, libelle, source: 'enablebanking' });
+    for (let i = 0; i < 12; i++) { const d = new Date(2025, 11 + i, 5); op('s' + i, d.getFullYear() + '-' + String(d.getMonth() + 1).padStart(2, '0') + '-05', -25, 'PRLV SEPA SAUR50 · FACTURE SAUR50'); }
+    [['c1', '2026-02-16', -100], ['c2', '2026-06-05', -60], ['c3', '2026-09-26', -636.76], ['c4', '2026-10-26', -120], ['c5', '2026-11-28', -890]].forEach(([i, d, m]) => op(i, d, m, 'VIR INST CONCIERGERIE AGON COUT · VU626923X9220201'));
+    for (let i = 0; i < 6; i++) { const ds = '2026-0' + (i + 5) + '-03'; op('ea' + i, ds, -45.2, 'PRLV SEPA EDF CLIENTS PARTICULI · CONTRAT 1111111111'); op('eb' + i, ds.replace('-03', '-07'), -61.3, 'PRLV SEPA EDF CLIENTS PARTICULI · CONTRAT 2222222222'); }
+    op('eb9', '2026-11-07', -61.3, 'PRLV SEPA EDF CLIENTS PARTICULI · CONTRAT 2222222222');
+    BANQUE = { etat: 'ok', principal: 'enablebanking', lien: { source: 'enablebanking' }, comptes: [], comptesTous: [], opsTous: ops.slice(), ops };
+    const R = t => { const x = rapprocherFacture(analyseFacture(t)); return { type: x.type, ok: x.ok, cle: x.serie && x.serie.cle, n: x.serie && x.serie.n, au: x.serie && x.serie.au, it: x.it && x.it.op && x.it.op.tx_id, its: (x.its || []).map(i => i.op && i.op.tx_id) }; };
+    const saurAgon = window.__T.SAUR.replace('Agon-Coutainville', 'Agon-Coutainville, 4 rue des Dunes');
+    return {
+      plombier: R(`PLOMBERIE MARTIN\n3 rue du Port 50230 Agon-Coutainville\nFacture n° 77\nDate de facture : 25/11/2026\nTotal TTC 890,00 €`),
+      cout: R(`ELEC SERVICES\nVire\nFacture n° 78\nDate de facture : 30/11/2026\nCoût de la main d'oeuvre\nTotal TTC 900,00 €`),
+      saur: R(saurAgon),
+      edfAB: R(`EDF\nContrat 1111111111\nFacture du 01/11/2026\nLieu de consommation : 4 rue des Dunes\nMontant total TTC 61,30 €`),
+      edfA: R(`EDF\nFacture annuelle de régularisation\nContrat 1111111111\nDate de facture : 20/11/2026\nPériode du 01/11/2025 au 31/10/2026\nMontant total TTC 271,20 €`),
+      annuelleSansPeriode: R(`SAUR\nFacture\nDate de facture : 20/11/2026\nMontant total TTC 300,00 €`),
+      primeUneFois: R(`CONCIERGERIE DU PORT\nFacture du 20/11/2026\nPériode du 01/12/2026 au 30/11/2027\nTotal TTC 890,00 €`) };
+  });
+  ok(`plombier d'Agon (890 €, même montant qu'un virement CONCIERGERIE AGON) : ni série, ni relié seul (${JSON.stringify(r.plombier)})`, r.plombier.type !== 'serie' && r.plombier.type !== 'sur');
+  ok(`"Coût de la main d'oeuvre" (900 €) : pas la série CONCIERGERIE (${JSON.stringify(r.cout)})`, r.cout.type === 'rien');
+  ok(`SAUR avec "Agon-Coutainville" : la seule série SAUR, reliée seule (${JSON.stringify(r.saur)})`, r.saur.type === 'serie' && r.saur.cle === 'SAUR' && r.saur.ok === true);
+  ok(`EDF contrat 1111111111, montant du contrat 2222222222 : jamais relié à l'autre contrat (${JSON.stringify(r.edfAB)})`, r.edfAB.type !== 'sur' && !(r.edfAB.its || []).some(x => /^eb/.test(x)));
+  ok(`EDF facture annuelle du contrat 1 : série de 6 prélèvements du seul contrat 1 (${JSON.stringify(r.edfA)})`, r.edfA.type === 'serie' && r.edfA.ok && r.edfA.n === 6);
+  r.couvB = await p.evaluate(() => { const an = analyseFacture(`EDF\nFacture annuelle de régularisation\nContrat 1111111111\nDate de facture : 20/11/2026\nPériode du 01/11/2025 au 31/10/2026\nMontant total TTC 271,20 €`), x = rapprocherFacture(an);
+    S.fichiers.push({ id: 'fEDF', nom: 'EDF', cat: 'Factures et travaux', serie: x.serie }); const A = !!factureSerie('PRLV SEPA EDF CLIENTS PARTICULI · CONTRAT 1111111111', '2026-06-03'), B = !!factureSerie('PRLV SEPA EDF CLIENTS PARTICULI · CONTRAT 2222222222', '2026-06-07');
+    const dbl = rapprocherFacture(analyseFacture(`EDF\nFacture annuelle de régularisation\nContrat 1111111111\nDate de facture : 20/11/2026\nPériode du 01/11/2025 au 31/10/2026\nMontant total TTC 271,20 €`)).type; return { A, B, dbl }; });
+  ok(`la facture annuelle du contrat 1 ne couvre pas les prélèvements du contrat 2 ; reçue deux fois : une seule série (${JSON.stringify(r.couvB)})`, r.couvB.A && !r.couvB.B && r.couvB.dbl === 'doublon');
+  ok(`facture annuelle sans période : couvre les 12 mois AVANT sa date, pas après (${JSON.stringify(r.annuelleSansPeriode)})`, r.annuelleSansPeriode.type === 'serie' && r.annuelleSansPeriode.au === '2026-11-20' && r.annuelleSansPeriode.ok === false);
+  ok(`facture "du … au …" d'un seul paiement exact : reliée à ce paiement, pas à une série (${JSON.stringify(r.primeUneFois)})`, r.primeUneFois.type === 'sur' && r.primeUneFois.it === 'c5');
+
+  // ---------- 10. Paiement pas encore rangé, catégorie inconnue : pas de dépense "Autre" créée seule ----------
+  r = await p.evaluate(() => { BANQUE.ops.push({ tx_id: 'x1', date: '2026-11-22', montant: -77.77, libelle: 'VIR INST MARTINEZ JEAN', source: 'enablebanking' }); BANQUE.opsTous = BANQUE.ops.slice();
+    const x = rapprocherFacture(analyseFacture(`MARTINEZ JEAN\nFacture du 20/11/2026\nPetits travaux\nTotal TTC 77,77 €`)); return { type: x.type, n: S.depenses.filter(d => d.banqueTx === 'x1').length }; });
+  ok(`catégorie inconnue : "à confirmer", aucune dépense créée (${JSON.stringify(r)})`, r.type === 'prop' && r.n === 0);
+
+  // ---------- 11. 4 scans : 2 lus par passage, les autres repris au passage suivant ; plafond de l'automatique et réserve ----------
+  r = await p.evaluate(async () => {
+    S.sci.factLues = {}; S.sci.factIA = null; DOCS = { etat: 'pret', dossiers: {}, fichiers: [1, 2, 3, 4, 5, 6, 7].map(i => ({ id: 'gSCAN' + i + '000000000000000000000', titre: 'Scan' + i + '.jpg', type: 'image/jpeg', chemin: ['GTP', 'Factures à trier'], modif: '2026-12-0' + i + 'T10:00:00Z', lien: 'x', partage: true })) };
+    window.__ia = 0; blobDrive = async () => new Blob(['img'], { type: 'image/jpeg' }); IA.credits = { docs_restants: 15 };
+    fnIA = async () => { window.__ia++; IA.credits = { docs_restants: IA.credits.docs_restants - 1 }; return { doc: { type: 'facture', montant_total: 12.34, date_document: '2026-11-01', fournisseur: 'X' } }; };
+    SB = {}; SB_USER = { id: 'u1' }; MEMBRES = { membres: [{ user_id: 'u1', role: 'proprietaire' }] }; corpsLectureIA = async () => ({});
+    const etat = () => Object.values(S.sci.factLues).map(v => v.r).sort().join(',');
+    await relierFacturesAuto('p1'); const p1 = { ia: window.__ia, lus: Object.keys(S.sci.factLues).length };
+    await relierFacturesAuto('p2'); const p2 = { ia: window.__ia, lus: Object.keys(S.sci.factLues).length };
+    await relierFacturesAuto('p3'); const p3 = { ia: window.__ia, lus: Object.keys(S.sci.factLues).length, etat: etat(), compte: S.sci.factIA };
+    await relierFacturesAuto('p4'); const p4 = { ia: window.__ia };
+    // une autre fois, il ne reste que 6 lectures pour le mois : la réserve de l'utilisateur (5) n'est pas touchée
+    S.sci.factLues = {}; S.sci.factIA = null; window.__ia = 0; IA.credits = { docs_restants: 6 }; await relierFacturesAuto('p5'); const p5 = { ia: window.__ia, reste: IA.credits.docs_restants };
+    SB = null; SB_USER = null; MEMBRES = null; return { p1, p2, p3, p4, p5 };
+  });
+  ok(`1er passage : 2 scans lus par l'IA, les autres pas marqués (${JSON.stringify(r.p1)})`, r.p1.ia === 2 && r.p1.lus === 2);
+  ok(`2e passage : les 2 suivants (${JSON.stringify(r.p2)})`, r.p2.ia === 4 && r.p2.lus === 4);
+  ok(`3e passage : plafond de 5 lectures automatiques par mois, les autres attendent le mois prochain (${JSON.stringify(r.p3)})`, r.p3.ia === 5 && r.p3.compte.n === 5 && /attente/.test(r.p3.etat));
+  ok(`4e passage : plus aucune lecture ce mois-ci, rien relu (${JSON.stringify(r.p4)})`, r.p4.ia === 5);
+  ok(`réserve : avec 6 lectures restantes, l'automatique n'en prend qu'une et en laisse 5 (${JSON.stringify(r.p5)})`, r.p5.ia === 1 && r.p5.reste === 5);
+
+  // ---------- 12. "Relié par l'appli" : trace durable, Annuler une liaison, Retirer une série fausse ----------
+  r = await p.evaluate(() => {
+    S.sci.factLues = {}; S.sci.factLots = []; S.fichiers = S.fichiers.filter(f => !f.serie && !/^drv-g/.test(f.id)); S.depenses = S.depenses.filter(d => !d.factureId || !/^drv-g/.test(d.factureId));
+    const lues = [{ src: { cle: 'g:gS', gid: 'gSAURBIS000000000000000000', titre: 'saur.pdf', lien: 'x', m: '1' }, an: analyseFacture(window.__T.SAUR) }];
+    save(); traiterFacturesLues(lues, 't'); view.comptaOnglet = 'depenses'; location.hash = 'compta'; render();
+    return { lots: (S.sci.factLots || []).length, couvert: !!factureSerie('PRLV SEPA SAUR50 · FACTURE SAUR50', '2026-03-05') };
+  });
+  await p.waitForTimeout(300);
+  ok(`facture SAUR reliée seule, gardée dans les liaisons de l'appli (${JSON.stringify(r)})`, r.lots === 1 && r.couvert);
+  await p.locator('#toast button', { hasText: 'Voir' }).click(); await p.waitForTimeout(400);
+  const rel = p.locator('#fact-relies');
+  ok('le "Voir" du message ouvre la liste "Relié par l\'appli" (plus seulement 9 s dans le message)', await rel.isVisible() && await rel.evaluate(d => d.open) && /SAUR/.test(await rel.innerText()));
+  await rel.screenshot({ path: OUT + '/relie-par-appli.png' });
+  await rel.locator('button', { hasText: 'Retirer' }).first().click(); await p.waitForTimeout(300);
+  r = await p.evaluate(() => ({ couvert: !!factureSerie('PRLV SEPA SAUR50 · FACTURE SAUR50', '2026-03-05'), saur: listeFactures(2026).manque.filter(x => /SAUR/.test(x.libelle)).length, conf: facturesAConfirmer().map(v => v.r) }));
+  ok(`"Retirer" : la série entière est enlevée (paiements pas rangés compris), la facture repasse "à confirmer" (${JSON.stringify(r)})`, !r.couvert && r.saur >= 11 && r.conf.includes('propSerie'));
+  ok('pas de débordement à 390 px', !(await p.evaluate(() => document.documentElement.scrollWidth > innerWidth + 1)));
 
   ok('aucune erreur JS ' + errs.join(' | '), !errs.length);
   await b.close(); console.log(KO ? `\n${KO} KO` : '\nTout est bon'); process.exit(KO ? 1 : 0);

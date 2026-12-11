@@ -4449,6 +4449,18 @@ function classerSortie(op) {
   return { cat: r ? r[1] : "", bienId: "" };
 }
 const CATS = ["Taxe foncière", "Charges de copropriété", "Assurance propriétaire (PNO)", "Assurance loyers impayés", "Travaux d'entretien / réparation", "Travaux d'amélioration", "Intérêts d'emprunt", "Assurance emprunteur", "Remboursement capital emprunt", "Échéance de prêt (capital + intérêts, à ventiler)", "Achat du bien / frais d'acquisition", "Frais bancaires", "Honoraires (comptable, notaire, avocat…)", "Diagnostics", "Eau / électricité / gaz", "Frais de gestion / annonces", "Impôt sur les sociétés", "Dividendes versés aux associés", "Remboursement à un associé (compte courant)", "Autre"];
+/* Entrées de la banque comptées comme loyers sans paiement noté (loyers d'avant le suivi, locations saisonnières) : { o, k = bienId } */
+function recettesBanque(year) {
+  if (!(SB && BANQUE.ops.length)) return [];
+  const lies = new Set(S.paiements.filter(p => p.tx).map(p => String(p.tx))), L = [];
+  BANQUE.ops.filter(o => o.montant > 0 && o.date.startsWith(String(year)) && !lies.has(o.tx_id)).forEach(o => {
+    const b = bailDuVirement(o); let k = null;
+    if (b) { const debut = b.suiviDepuis || mk(P(b.dateEntree)); if (o.date.slice(0, 7) < debut) k = b.bienId; }
+    else if (/AIRBNB|ABRITEL|BOOKING|GITES/.test(normTxt(o.libelle))) k = "";
+    if (k !== null) L.push({ o, k });
+  });
+  return L;
+}
 function recettes(year) {
   const by = {};
   S.paiements.filter(p => (p.date || "").startsWith(String(year))).forEach(p => {
@@ -4457,16 +4469,7 @@ function recettes(year) {
     by[k].charges += p.montant * part; by[k].loyers += p.montant * (1 - part);
   });
   // Loyers d'avant le suivi dans l'appli, et locations saisonnières : lus directement dans la banque
-  if (SB && BANQUE.ops.length) {
-    const lies = new Set(S.paiements.filter(p => p.tx).map(p => String(p.tx)));
-    BANQUE.ops.filter(o => o.montant > 0 && o.date.startsWith(String(year)) && !lies.has(o.tx_id)).forEach(o => {
-      const b = bailDuVirement(o); let k = null;
-      if (b) { const debut = b.suiviDepuis || mk(P(b.dateEntree)); if (o.date.slice(0, 7) < debut) k = b.bienId; }
-      else if (/AIRBNB|ABRITEL|BOOKING|GITES/.test(normTxt(o.libelle))) k = "";
-      if (k === null) return;
-      by[k] = by[k] || { loyers: 0, charges: 0 }; by[k].loyers += o.montant; by[k].banque = (by[k].banque || 0) + o.montant;
-    });
-  }
+  recettesBanque(year).forEach(({ o, k }) => { by[k] = by[k] || { loyers: 0, charges: 0 }; by[k].loyers += o.montant; by[k].banque = (by[k].banque || 0) + o.montant; });
   (S.taxes || []).forEach(tx => tx.parts.filter(p => p.payeLe && p.payeLe.startsWith(String(year))).forEach(p => { by[tx.bienId] = by[tx.bienId] || { loyers: 0, charges: 0 }; by[tx.bienId].charges += p.montant; }));
   return by;
 }
@@ -6262,8 +6265,8 @@ function relierRecuFacture(fid) {
    prélèvements du même créancier sur sa période (f.serie), sans être recopiée sur chaque dépense. */
 const MOTS_CREANCIER_VIDES = new Set(["VIR", "VIREMENT", "SEPA", "INST", "PRLV", "PRELEVEMENT", "CB", "CARTE", "FACT", "FACTURE", "FACTURES", "ECH", "PRET", "PRETS", "COMMIS", "COTIS", "ASS", "ASSURANCE", "ASSURANCES", "PROPRIETAIRE", "NON", "OCCU", "OCCUP", "OCCUPANT", "ANT", "CLIENT", "CLIENTS", "PARTICULI", "PARTICULIER", "PARTICULIERS", "NUMERO", "DONT", "TVA", "EUR", "EUROS", "REMBOURSEMENT", "REMB", "RBT", "AVOIR", "DIRECTION", "GENERALE", "SOCIETE", "STE", "SAS", "SARL", "FRANCE", "SERVICE", "SERVICES", "PAIEMENT", "ABONNEMENT", "VOTRE", "MENSUEL", "MENSUALITE", "ECHEANCE", "CONTRAT", "REF", "DATE", "REM", "CHQ", "CHEQUE", "AMO", "SIMM", "AGENCE", "BANQUE", "DES", "LES", "AUX", "PAR", "POUR", "DU", "DE", "LA", "LE"]);
 let CACHE_SOI = null;
-function motsSoi() { // le nom de la SCI et des associés sont sur toutes les factures : ils ne disent rien du fournisseur
-  const src = [S.sci.nom, S.sci.gerant, ...nomsAssocies()].join(" "); if (CACHE_SOI && CACHE_SOI.src === src) return CACHE_SOI.set;
+function motsSoi() { // nom de la SCI, du gérant, des associés, adresses et communes des logements : sur toutes les factures, ils ne disent rien du fournisseur
+  const src = [S.sci.nom, S.sci.gerant, S.sci.siege, ...nomsAssocies(), ...(S.biens || []).map(bi => [bi.nom, adresseBien(bi)].join(" "))].join(" "); if (CACHE_SOI && CACHE_SOI.src === src) return CACHE_SOI.set;
   CACHE_SOI = { src, set: new Set(motsBq(src).map(m => m.replace(/\d+/g, "")).filter(m => m.length >= 3)) }; return CACHE_SOI.set;
 }
 const motsSignif = lib => { const soi = motsSoi(); return [...new Set(motsBq(lib).map(m => m.replace(/\d+/g, "")).filter(m => m.length >= 3 && !MOTS_CREANCIER_VIDES.has(m) && !MOTS_VIDES.has(m) && !soi.has(m)))]; };
@@ -6294,7 +6297,7 @@ function seriesFactures() {
 }
 function factureSerie(lib, date, d) {
   const L = seriesFactures(); if (!L.length || !date) return null; const c = cleCreancier(lib), dt = String(date).slice(0, 10);
-  return L.find(f => f.serie.cle === c && dt >= f.serie.du && dt <= f.serie.au && !(d && d.pasSerie === f.id)) || null;
+  return L.find(f => f.serie.cle === c && dt >= f.serie.du && dt <= f.serie.au && !(d && d.pasSerie === f.id) && !(f.serie.contrats && f.serie.contrats.length && conflitContrat(lib, new Set(f.serie.contrats)))) || null;
 }
 const nomSerie = f => `${f.serie.type === "echeancier" ? "Échéancier" : f.serie.type === "regul" ? "Facture de régularisation" : "Facture annuelle"} du ${fds(f.serie.le || f.serie.du).slice(0, 5)}`;
 function pasCetteSerie(id) {
@@ -6310,7 +6313,7 @@ function analyseFacture(brut, doc) {
   }
   const x = " " + phraseDe(an.brut) + " ";
   an.x = x; an.mots = new Set(x.split(" ").filter(Boolean).flatMap(m => [m, m.replace(/\d+/g, "")]));
-  an.nums = new Set((an.brut.match(/\d{6,}/g) || []));
+  an.nums = new Set((an.brut.match(/\d{6,}/g) || [])); an.contrats = refsContrat(x);
   an.montant = r.montant > 0 ? r.montant : 0;
   const tt = /(?:montant\s+total|total\s+ttc|total\s+de\s+(?:la\s+|votre\s+)?facture|montant\s+ttc)[^\d\n]{0,25}(\d{1,3}(?:[\s  .]\d{3})*(?:,\d{1,2})|\d+(?:[.,]\d{1,2})?)/i.exec(brut);
   an.total = tt && nombreTxt(tt[1]) > 0 ? r2(nombreTxt(tt[1])) : an.montant;
@@ -6324,10 +6327,21 @@ function analyseFacture(brut, doc) {
   an.regul = /REGULARISATION|FACTURE ANNUELLE|ACOMPTES? (DEJA )?(VERSES|PAYES|PRELEVES|REGLES)|DEJA (REGLE|PRELEVE|PAYE)|MENSUALITES (DEJA )?(VERSEES|PRELEVEES)|A VOUS REMBOURSER|EN VOTRE FAVEUR/.test(x);
   return an;
 }
-/* Le fournisseur de la facture colle-t-il au libellé de la banque ? (un mot du nom du créancier, ou un numéro de contrat / client) */
+/* Numéros de contrat / client / police (libellé de la banque ou facture) */
+const RE_CONTRAT = /(?:CONTRAT|CLIENT|POLICE|ADHERENT|ABONNE|PDL|PRM)(?: N| NO| NUMERO| DE| REF)?\s+([A-Z]{0,4}\d{6,}[A-Z0-9]*)/g;
+const refsContrat = x => new Set([...(" " + x + " ").matchAll(RE_CONTRAT)].map(m => m[1]));
+/* Libellé et facture portent chacun un numéro de contrat, et ce ne sont pas les mêmes : ce n'est pas ce contrat */
+const conflitContrat = (lib, contrats) => { if (!contrats || !contrats.size) return false; const A = refsContrat(phraseDe(lib)); return A.size > 0 && ![...A].some(a => contrats.has(a)); };
+/* Le nom du créancier (ou son numéro de contrat) est-il écrit sur la facture ? */
+function cleDansFacture(an, c) {
+  if (!c) return false; if (c.split(" ").every(w => an.mots.has(w))) return true;
+  const ch = c.replace(/\D/g, ""); return ch.length >= 6 && [...an.nums].some(n => n.length >= 6 && ch.endsWith(n));
+}
+/* Le fournisseur de la facture colle-t-il au libellé de la banque ? (le créancier est nommé sur la facture, ou un numéro de contrat / client commun) */
 function collent(an, lib) {
-  if (motsSignif(lib).some(w => an.mots.has(w))) return true;
-  return refsLib(lib).some(r => an.mots.has(r) || [...an.nums].some(n => n.length >= 7 && r.replace(/\D/g, "").includes(n) && n.length >= r.replace(/\D/g, "").length - 2));
+  if (conflitContrat(lib, an.contrats)) return false;
+  if (cleDansFacture(an, cleCreancier(lib))) return true;
+  const A = refsContrat(phraseDe(lib)); return A.size > 0 && [...A].some(a => an.contrats.has(a));
 }
 /* Toutes les opérations pour reconnaître une série : la source de référence, plus l'historique plus ancien de l'autre source
    (ex. Pennylane avant que la banque en direct soit branchée), sans jamais compter deux fois la même opération */
@@ -6338,41 +6352,52 @@ function opsHistorique() {
   CACHE_HISTO = { R, T, L }; return L;
 }
 const mxDate = (a, b) => !a ? b : !b ? a : a > b ? a : b, mnDate = (a, b) => !a ? b : !b ? a : a < b ? a : b;
-/* Où va cette facture ? { type: "sur", it } | { type: "serie", serie, ops, ok } | { type: "prop", its } | { type: "rien" } */
+/* Une série couverte par la facture : période, somme des prélèvements (remboursements déduits) comparée au total */
+function serieDe(an, t, cle, L) {
+  const du = an.du ? iso(addDays(P(an.du), -10)) : an.regul || !an.echeancier ? iso(addDays(t, -365)) : iso(addDays(t, -15));
+  const fin = an.au ? P(an.au) : t, apres = an.regul || an.au ? 20 : 0; // le complément ou le remboursement suit la facture de quelques jours
+  let au = iso(addDays(fin, apres)); const finPasse = au; if (an.echeancier) au = mxDate(au, iso(addDays(t, 365)));
+  const passe = L.filter(o => o.date >= du && o.date <= finPasse), deb = passe.filter(o => o.montant < 0);
+  const somme = r2(passe.reduce((x, o) => x - o.montant, 0)), total = an.total || an.montant || 0;
+  const sansSomme = an.echeancier && !an.regul, ecart = r2(Math.abs(somme - total)), ok = !!total && (sansSomme || (deb.length >= 2 && ecart <= Math.max(15, total * 0.2)));
+  if (!deb.length && !sansSomme) return null;
+  if (seriesFactures().some(f => f.serie.cle === cle && f.serie.le === an.date && Math.abs((f.serie.total || 0) - total) < 0.01)) return { doublon: true }; // la même facture déjà reçue
+  return { type: "serie", ok, serie: { cle, du, au, total, le: an.date, type: sansSomme ? "echeancier" : "annuelle", n: deb.length, somme, ecart: sansSomme ? 0 : ecart, ...(an.contrats && an.contrats.size ? { contrats: [...an.contrats] } : {}) }, ops: passe };
+}
+/* Où va cette facture ? { type: "sur", it } | { type: "serie", serie, ops, ok, alts } | { type: "prop", its } | { type: "doublon" } | { type: "rien" } */
 function rapprocherFacture(an, pris) {
-  pris = pris || new Set(); const t = P(an.date);
-  // paiements de même montant au centime, sans facture, date compatible (payé jusqu'à 10 j avant la facture, 75 j après)
+  pris = pris || new Set(); const t = P(an.date), libIt = it => it.dep ? libComplet(it.dep) : it.libelle;
+  // paiements de même montant au centime, sans facture, date compatible (payé jusqu'à 10 j avant la facture, 75 j après), pas d'un autre contrat
   const ans = t ? [t.getFullYear() - 1, t.getFullYear(), t.getFullYear() + 1] : [TODAY.getFullYear() - 1, TODAY.getFullYear()], vus = new Set();
-  const memeMontant = an.montant > 0 ? ans.flatMap(y => listeFactures(y).manque).filter(it => { if (vus.has(it.k) || pris.has(it.k)) return false; vus.add(it.k); if (Math.abs(it.montant - an.montant) >= 0.005) return false; if (!t) return true; const j = daysBetween(t, P(it.date) || t); return j >= -10 && j <= 75; }) : [];
-  const avecFour = memeMontant.filter(it => collent(an, it.dep ? libComplet(it.dep) : it.libelle));
-  // une série de prélèvements du même créancier (au moins 3, sur 3 mois différents) que la facture désigne
+  const memeMontant = an.montant > 0 ? ans.flatMap(y => listeFactures(y).manque).filter(it => { if (vus.has(it.k) || pris.has(it.k)) return false; vus.add(it.k); if (Math.abs(it.montant - an.montant) >= 0.005) return false; if (conflitContrat(libIt(it), an.contrats)) return false; if (!t) return true; const j = daysBetween(t, P(it.date) || t); return j >= -10 && j <= 75; }) : [];
+  const avecFour = memeMontant.filter(it => collent(an, libIt(it)));
+  // séries de prélèvements (au moins 3, sur 3 mois) dont le créancier est NOMMÉ sur la facture
   const ref = t || TODAY, G = {};
-  opsHistorique().forEach(o => { if (!o.date || Math.abs(daysBetween(P(o.date), ref)) > 430 || !collent(an, o.libelle)) return; const c = cleCreancier(o.libelle); (G[c] = G[c] || []).push(o); });
-  const series = Object.entries(G).filter(([, L]) => { const deb = L.filter(o => o.montant < 0); return deb.length >= 3 && new Set(deb.map(o => o.date.slice(0, 7))).size >= 3; });
-  const periode = an.du && an.au && daysBetween(P(an.du), P(an.au)) > 45;
-  const parSerie = series.length === 1 && (an.regul || an.echeancier || periode || !avecFour.length);
-  if (parSerie && t) {
-    const [cle, L] = series[0], doc = an.date;
-    let du = an.du ? iso(addDays(P(an.du), -10)) : an.regul || !an.echeancier ? iso(addDays(t, -365)) : iso(addDays(t, -15));
-    let au = an.au ? iso(addDays(P(an.au), 60)) : iso(addDays(t, 60));
-    if (an.echeancier) au = mxDate(au, iso(addDays(t, 365)));
-    const passe = L.filter(o => o.date >= du && o.date <= mnDate(au, iso(addDays(an.au ? P(an.au) : t, 60)))), deb = passe.filter(o => o.montant < 0);
-    const somme = r2(passe.reduce((s, o) => s - o.montant, 0)), total = an.total || an.montant || 0;
-    const sansSomme = an.echeancier && !an.regul, ecart = r2(Math.abs(somme - total)), ok = !!total && (sansSomme || (deb.length >= 2 && ecart <= Math.max(15, total * 0.2)));
-    if (!deb.length && !sansSomme) return { type: "rien" };
-    return { type: "serie", ok, serie: { cle, du, au, total, le: doc, type: an.echeancier && !an.regul ? "echeancier" : "annuelle", n: deb.length, somme, ecart: sansSomme ? 0 : ecart }, ops: passe };
+  opsHistorique().forEach(o => { if (!o.date || Math.abs(daysBetween(P(o.date), ref)) > 430) return; const c = cleCreancier(o.libelle); if (!cleDansFacture(an, c) || conflitContrat(o.libelle, an.contrats)) return; (G[c] = G[c] || []).push(o); });
+  const series = Object.entries(G).filter(([, L]) => { const deb = L.filter(o => o.montant < 0); return deb.length >= 3 && new Set(deb.map(o => o.date.slice(0, 7))).size >= 3; }).sort((a, b) => b[1].length - a[1].length);
+  const periode = !!(an.du && an.au && daysBetween(P(an.du), P(an.au)) > 45), marque = an.regul || an.echeancier || periode;
+  // une facture "du … au …" d'un seul paiement exact (prime annuelle payée en une fois) : reliée à ce paiement
+  const parSerie = series.length && t && (an.regul || an.echeancier || (periode && avecFour.length !== 1) || !avecFour.length);
+  if (parSerie) {
+    const S2 = series.map(([cle, L]) => serieDe(an, t, cle, L)).filter(Boolean);
+    if (S2.some(x => x.doublon)) return { type: "doublon" };
+    // reliée seule seulement si la facture dit qu'elle couvre une période et qu'un seul créancier est possible ; sinon à confirmer
+    // une facture qui ne dit rien de sa période et dont le total ne colle pas à la série (facture d'un mois) : pas une facture de série
+    if (S2.length && (marque || S2[0].ok)) return { ...S2[0], ok: S2[0].ok && S2.length === 1 && !!marque, alts: S2.slice(1).map(x => x.serie) };
   }
-  if (series.length > 1 && (an.regul || an.echeancier || periode)) return { type: "rien" }; // deux créanciers possibles : on ne devine pas
-  if (avecFour.length === 1 && t && !moisClos(avecFour[0].date)) return { type: "sur", it: avecFour[0] };
+  // sûr : un seul paiement, même fournisseur, mois pas clôturé, catégorie connue (sinon la dépense irait en "Autre")
+  if (avecFour.length === 1 && t && !moisClos(avecFour[0].date) && (avecFour[0].dep || avecFour[0].cat)) return { type: "sur", it: avecFour[0] };
   const its = [...avecFour, ...memeMontant.filter(it => !avecFour.includes(it))].filter(it => !moisClos(it.date));
   if (t) its.sort((a, b) => (avecFour.includes(b) - avecFour.includes(a)) || Math.abs(daysBetween(P(a.date), t)) - Math.abs(daysBetween(P(b.date), t)));
   return its.length ? { type: "prop", its: its.slice(0, 4) } : { type: "rien" };
 }
 /* Ce qui a déjà été lu (jamais deux fois le même fichier) : S.sci.factLues[clé] = { m, r, … } */
 const factLues = () => S.sci.factLues || {};
+const FIN_LUE = new Set(["scan", "pasfacture", "echec", "doublon"]);
 function noterLue(cle, v) {
-  const L = Object.assign({}, S.sci.factLues); delete L[cle]; L[cle] = v;
-  const k = Object.keys(L); k.slice(0, Math.max(0, k.length - 300)).forEach(x => delete L[x]); S.sci.factLues = L;
+  const L = Object.assign({}, S.sci.factLues); delete L[cle];
+  L[cle] = FIN_LUE.has(v.r) ? { m: v.m || "", r: v.r, t: iso(TODAY) } : { ...v, t: v.t || iso(TODAY) }; // un fichier fini : juste de quoi ne pas le relire
+  const k = Object.keys(L); if (k.length > 3000) k.slice(0, k.length - 3000).forEach(x => delete L[x]); S.sci.factLues = L;
 }
 const dossierATrier = f => { const c = phraseDe((f.chemin || []).join(" ")); return /\bFACTUR|\bA TRIER\b|\bJUSTIFICATIF/.test(c) && !/GESTION LOCATIVE/.test(c); };
 const dossierATrierConnu = () => racinesPartagees().some(r => /factur|trier|justif/i.test(r.nom || "")) || (DOCS.etat === "pret" && Object.values(DOCS.dossiers || {}).some(d => /factur|trier|justif/i.test(d.titre || "") && !/gestion locative/i.test(d.titre || "")));
@@ -6389,7 +6414,7 @@ function appliquerFacture(src, res, lot) {
     const { f, cree } = fichierDeSource(src, { bienId: d.bienId, cat: CAT_DOC_DEP(d.categorie), nom: nomFacture(d) }); if (!f) return null;
     const avant = { bienId: f.bienId, cat: f.cat, boite: f.boite, depenseId: f.depenseId };
     lierFacture0(d, f); if (lot) f.lotFact = lot;
-    return { f: f.id, fc: cree ? 1 : 0, d: d.id, dc: exD ? 0 : 1, avant };
+    return { f: f.id, fc: cree ? 1 : 0, d: d.id, dc: exD ? 0 : 1, avant, t: `${eur(d.montant)} · ${libelleLisible(d.libelle) || d.categorie} · ${fds(d.date)}${exD ? "" : ` (rangée en "${d.categorie}")`}` };
   }
   if (res.type === "serie") {
     const o0 = res.ops.find(o => o.montant < 0) || res.ops[0], cat = catDuLibelle(o0.libelle, classerSortie(o0).cat) || "Eau / électricité / gaz";
@@ -6398,21 +6423,34 @@ function appliquerFacture(src, res, lot) {
     const avant = { bienId: f.bienId, cat: f.cat, boite: f.boite, serie: f.serie };
     f.serie = res.serie; if (!f.cat || f.cat === "Autre") f.cat = CAT_DOC_DEP(cat); if (f.boite) { delete f.boite; f.bienId = f.bienId || ""; }
     if (lot) f.lotFact = lot;
-    return { f: f.id, fc: cree ? 1 : 0, s: 1, avant };
+    return { f: f.id, fc: cree ? 1 : 0, s: 1, avant, t: `${nomSerie(f)} ${res.serie.cle} · couvre ${res.serie.n} prélèvement${res.serie.n > 1 ? "s" : ""}` };
   }
   return null;
 }
-/* Annuler un lot relié tout seul : tout revient comme avant, et ces factures passent "à confirmer" (plus jamais reliées seules) */
-function annulerFacturesAuto(lotId) {
-  const lot = (S.sci.factLots || []).find(l => l.id === lotId); if (!lot) { toast("Déjà annulé"); return; }
-  lot.L.forEach(x => {
+/* Annuler ce que l'appli a relié toute seule (tout le lot, ou une seule liaison) : tout revient comme avant,
+   et ces factures passent "à confirmer" (plus jamais reliées seules) */
+function annulerFacturesAuto(lotId, i) {
+  const lot = (S.sci.factLots || []).find(l => l.id === lotId); if (!lot) { toast("Déjà annulé"); render(); return; }
+  const L = i === undefined ? lot.L : [lot.L[i]].filter(Boolean);
+  L.forEach(x => {
     const f = S.fichiers.find(y => y.id === x.f);
     if (x.d) { const d = S.depenses.find(y => y.id === x.d); if (d) { if (x.dc) S.depenses = S.depenses.filter(y => y !== d); else if (d.factureId === x.f) delete d.factureId; } }
     if (f) { if (x.fc) S.fichiers = S.fichiers.filter(y => y !== f); else { ["bienId", "cat", "boite", "depenseId", "serie"].forEach(k => { if (x.avant && x.avant[k] !== undefined) f[k] = x.avant[k]; else if (k !== "bienId" && k !== "cat") delete f[k]; }); delete f.lotFact; } }
     const v = factLues()[x.cle]; if (v) noterLue(x.cle, { ...v, r: v.its && v.its.length ? "prop" : v.serie ? "propSerie" : "non", auto: false });
   });
-  S.sci.factLots = (S.sci.factLots || []).filter(l => l.id !== lotId);
-  save(); render(); toastActions(`${lot.L.length > 1 ? lot.L.length + " factures détachées" : "Facture détachée"}. Tu peux les confirmer une par une.`, [["Voir", "voirFacturesAConfirmer()"]]);
+  lot.L = lot.L.filter(x => !L.includes(x));
+  S.sci.factLots = (S.sci.factLots || []).map(l => l.id === lotId ? { ...lot } : l).filter(l => l.L.length);
+  save(); render(); toastActions(`${L.length > 1 ? L.length + " factures détachées" : "Facture détachée"}. Tu peux la confirmer ou la refuser.`, [["Voir", "voirFacturesAConfirmer()"]]);
+}
+/* Retirer une facture annuelle (série) : plus aucun prélèvement couvert par elle, même ceux pas encore rangés */
+function retirerSerie(fid) {
+  const f = S.fichiers.find(x => x.id === fid); if (!f || !f.serie) return;
+  avecAnnuler(() => {
+    const cle = Object.keys(factLues()).find(k => { const v = factLues()[k]; return v.fid === fid || (v.gid && fid === "drv-" + String(v.gid).slice(0, 24) + "-fact"); });
+    if (cle) noterLue(cle, { ...factLues()[cle], r: "non" });
+    delete f.serie; S.sci.factLots = (S.sci.factLots || []).map(l => ({ ...l, L: l.L.filter(x => x.f !== fid || !x.s) })).filter(l => l.L.length);
+    save(); render(); toast("Facture annuelle retirée : ces prélèvements redemandent leur facture");
+  });
 }
 /* Le cœur : des factures lues → reliées si c'est sûr, sinon à confirmer. lues = [{ src, an }] */
 function traiterFacturesLues(lues, source) {
@@ -6424,36 +6462,45 @@ function traiterFacturesLues(lues, source) {
       const x = appliquerFacture(src, res, lot); if (!x) continue; x.cle = src.cle; L.push(x);
       if (res.it) pris.add(res.it.k);
       noterLue(src.cle, { ...base, r: "auto", its: res.it ? [res.it.k] : undefined, serie: res.serie, lot });
-    } else if (res.type === "serie") { noterLue(src.cle, { ...base, r: "propSerie", serie: res.serie }); nProp++; }
+    } else if (res.type === "serie") { noterLue(src.cle, { ...base, r: "propSerie", serie: res.serie, alts: res.alts || [] }); nProp++; }
+    else if (res.type === "doublon") noterLue(src.cle, { ...base, r: "doublon" });
     else if (res.type === "prop") { noterLue(src.cle, { ...base, r: "prop", its: res.its.map(it => it.k) }); nProp++; }
     else noterLue(src.cle, { ...base, r: "rien" });
   }
   if (L.length) S.sci.factLots = [{ id: lot, date: new Date().toISOString(), n: L.length, source: source || "", L }, ...(S.sci.factLots || [])].slice(0, 10);
   saveAuto(); // écrit par l'appli toute seule : "🤖 L'appli" dans l'historique
   if (L.length || nProp) render();
-  const nS = L.filter(x => x.s).length;
-  if (L.length) toastActions(`🧾 ${L.length > 1 ? L.length + " factures reliées" : "1 facture reliée"} toute${L.length > 1 ? "s" : ""} seule${L.length > 1 ? "s" : ""}${nS ? ` (dont ${nS} qui couvre${nS > 1 ? "nt" : ""} plusieurs prélèvements)` : ""}`, [["Voir", "voirFacturesAConfirmer()"], ["Annuler", `annulerFacturesAuto('${lot}')`]]);
+  const nS = L.filter(x => x.s).length, nD = L.filter(x => x.dc).length;
+  if (L.length) toastActions(`🧾 ${L.length > 1 ? L.length + " factures reliées" : "1 facture reliée"} toute${L.length > 1 ? "s" : ""} seule${L.length > 1 ? "s" : ""}${nS ? ` (dont ${nS} qui couvre${nS > 1 ? "nt" : ""} plusieurs prélèvements)` : ""}${nD ? ` · ${nD} paiement${nD > 1 ? "s" : ""} rangé${nD > 1 ? "s" : ""} en dépense` : ""}`, [["Voir", "voirFacturesAConfirmer(true)"], ["Annuler", `annulerFacturesAuto('${lot}')`]]);
   if (nProp) setTimeout(() => toastActions(`🧾 ${nProp > 1 ? nProp + " factures" : "1 facture"} à confirmer`, [["Voir", "voirFacturesAConfirmer()"]]), L.length ? 9000 : 300);
   return { relies: L.length, prop: nProp };
 }
-/* Lire une facture : texte du PDF (gratuit) ; IA seulement pour un scan ou une photo, s'il reste des crédits */
-async function lireUneFacture(bl, type, nom, iaPermise) {
+/* Lire une facture : texte du PDF (gratuit) ; IA seulement pour un scan ou une photo, s'il reste des crédits.
+   ia : "non" (jamais), "plus-tard" (pas ce passage : le fichier sera repris), "oui". Rend aussi .ia = true si l'IA a vraiment lu. */
+const IA_AUTO_MOIS = 5, IA_RESERVE = 5; // l'automatique lit au plus 5 scans par mois et laisse toujours 5 lectures pour toi
+const iaAutoFaites = () => (S.sci.factIA && S.sci.factIA.mois === CUR ? S.sci.factIA.n : 0);
+const iaAutoPossible = () => iaAutoFaites() < IA_AUTO_MOIS && !!IA.credits && (IA.credits.illimite || (!docsBloques(IA.credits) && (IA.credits.docs_restants || 0) > IA_RESERVE));
+async function lireUneFacture(bl, type, nom, ia) {
+  ia = ia === true ? "oui" : ia === false || !ia ? "non" : ia;
   let brut = "";
   if (/pdf/.test(type || "")) { try { brut = await texteSeulPdf(bl, 4); } catch (e) { brut = ""; } }
   if (brut.replace(/\s/g, "").length >= 150) return { an: analyseFacture(brut), ia: false };
-  if (!iaPermise || !SB || !estProprio()) return { an: null, scan: true };
-  if (!IA.credits) { try { IA.credits = await fnIA({ action: "credits" }); } catch (e) { return { an: null, scan: true }; } }
-  if (docsBloques(IA.credits)) return { an: null, scan: true, attente: true };
-  const j = await fnIA(await corpsLectureIA(bl, type, nom));
+  if (ia === "plus-tard") return { an: null, plusTard: true };
+  if (ia !== "oui" || !SB || !estProprio()) return { an: null, scan: true };
+  if (!IA.credits) { try { IA.credits = await fnIA({ action: "credits" }); } catch (e) { return { an: null, plusTard: true }; } }
+  if (!iaAutoPossible()) return { an: null, scan: true, attente: true };
+  S.sci.factIA = { mois: CUR, n: iaAutoFaites() + 1 }; // compté avant l'appel : un essai raté compte aussi
+  let j; try { j = await fnIA(await corpsLectureIA(bl, type, nom)); } catch (e) { return { an: null, ia: true, echec: true }; }
   if (!j.doc || !["facture", "assurance_proprietaire", "charges_copropriete"].includes(j.doc.type)) return { an: null, ia: true, pasFacture: true };
   return { an: analyseFacture("", j.doc), ia: true };
 }
 let FACT_AUTO = false;
 async function relierFacturesAuto(raison) {
   if (FACT_AUTO || MCP || LECTURE || !estProprio() || !BANQUE.lien || !(BANQUE.ops || []).length || S.sci.facturesAuto === false) return 0;
-  FACT_AUTO = true; const lues = [], mois = CUR; let nIA = 0;
+  FACT_AUTO = true; const lues = [], mois = CUR; let nIA = 0, ecrit = false;
   try {
-    const V = factLues(), dejaVu = (cle, m) => { const v = V[cle]; return v && (v.m || "") === (m || "") && !((v.r === "attente" || v.r === "erreur") && v.mois !== mois); };
+    // déjà lu ; "attente" (plus de crédit pour l'automatique) repris une fois le mois suivant ; une erreur de lecture : 3 essais au plus
+    const V = factLues(), dejaVu = (cle, m) => { const v = V[cle]; if (!v || (v.m || "") !== (m || "")) return false; if (v.r === "attente") return v.mois === mois || (v.essais || 1) >= 2; if (v.r === "erreur") return v.mois === mois || (v.essais || 1) >= 3; return true; };
     const lies = new Set(S.depenses.map(d => d.factureId).filter(Boolean)), surDrive = new Set(S.fichiers.filter(f => f.url).map(f => idDriveFichier(f)).filter(Boolean));
     const recent = d => !d || daysBetween(P(String(d).slice(0, 10)) || TODAY, TODAY) <= 400;
     const A = [];
@@ -6467,13 +6514,15 @@ async function relierFacturesAuto(raison) {
       A.push({ cle: "f:" + f.id, m, fid: f.id, titre: f.nom, type, ia: false, lire: async () => (await blobFichier(f)).bl });
     });
     for (const src of A.slice(0, 12)) {
-      try { const bl = await src.lire(), r = await lireUneFacture(bl, src.type || bl.type, src.titre, src.ia && nIA < 2);
+      const v0 = V[src.cle] || {}, essais = (v0.m || "") === (src.m || "") ? (v0.essais || 0) + 1 : 1;
+      try { const bl = await src.lire(), r = await lireUneFacture(bl, src.type || bl.type, src.titre, !src.ia ? "non" : nIA < 2 ? "oui" : "plus-tard");
         if (r.ia) nIA++;
-        if (!r.an) { noterLue(src.cle, { m: src.m, r: r.attente ? "attente" : r.pasFacture ? "pasfacture" : "scan", mois, nom: src.titre, lien: src.lien || "", gid: src.gid || "", fid: src.fid || "" }); continue; }
+        if (r.plusTard) continue; // pas lu à ce passage (limite du passage) : rien de noté, il sera repris
+        if (!r.an) { ecrit = true; noterLue(src.cle, { m: src.m, r: r.attente ? "attente" : r.pasFacture ? "pasfacture" : r.echec ? "echec" : "scan", mois, essais, nom: src.titre, lien: src.lien || "", gid: src.gid || "", fid: src.fid || "" }); continue; }
         lues.push({ src, an: r.an });
-      } catch (e) { noterLue(src.cle, { m: src.m, r: "erreur", mois, nom: src.titre }); } // réessayé le mois prochain
+      } catch (e) { ecrit = true; noterLue(src.cle, { m: src.m, r: "erreur", mois, essais, nom: src.titre }); }
     }
-    if (!lues.length) { if (A.length) saveAuto(); return 0; }
+    if (!lues.length) { if (ecrit || nIA) saveAuto(); return 0; }
     return traiterFacturesLues(lues, raison).relies;
   } finally { FACT_AUTO = false; }
 }
@@ -6489,11 +6538,13 @@ function facturesAConfirmer() {
   }).reverse();
 }
 const facturesSansPaiement = () => Object.entries(factLues()).map(([cle, v]) => ({ cle, ...v })).filter(v => (v.r === "rien" || v.r === "non") && v.gid && v.mt > 0 && !v.ecartee).reverse().slice(0, 15);
-function voirFacturesAConfirmer() { view.comptaOnglet = "depenses"; if (location.hash !== "#compta") go("compta"); else render(); setTimeout(() => { const el = document.getElementById("fact-conf") || document.getElementById("factures"); if (el) el.scrollIntoView({ behavior: "smooth", block: "start" }); }, 150); }
+function voirFacturesAConfirmer(relies) { if (relies) view.factRelies = true; view.comptaOnglet = "depenses"; if (location.hash !== "#compta") go("compta"); else render(); setTimeout(() => { const el = document.getElementById("fact-conf") || document.getElementById("factures"); if (el) el.scrollIntoView({ behavior: "smooth", block: "start" }); }, 150); }
 function voirFactureLue(cle) { const v = factLues()[cle]; if (!v) return; if (v.fid) ouvrirDocument(v.fid); else if (v.lien) window.open(v.lien, "_blank", "noopener"); }
 function carteFacturesAConfirmer() {
   if (LECTURE || !BANQUE.lien) return "";
-  const L = facturesAConfirmer(), R = facturesSansPaiement(); if (!L.length && !R.length) return "";
+  const L = facturesAConfirmer(), R = facturesSansPaiement(), lots = (S.sci.factLots || []).filter(l => (l.L || []).length);
+  const serAuto = new Set(lots.flatMap(l => l.L.filter(x => x.s).map(x => x.f))), series = seriesFactures().filter(f => !serAuto.has(f.id));
+  if (!L.length && !R.length && !lots.length && !series.length) return "";
   const nomV = v => esc(v.four || libelleLisible(String(v.nom || "").replace(/\.[a-z0-9]{2,4}$/i, "")) || "Facture");
   const ligne = v => { if (v.r === "propSerie") { const s = v.serie;
       return `<li class="deux"><span class="tx">🧾 ${nomV(v)} · ${eur(s.total)}<small>${s.type === "echeancier" ? "Échéancier" : "Facture annuelle"} : couvre ${s.n} prélèvement${s.n > 1 ? "s" : ""} ${esc(s.cle)} (${eur(s.somme)})${s.ecart > Math.max(15, (s.total || 0) * 0.2) ? ` · écart de ${eur(s.ecart)} avec la facture : vérifie` : ""}</small></span>
@@ -6501,8 +6552,12 @@ function carteFacturesAConfirmer() {
     const it = itemFacture(v.its[0]);
     return `<li class="deux"><span class="tx">🧾 ${nomV(v)} · ${eur(v.mt)}${v.dt ? ` du ${fds(v.dt)}` : ""}<small>Paiement −${eur(it.montant)} · ${esc(libFacture(it))} · ${fds(it.date)}${v.its.length > 1 ? ` (${v.its.length} possibles)` : ""}</small></span>
       <span class="acts-li"><button class="small primary" onclick="confirmerFacture('${v.cle}')">Oui, c'est celle-là</button><button class="small ghost" onclick="refuserFacture('${v.cle}')">Non</button><button class="small ghost" onclick="voirFactureLue('${v.cle}')">Voir</button></span></li>`; };
-  return `<section class="card dbl-dep" id="fact-conf">${L.length ? `<h2>🧾 ${L.length > 1 ? L.length + " factures" : "1 facture"} à confirmer</h2><ul class="todo dbl-l">${L.map(ligne).join("")}</ul>` : ""}
+  return `<section class="card dbl-dep" id="fact-conf">${L.length ? `<h2>🧾 ${L.length > 1 ? L.length + " factures" : "1 facture"} à confirmer</h2>` : `<h2>🧾 ${lots.length || series.length ? "Factures reliées par l'appli" : "Factures à relier"}</h2>`}${L.length ? `<ul class="todo dbl-l">${L.map(ligne).join("")}</ul>` : ""}
     ${R.length ? `<details class="pq"${L.length ? "" : " open"}><summary>${R.length > 1 ? R.length + " factures" : "1 facture"} sans paiement trouvé</summary><ul class="todo dbl-l">${R.map(v => `<li class="deux"><span class="tx">🧾 ${nomV(v)} · ${eur(v.mt)}${v.dt ? ` du ${fds(v.dt)}` : ""}</span><span class="acts-li"><button class="small primary" onclick="choisirPaiementFacture('${v.cle}')">Choisir le paiement</button><button class="small ghost" onclick="ecarterFactureLue('${v.cle}')">Pas une dépense</button><button class="small ghost" onclick="voirFactureLue('${v.cle}')">Voir</button></span></li>`).join("")}</ul></details>` : ""}
+    ${lots.length || series.length ? `<details class="pq" id="fact-relies"${view.factRelies ? " open" : ""} ontoggle="view.factRelies=this.open"><summary>🤖 Relié par l'appli (${lots.reduce((n, l) => n + l.L.length, 0) + series.length})</summary>
+      ${lots.map(l => `<div class="lot-auto"><div class="row" style="justify-content:space-between;align-items:center"><b>${fds(l.date.slice(0, 10))}</b>${l.L.length > 1 ? `<button class="small" onclick="annulerFacturesAuto('${l.id}')">Tout annuler (${l.L.length})</button>` : ""}</div>
+        <ul class="todo dbl-l">${l.L.map((x, i) => `<li class="deux"><span class="tx">${x.s ? "📅" : "📎"} ${esc(x.t || "Facture reliée")}</span><span class="acts-li"><button class="small ghost" onclick="ouvrirDocument('${x.f}')">Voir</button><button class="small" onclick="annulerFacturesAuto('${l.id}',${i})">${x.s ? "Retirer" : "Annuler"}</button></span></li>`).join("")}</ul></div>`).join("")}
+      ${series.length ? `<ul class="todo dbl-l">${series.map(f => `<li class="deux"><span class="tx">📅 ${esc(nomSerie(f))} ${esc(f.serie.cle)}<small>couvre les prélèvements ${esc(f.serie.cle)} du ${fds(f.serie.du)} au ${fds(f.serie.au)}</small></span><span class="acts-li"><button class="small ghost" onclick="ouvrirDocument('${f.id}')">Voir</button><button class="small" onclick="retirerSerie('${f.id}')">Retirer</button></span></li>`).join("")}</ul>` : ""}</details>` : ""}
     <details class="pq"><summary>Pourquoi ?</summary><p class="note small">L'appli lit les factures de ton dossier "Factures à trier" et celles déjà rangées. Elle les relie toute seule quand tout colle (même montant, même fournisseur, date proche, un seul paiement possible). Ici, elle hésite : un geste suffit. Une facture annuelle (eau, électricité, assurance) couvre tous les prélèvements de l'année.</p></details></section>`;
 }
 function confirmerFacture(cle) {
@@ -6520,10 +6575,11 @@ function confirmerFacture(cle) {
 function refuserFacture(cle) {
   const v = facturesAConfirmer().find(x => x.cle === cle); if (!v) { render(); return; }
   avecAnnuler(() => {
-    const reste = v.r === "prop" ? v.its.slice(1) : [];
-    noterLue(cle, { ...factLues()[cle], r: reste.length ? "prop" : "non", its: reste });
+    const reste = v.r === "prop" ? v.its.slice(1) : [], alts = v.r === "propSerie" ? (v.alts || []) : [];
+    if (alts.length) noterLue(cle, { ...factLues()[cle], r: "propSerie", serie: alts[0], alts: alts.slice(1) });
+    else noterLue(cle, { ...factLues()[cle], r: reste.length ? "prop" : "non", its: reste });
     save(); render();
-    if (reste.length) toast("Noté : l'appli te propose le paiement suivant");
+    if (reste.length || alts.length) toast(alts.length ? "Noté : l'appli te propose l'autre série" : "Noté : l'appli te propose le paiement suivant");
     else toastActions("Noté : ce n'est pas ce paiement", [["Choisir le paiement", `choisirPaiementFacture('${cle}')`]]);
   });
 }
@@ -9210,12 +9266,18 @@ function soldeBanqueAu(y) {
   const d = `${y}-12-31`; if (!BANQUE.ops.some(o => o.date <= d)) return null;
   return r2(BANQUE.comptes.reduce((s, c) => s + +c.solde, 0) - BANQUE.ops.filter(o => o.date > d).reduce((s, o) => s + +o.montant, 0));
 }
+const depotsAu = y => r2(S.baux.filter(b => +b.depot > 0 && b.dateEntree && b.dateEntree <= `${y}-12-31` && !(b.depotRestitue && b.depotRestitue <= `${y}-12-31`)).reduce((s, b) => s + +b.depot, 0));
+/* Exercice clôturé pour de bon (PCG art. 1031-3 et 1031-4) : ses comptes et son FEC sont figés, plus rien ne les change */
+let SANS_FIGE = false;
+const exoFige = y => (!SANS_FIGE && estIS() && (S.sci.exercices || {})[y]) || null;
+const dernierExoFige = () => Math.max(0, ...Object.keys(S.sci.exercices || {}).map(Number).filter(n => n > 0));
 const ligne2033 = c => { const k = (COMPTE_CAT[c] || COMPTE_CAT.Autre)[0]; return k.startsWith("63") ? 244 : k.startsWith("66") ? 294 : k.startsWith("64") ? 252 : 242; };
 const HORS_IS = new Set([CAT_IS, CAT_DIV, CAT_CCA, "Travaux d'amélioration"]);
 function compteResultat(y) {
+  const fg = exoFige(y); if (fg) return fg.cr;
   return memo("cr|" + y, () => {
     const rec = recettes(y), enc = r2(Object.values(rec).reduce((s, r) => s + (r.loyers || 0) + (r.charges || 0), 0));
-    const c1 = creancesAu(y), c0 = creancesAu(y - 1);
+    const f0 = exoFige(y - 1), c1 = creancesAu(y), c0 = f0 ? { creances: f0.cr.creances, avances: f0.cr.avances } : creancesAu(y - 1); /* année d'avant clôturée : ses chiffres figés */
     const produits = r2(enc + c1.creances - c0.creances - c1.avances + c0.avances);
     const couv = depensesCouvertes(), L = { 242: 0, 244: 0, 252: 0, 294: 0 }, detail = {};
     S.depenses.filter(d => String(d.date || "").startsWith(String(y)) && !couv.has(d.id) && !HORS_RESULTAT.has(d.categorie) && !HORS_IS.has(d.categorie)).forEach(d => { const k = ligne2033(d.categorie); L[k] = r2(L[k] + +d.montant); detail[d.categorie] = r2((detail[d.categorie] || 0) + +d.montant); });
@@ -9227,6 +9289,7 @@ function compteResultat(y) {
 }
 /* Impôt d'une année, avec les déficits reportés depuis la reprise du comptable */
 function impotIS(y) {
+  const fg = exoFige(y); if (fg) return fg.imp;
   return memo("is|" + y, () => {
     const o = ouvertureIS(), cr = compteResultat(y);
     let stock = o && y > +o.an ? (y === +o.an + 1 ? +o.deficits || 0 : impotIS(y - 1).stockFin) : 0;
@@ -9242,6 +9305,7 @@ function impotIS(y) {
 }
 /* Bilan au 31/12 : chaque montant vient d'un calcul ou de l'année d'avant ; l'écart signale ce qui manque */
 function bilanIS(y) {
+  const fg = exoFige(y); if (fg) return fg.bl;
   return memo("bl|" + y, () => {
     const o = ouvertureIS(); if (!o || y <= +o.an) return null;
     const p = y === +o.an + 1 ? { capital: +o.capital || 0, reserves: +o.reserves || 0, report: r2((+o.report || 0)), resultat: +o.resultat || 0, cca: +o.cca || 0, emprunts: +o.emprunts || 0, autresCreances: +o.creances || 0, autresDettes: +o.dettes || 0, dispo: +o.dispo || 0 } : bilanIS(y - 1);
@@ -9253,7 +9317,7 @@ function bilanIS(y) {
     const cca = r2(p.cca + apports + avances - rendus - rembCCA);
     const capRemb = r2(S.depenses.filter(d => d.categorie === "Remboursement capital emprunt" && String(d.date || "").startsWith(ds)).reduce((s, d) => s + +d.montant, 0));
     const emprunts = (S.prets || []).length ? r2(S.prets.reduce((s, pr) => s + crdPret(pr, fin31(y)), 0)) : r2(Math.max(0, p.emprunts - capRemb));
-    const depots = r2(S.baux.filter(b => +b.depot > 0 && b.dateEntree && b.dateEntree <= `${y}-12-31` && !(b.depotRestitue && b.depotRestitue <= `${y}-12-31`)).reduce((s, b) => s + +b.depot, 0));
+    const depots = depotsAu(y);
     const banque = soldeBanqueAu(y), saisi = (S.sci.dispoFin || {})[y], dispo = saisi !== undefined && saisi !== "" ? +saisi : banque;
     const report = r2(p.report + p.resultat - div), dettesFisc = Math.max(0, imp.solde), creanceIS = Math.max(0, -imp.solde);
     const actif = { brut, amort, net: r2(brut - amort), clients: cr.creances, autres: r2(p.autresCreances + creanceIS), dispo: dispo === null || dispo === undefined ? null : r2(dispo) };
