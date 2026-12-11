@@ -11,6 +11,9 @@ Règle pour chaque session :
 
 ## À faire (priorités)
 
+- [ ] **GTP (Théo)** : fusionner les 35 doublons (Compta › Dépenses) ; saisir les 2 prêts (bouton "+ Prêt") et le bilan 2025 du comptable ; ventiler les échéances (12 326 € classés en intérêts = sans doute capital compris) ; classer les entrées de 13 500 € et 6 000 € d'octobre ; créer et partager le dossier Drive "Factures à trier".
+- [ ] **Compta, suites (Claude)** : blocage côté serveur des exercices clôturés ; charges à payer / payées d'avance ; option frais d'achat en charges ; annexes 2033-D à G et cases 2065 p.1 ; archive annuelle (10 ans) ; rappels bénéficiaires effectifs et registre ; packComptable sur le FEC figé ; effacer le texte des factures "rien" après 75 jours. Voir docs/compta.md.
+
 - [ ] **Ordures ménagères, suites (Claude)** : 1) prévenir quand on coche "jamais" sur un bail qui paie déjà la taxe chaque mois (sinon la régularisation la rend) ; 2) `regulTous` propose encore de régulariser un bail mobilité en "provision" (interdit, art. 25-18) ; 3) fiscal (expert compta-fiscal) : la 2044 et la 2072 retirent toute la TEOM de la taxe foncière, même la part jamais demandée → déduction peut-être perdue (SCI à l'IR, nom propre). Et les 3 petits défauts de la fusion des dépenses (voir Historique du 11/12).
 
 
@@ -79,6 +82,12 @@ Repères : Indy SCI IS 24 à 32 € HT/mois, SCI AI 229 €/an (349 € avec val
 Payant, seulement si les demandes d'intégration le justifient : Bridge/Powens (devis), Youtrust (104 €/mois), GoCardless (~2 €/loyer), Stripe (vente de l'appli). Fiches détaillées : Historique du 14/11, Partie 2 B.
 
 ## Historique
+
+### 11/12/2026 — Canal SCI · Appli : factures automatiques + compta conforme (en ligne b988bd2)
+- Expert banque : factures du dossier Drive "Factures à trier" (et boîte, photo, papiers rangés) lues (texte du PDF, IA seulement pour les scans : 2/passage, 5/mois en automatique, 5 laissées à l'utilisateur) et reliées seules quand c'est sûr (créancier écrit sur la facture, montant au centime, contrat identique) avec saveAuto ; sinon "à confirmer". Factures annuelles/échéanciers qui couvrent une série de prélèvements (SAUR, EDF, contrats d'assurance). Liste durable "🤖 Relié par l'appli" avec Annuler/Retirer ; facture refusée jamais re-reliée seule ; "Pas une dépense" respecté. Pennylane : impossible de savoir si une facture y est attachée sans autre appel (règle lecture seule) → rien codé.
+- Expert compta-fiscal : FEC conforme (nom SIREN 9 chiffres, numérotation chronologique, à-nouveaux, écritures de fin d'année, 165, 455, déblocage de prêt reconnu 512/164 sans doubler le 213), clôture définitive de l'exercice (figée, empreinte, FEC rangé en document, année suivante sans impasse), seuil saisie en ligne 286 000 €, acomptes IS, AG de SCI (C. civ. 1856), cases 169/176/182, alertes "prêt pas saisi" et "banque négative". TEOM jamais demandée : non déductible (BOI-RFPI-BASE-20-50 §100), l'appli faisait juste. Check-list de conformité dans docs/compta.md. Liasse : saisie gratuite en ligne (espace pro) possible pour une SCI à l'IS au RSI.
+- 3 relectures (2 refus corrigés). Tests : 122, 123 (nouveaux), 120, 121, 119, 42, 29, 5 ; avant_apres + comparaison compta GTP : résultat, IS, bilan identiques ; seul le FEC change.
+- Quoi de neuf (sans --annoncer) : factures-auto, cloture-exercice.
 
 ### 11/12/2026 — Canal SCI · Appli : mise en ligne débloquée
 - Théo a remplacé le secret réseau Cloudflare par la variable d'environnement `CLOUDFLARE_TOKEN` (nouveau jeton "Cloudflare Pages : Modifier", 1 an). `./deploy.sh` marche sans .env (build.py reprend la config publique en ligne).
