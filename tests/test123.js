@@ -90,12 +90,24 @@ function lire(f) {
   ok('rouvrir décembre 2026 : refusé (exercice clôturé), rien ne change', r.clo === '2026-12' && !r.dialogue);
   r = await p.evaluate(() => { ouvertureComptes(); const o = document.getElementById('overlay'); return !o.hidden && !!document.querySelector('#mform [name=capital]'); });
   ok('bilan de départ : ne se modifie plus', !r);
+  // scénario du relecteur : une donnée passée modifiée après la clôture ne doit jamais déséquilibrer l'année ouverte (pas d'impasse)
+  r = await p.evaluate(() => { S.immos[0].valeur = 100000; S.sci.dispoFin[2027] = 0; MEMO = null; const e0 = bilanIS(2027).ecart; S.sci.dispoFin[2027] = -e0; MEMO = null; const a = bilanIS(2027).ecart;
+    S.immos[0].valeur = 110000; MEMO = null; const b2 = bilanIS(2027).ecart; S.baux[0].depot = 1200; MEMO = null; const c = bilanIS(2027).ecart, chg = changesApresCloture(2026).join(' ; ');
+    S.baux[0].depot = 1000; MEMO = null; delete S.sci.dispoFin[2027]; save(); return { a, b: b2, c, chg }; });
+  ok(`bilan 2027 toujours équilibré après un bien (100 000 → 110 000) et un dépôt (1 000 → 1 200) changés dans le passé (${r.a}, ${r.b}, ${r.c})`, r.a === 0 && r.b === 0 && r.c === 0);
+  ok(`changements signalés : ${txt(r.chg)}`, /biens et amortissements \+9 800,00/.test(txt(r.chg)) && /dépôts de garantie \+200,00/.test(txt(r.chg)));
+  r = await p.evaluate(() => { editImmo('g'); const o = document.getElementById('overlay'); return { form: !o.hidden && !!document.querySelector('#mform [name=valeur]') }; });
+  ok('ligne d\'amortissement d\'un exercice clôturé : ne s\'ouvre plus en modification (bouton "+ Correction en 2027" à la place)', !r.form);
+  await p.evaluate(() => { render(); }); t = txt(await p.locator('#comptesIS').innerText());
+  ok('bandeau avec "C\'est noté" ; une fois noté, il disparaît', /C'est noté/.test(t) && await p.evaluate(() => { vuChangesCloture(2026); return !/ont changé après la clôture/.test(document.getElementById('comptesIS').innerText); }));
+  ok('réglages : la clôture garde les soldes de fin (pour les à-nouveaux) et l\'empreinte', await p.evaluate(() => { const x = S.sci.exercices[2026]; return Array.isArray(x.soldes) && x.soldes.length > 5 && /^[0-9a-f]{64}$/.test(x.empreinte) && x.fecNom === '123456789FEC20261231.txt'; }));
   // 2027 repart des chiffres figés
   r = await p.evaluate(() => { MEMO = null; const F = contenuFEC(2027).texte.split('\r\n').slice(1).map(l => l.split('\t')), an = F.filter(x => x[0] === 'AN'), s = c => an.filter(x => x[4] === c).reduce((t, x) => t + +x[11].replace(',', '.') - +x[12].replace(',', '.'), 0);
     const aff = F.filter(x => x[8] === 'AG2026'); return { n1: F[0][2], b: s('512'), rep: s('110'), res: s('120'), a471: an.some(x => x[4] === '471'), aff: aff.map(x => x[4] + ':' + x[11] + '/' + x[12]).join(' '), ext: F.filter(x => x[8] === 'EXT2027' && x[4] === '4181').map(x => x[12]).join() }; });
   ok(`FEC 2027 : à-nouveaux = bilan 2026 figé (banque 5 600, report 8 000, résultat 5 697), sans écart (${JSON.stringify(r)})`, r.n1 === '000001' && r.b === 5600 && r.rep === -8000 && r.res === -5697 && !r.a471);
   ok(`FEC 2027 : affectation du résultat 2026 (120 → 110) et extourne des loyers à recevoir (${r.aff} ; ${r.ext})`, r.aff === '120:5697,00/0,00 110:0,00/5697,00' && r.ext === '1050,00');
   // ---------- 5. IR : pas d'écriture d'inventaire de l'IS ----------
+  ok('SCI repassée à l\'IR : plus d\'exercice figé qui bloque (dernierExoFige = 0)', await p.evaluate(() => { S.sci.regime = 'IR'; const v = dernierExoFige(); S.sci.regime = 'IS'; return v === 0; }));
   r = await p.evaluate(() => { S.sci.regime = 'IR'; MEMO = null; const t = contenuFEC(2026).texte; S.sci.regime = 'IS'; return t; });
   const I = lire({ texte: r });
   ok('SCI à l\'IR : ni à-nouveaux, ni loyers à recevoir, ni impôt, ni amortissements ; écritures équilibrées et numérotées', !I.R.some(x => x[0] === 'AN' || ['4181', '487', '695', '6811'].includes(x[4])) && Object.values(I.ecr).every(L => Math.abs(L.reduce((s, x) => s + I.num(x[11]) - I.num(x[12]), 0)) < 0.005) && Object.keys(I.ecr).every((n, i) => n === String(i + 1).padStart(6, '0')));

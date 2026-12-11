@@ -1040,7 +1040,7 @@ function save() {
   if (MEMO) MEMO = new Map();
   if (LECTURE && SB) { revenirAuxDonneesEnLigne(); toast("👀 Tu es en lecture seule : rien n'a été modifié."); setTimeout(render, 0); return; }
   if (MODE === "partage") { const nClos = garderClotures();
-    if (nClos) { setTimeout(render, 0); if (!AUTO) toast(`🔒 ${nClos > 1 ? nClos + " changements refusés" : "Changement refusé"} : c'est dans un mois clôturé (jusqu'à fin ${fm(clotureJusqua())}). Le propriétaire peut le rouvrir dans Compta.`); } }
+    if (nClos) { setTimeout(render, 0); if (!AUTO) toast(`🔒 ${nClos > 1 ? nClos + " changements refusés" : "Changement refusé"} : c'est dans un mois clôturé (jusqu'à fin ${fm(clotureJusqua())}). ${dernierExoFige() && clotureJusqua() <= `${dernierExoFige()}-12` ? `L'exercice ${dernierExoFige()} est clôturé pour de bon : note la correction avec une date de ${dernierExoFige() + 1}.` : "Le propriétaire peut le rouvrir dans Compta."}`); } }
   try { localStorage.setItem(KEY, JSON.stringify(S)); } catch (e) {}
   if (MODE !== "partage") return;
   const changes = [];
@@ -9201,7 +9201,10 @@ function sectionAmort(y) {
 }
 function dureeNature(s) { const n = NATURES_IMMO[s.value], f = s.form; if (n && f && f.duree) f.duree.value = n.duree; if (n && f && f.libelle && !f.libelle.value) f.libelle.placeholder = n.t; }
 function editImmo(id, pre) {
-  const base = id ? immos().find(x => x.id === id) : null, rep = +S.sci.repriseAmort || 0;
+  const base = id ? immos().find(x => x.id === id) : null, rep = +S.sci.repriseAmort || 0, fx = dernierExoFige();
+  /* ligne qui compte dans un exercice clôturé : elle ne change plus ; la correction se note sur l'année ouverte (PCG art. 1031-4) */
+  if (base && fx && base.date && +base.date.slice(0, 4) <= fx) { toastActions(`Cette ligne compte dans l'exercice ${fx}, clôturé : elle ne se modifie plus.`, [[`+ Correction en ${fx + 1}`, `editImmo(null,{bienId:'${base.bienId || ""}',nature:'${base.nature}',duree:${+base.duree || 0},date:'${fx + 1}-01-01',libelle:'Correction : ${esc(base.libelle || "").replace(/'/g, "")}'})`]]); return; }
+
   const L = base ? { ...base } : Object.assign({ id: uid(), bienId: "", nature: "travaux", libelle: "", valeur: "", date: "", duree: NATURES_IMMO.travaux.duree, cumul: "", cumulAu: rep || "" }, pre || {});
   const avantRep = rep && (!L.date || +L.date.slice(0, 4) <= rep);
   modal(base ? "Ligne d'amortissement" : "Nouvelle ligne d'amortissement", `
@@ -9215,6 +9218,7 @@ function editImmo(id, pre) {
     ${L.auto ? `<p class="full note">Vient de ta dépense du ${fds(L.date)}. Change la durée si ton comptable en utilise une autre. Si c'était de l'entretien, change plutôt sa catégorie dans Dépenses.</p>` : ""}
     <details class="pli-mini full"><summary>Pourquoi ?</summary><p class="note">Chaque année, l'appli déduit valeur ÷ durée (au prorata la 1re année). ${rep ? `"Déjà amorti" : la colonne des amortissements cumulés au 31/12/${rep} sur le tableau du comptable. L'appli continue à partir de là.` : ""}</p></details>`,
     d => { const v = +d.valeur; if (!(v > 0) || !d.date) { toast("Indique la valeur et la date."); return false; }
+      if (fx && +d.date.slice(0, 4) <= fx) { toast(`${fx} est clôturé : mets une date de ${fx + 1} au plus tôt (la vraie date peut aller dans le nom).`); return false; }
       const o = { id: L.auto ? uid() : L.id, bienId: d.bienId || "", nature: d.nature, libelle: d.libelle.trim() || (NATURES_IMMO[d.nature] || NATURES_IMMO.autre).t, valeur: r2(v), date: d.date, duree: Math.max(0, Math.round(+d.duree || 0)), ...(L.depId ? { depId: L.depId } : {}) };
       if (rep && d.cumul !== "" && d.cumul != null) { o.cumul = r2(Math.min(v, Math.max(0, +d.cumul || 0))); o.cumulAu = rep; }
       S.immos = S.immos || []; const i = S.immos.findIndex(x => x.id === o.id); if (i >= 0) S.immos[i] = o; else S.immos.push(o);
@@ -9239,6 +9243,7 @@ function amortDepuisAchat(bienId) {
     <details class="pli-mini full"><summary>Comment c'est découpé ?</summary><p class="note">Terrain : 15 % en général (plus en centre-ville), jamais amorti. Le reste : gros œuvre 60 % sur 50 ans, toiture et façade 15 % sur 25 ans, installations 15 % sur 20 ans, agencements 10 % sur 10 ans. Ce sont des durées courantes, admises par les impôts. Chaque ligne se modifie ensuite.</p></details>`,
     d => { const prix = r2(+d.prix), t = Math.min(80, Math.max(0, +d.terrain || 0)), b = bien(d.bienId);
       if (!b || !(prix > 0) || !d.date) { toast("Indique le prix et la date d'achat."); return false; }
+      if (dernierExoFige() && +d.date.slice(0, 4) <= dernierExoFige()) { toast(`${dernierExoFige()} est clôturé : ajoute plutôt chaque ligne avec "+ Ligne", datée de ${dernierExoFige() + 1}.`); return false; }
       if ((S.immos || []).some(x => x.bienId === b.id && !x.depId)) { setTimeout(() => toastActions(`${b.nom} a déjà des lignes : modifie-les une par une.`, [["Voir", "ouvrirAmort()"]]), 60); return; }
       if (!(+b.prixAchat > 0)) b.prixAchat = prix; b.dateAchat = d.date;
       const terrain = r2(prix * t / 100), bati = r2(prix - terrain); let mis = 0;
@@ -9284,11 +9289,13 @@ function soldeBanqueAu(y) {
   const d = `${y}-12-31`; if (!BANQUE.ops.some(o => o.date <= d)) return null;
   return r2(BANQUE.comptes.reduce((s, c) => s + +c.solde, 0) - BANQUE.ops.filter(o => o.date > d).reduce((s, o) => s + +o.montant, 0));
 }
+/* Date de déblocage d'un prêt : celle notée, sinon un mois avant la 1re échéance */
+const deblocagePret = pr => pr.deblocage || (pr.premiere ? addM(String(pr.premiere).slice(0, 7), -1) + "-01" : "");
 const depotsAu = y => r2(S.baux.filter(b => +b.depot > 0 && b.dateEntree && b.dateEntree <= `${y}-12-31` && !(b.depotRestitue && b.depotRestitue <= `${y}-12-31`)).reduce((s, b) => s + +b.depot, 0));
 /* Exercice clôturé pour de bon (PCG art. 1031-3 et 1031-4) : ses comptes et son FEC sont figés, plus rien ne les change */
 let SANS_FIGE = false;
 const exoFige = y => (!SANS_FIGE && estIS() && (S.sci.exercices || {})[y]) || null;
-const dernierExoFige = () => Math.max(0, ...Object.keys(S.sci.exercices || {}).map(Number).filter(n => n > 0));
+const dernierExoFige = () => estIS() ? Math.max(0, ...Object.keys(S.sci.exercices || {}).map(Number).filter(n => n > 0)) : 0;
 const ligne2033 = c => { const k = (COMPTE_CAT[c] || COMPTE_CAT.Autre)[0]; return k.startsWith("63") ? 244 : k.startsWith("66") ? 294 : k.startsWith("64") ? 252 : 242; };
 const HORS_IS = new Set([CAT_IS, CAT_DIV, CAT_CCA, "Travaux d'amélioration"]);
 function compteResultat(y) {
@@ -9328,14 +9335,18 @@ function bilanIS(y) {
     const o = ouvertureIS(); if (!o || y <= +o.an) return null;
     const p = y === +o.an + 1 ? { capital: +o.capital || 0, reserves: +o.reserves || 0, report: r2((+o.report || 0)), resultat: +o.resultat || 0, cca: +o.cca || 0, emprunts: +o.emprunts || 0, autresCreances: +o.creances || 0, autresDettes: +o.dettes || 0, dispo: +o.dispo || 0 } : bilanIS(y - 1);
     const ds = String(y), cr = compteResultat(y), imp = impotIS(y), div = +((S.sci.dividendes || {})[y]) || 0;
-    const brut = r2(immos().filter(l => l.date && l.date <= `${y}-12-31`).reduce((s, l) => s + (+l.valeur || 0), 0)), amort = r2(immos().reduce((s, l) => s + r2(cumulImmo(l, y)), 0));
+    /* année d'avant clôturée : on repart de ses chiffres figés + les mouvements de l'année (une donnée passée modifiée ne déséquilibre pas l'année ouverte) */
+    const fp = exoFige(y - 1), dansY = d => String(d || "").startsWith(ds);
+    const brut = fp ? r2(fp.bl.actif.brut + immos().filter(l => dansY(l.date)).reduce((s, l) => s + (+l.valeur || 0), 0)) : r2(immos().filter(l => l.date && l.date <= `${y}-12-31`).reduce((s, l) => s + (+l.valeur || 0), 0));
+    const amort = fp ? r2(fp.bl.actif.amort + dotationsAnnee(y)) : r2(immos().reduce((s, l) => s + r2(cumulImmo(l, y)), 0));
     const apports = SB && BANQUE.ops.length ? r2(BANQUE.ops.filter(op => op.montant > 0 && op.date.startsWith(ds) && (S.banqueVus || {})[op.tx_id] && S.banqueVus[op.tx_id].e === "Apport d'un associé").reduce((s, op) => s + op.montant, 0)) : 0;
     const avances = r2(S.depenses.filter(d => d.avancePar && String(d.date || "").startsWith(ds)).reduce((s, d) => s + +d.montant, 0)), rendus = r2(S.depenses.filter(d => d.avancePar && String(d.rembourseLe || "").startsWith(ds)).reduce((s, d) => s + +d.montant, 0));
     const rembCCA = r2(S.depenses.filter(d => d.categorie === CAT_CCA && String(d.date || "").startsWith(ds)).reduce((s, d) => s + +d.montant, 0));
     const cca = r2(p.cca + apports + avances - rendus - rembCCA);
     const capRemb = r2(S.depenses.filter(d => d.categorie === "Remboursement capital emprunt" && String(d.date || "").startsWith(ds)).reduce((s, d) => s + +d.montant, 0));
-    const emprunts = (S.prets || []).length ? r2(S.prets.reduce((s, pr) => s + crdPret(pr, fin31(y)), 0)) : r2(Math.max(0, p.emprunts - capRemb));
-    const depots = depotsAu(y);
+    const crdAu = a => r2((S.prets || []).filter(pr => deblocagePret(pr) <= `${a}-12-31`).reduce((s, pr) => s + crdPret(pr, fin31(a)), 0));
+    const emprunts = (S.prets || []).length ? (fp ? r2(fp.bl.passif.emprunts + crdAu(y) - crdAu(y - 1)) : crdAu(y)) : r2(Math.max(0, p.emprunts - capRemb));
+    const depots = fp ? r2(fp.bl.passif.depots + S.baux.filter(b => +b.depot > 0).reduce((s, b) => s + (dansY(b.dateEntree) ? +b.depot : 0) - (dansY(b.depotRestitue) ? +b.depot : 0), 0)) : depotsAu(y);
     const banque = soldeBanqueAu(y), saisi = (S.sci.dispoFin || {})[y], dispo = saisi !== undefined && saisi !== "" ? +saisi : banque;
     const report = r2(p.report + p.resultat - div), dettesFisc = Math.max(0, imp.solde), creanceIS = Math.max(0, -imp.solde);
     const actif = { brut, amort, net: r2(brut - amort), clients: cr.creances, autres: r2(p.autresCreances + creanceIS), dispo: dispo === null || dispo === undefined ? null : r2(dispo) };
@@ -9357,14 +9368,20 @@ function manquesComptes(y) {
   if (cl && cl.reste) M.push([`${plur(cl.reste, "opération")} de la banque à classer`, "view.comptaOnglet='comptable';render()"]);
   const autres = S.depenses.filter(d => String(d.date || "").startsWith(String(y)) && d.categorie === "Autre").length;
   if (autres) M.push([`${plur(autres, "dépense")} en "Autre" : vérifier la catégorie`, "view.comptaOnglet='depenses';render()"]);
+  /* prêt pas saisi, ou déblocage pas classé : le FEC montrerait des remboursements sans emprunt, ou une banque négative */
+  const o = ouvertureIS(), remb = S.depenses.some(d => String(d.date || "").startsWith(String(y)) && ["Remboursement capital emprunt", "Échéance de prêt (capital + intérêts, à ventiler)"].includes(d.categorie));
+  if (remb && !(S.prets || []).length && !(o && +o.emprunts > 0)) M.push(["Prêt pas encore saisi : ses remboursements n'ont pas d'emprunt en face", "editPret()"]);
+  else if (o && y > +o.an && !exoFige(y)) { const b512 = r2(construireFEC(y).texte.split("\r\n").slice(1).map(l => l.split("\t")).filter(r => r[4] === "512").reduce((s, r) => s + +r[11].replace(",", ".") - +r[12].replace(",", "."), 0));
+    if (b512 < -1) M.push([`Banque négative dans les comptes (${eur(b512)}) : une entrée d'argent pas classée (déblocage de prêt, apport d'un associé) ?`, SB && BANQUE.lien ? "view.comptaOnglet='comptable';render()" : "editPret()"]); }
+
   return M;
 }
 function sectionComptesIS(y) {
   if (!estIS()) return "";
   const o = ouvertureIS(), cr = compteResultat(y), imp = impotIS(y), bl = bilanIS(y), M = manquesComptes(y), encours = y >= TODAY.getFullYear();
-  const fg = exoFige(y), pc = fg ? null : peutCloturerExo(y), recal = fg ? resultatRecalcule(y) : null;
+  const fg = exoFige(y), pc = fg ? null : peutCloturerExo(y), chg = fg ? changesApresCloture(y) : [];
   const clo = fg ? `<span class="pill ok">🔒 Clôturé le ${fds(fg.le.slice(0, 10))}</span>` : pc ? `<button class="small${pc.ok ? " primary" : ""}" onclick="cloturerExercice(${y})">🔒 Clôturer l'exercice ${y}</button>` : "";
-  const bouge = fg && Math.abs(recal - fg.cr.avantIS) >= 1 ? `<div class="banner q-banner"><span>⚠️ <span>Des données de ${y} ont changé après la clôture (résultat recalculé ${eur(recal)} au lieu de ${eur(fg.cr.avantIS)}). Les comptes ${y} ne bougent plus : l'écart se corrige sur ${y + 1}.</span></span><button class="small" onclick="view.comptaAnnee=${y + 1};render()">Voir ${y + 1}</button></div>` : "";
+  const bouge = chg.length && chg.join(" ; ") !== fg.vu ? `<div class="banner q-banner"><span>⚠️ <span>Des données de ${y} ont changé après la clôture (${esc(chg.join(" ; "))}). Les comptes ${y} ne bougent pas et ${y + 1} reste juste. Une vraie erreur se corrige par une opération datée de ${y + 1}.</span></span><button class="small" onclick="view.comptaAnnee=${y + 1};render()">Voir ${y + 1}</button><button class="small ghost" onclick="vuChangesCloture(${y})">C'est noté</button></div>` : "";
   const eq = bl && bl.ecart !== null ? (Math.abs(bl.ecart) < 1 ? `<span class="pill ok">Bilan équilibré</span>` : `<button class="small" onclick="docBilan(${y})">⚠️ Bilan : écart de ${eur(bl.ecart)}</button>`) : bl ? `<button class="small" onclick="dispoFin(${y})">🏦 Indiquer la banque au 31/12</button>` : "";
   return `<section class="card" id="comptesIS"><h2>🧾 Comptes ${y}${encours ? " (provisoires)" : ""}${cq("comptesIS")}</h2>
     ${o ? `<p class="note">Repris du bilan du comptable au 31/12/${o.an}.</p>${eq || clo ? `<div class="row">${eq}${clo}</div>` : ""}${bouge}` : `<p class="note">Pour faire tes comptes et ta déclaration sans comptable, l'appli part de son dernier bilan.</p>`}
@@ -9374,7 +9391,7 @@ function sectionComptesIS(y) {
     <details class="pli-mini"><summary>Pourquoi ?</summary><p class="note">Une SCI à l'impôt sur les sociétés dépose chaque année en mai la déclaration 2065 et ses annexes 2033 (bilan, compte de résultat, immobilisations). Elle peut le faire elle-même, gratuitement, sur son espace professionnel impots.gouv (saisie en ligne), tant qu'elle est au régime simplifié (recettes jusqu'à 286 000 € par an en 2026). L'appli calcule chaque case. Le bilan sert de contrôle : s'il ne s'équilibre pas, une opération manque. Une fois les comptes approuvés, "Clôturer l'exercice" les fige pour de bon, comme chez un comptable.</p></details></section>`;
 }
 function ouvertureComptes() {
-  if (dernierExoFige()) { toast(`Les comptes sont clôturés jusqu'en ${dernierExoFige()} : le bilan de départ ne se change plus.`); return; }
+  if (dernierExoFige()) { toastActions(`Les comptes sont clôturés jusqu'en ${dernierExoFige()} : le bilan de départ ne se change plus.`, [[`Voir les comptes ${dernierExoFige() + 1}`, `view.comptaAnnee=${dernierExoFige() + 1};view.comptaOnglet='comptable';go('compta')`]]); return; }
   const o = S.sci.ouverture || {}, an = +o.an || TODAY.getFullYear() - 1;
   const f = (l, n, extra = "") => fld(l, n, o[n] ?? "", "number", "", extra);
   modal("📋 Repartir du bilan du comptable", `<p class="full note">Prends le dernier bilan de ton comptable (formulaire 2033-A, ou "Bilan" des comptes annuels) et recopie ces cases. Laisse 0 si la ligne est vide.</p>
@@ -9404,12 +9421,25 @@ function cloturerExercice(y) {
   const c = peutCloturerExo(y); if (!c) return; if (!c.ok) { toastActions(c.pas, c.act ? [c.act] : []); return; }
   confirmer(`Clôturer l'exercice ${y} pour de bon ? Le bilan, le compte de résultat, la liasse et le fichier des écritures (FEC) ${y} ne pourront plus jamais changer, et ses mois ne pourront plus être rouverts. Une erreur trouvée plus tard se corrigera sur ${y + 1}.`, async () => {
     const cp = x => JSON.parse(JSON.stringify(x)), cr = cp(compteResultat(y)), imp = cp(impotIS(y)), bl = cp(bilanIS(y)), fec = construireFEC(y), h = await empreinte(fec.texte);
-    S.sci.exercices = Object.assign({}, S.sci.exercices, { [y]: { le: new Date().toISOString(), par: (SB_USER && SB_USER.email) || "", cr, imp, bl, fec, empreinte: h } });
+    /* le FEC figé est rangé comme document (archive) ; les réglages ne gardent que les totaux, les soldes de fin et l'empreinte */
+    let archive = null;
+    if (SB && ESPACE) try { const blob = new Blob([fec.texte], { type: "text/plain" }), chemin = `${ESPACE}/compta/${uid()}.txt`, up = await SB.storage.from("documents").upload(chemin, blob, { contentType: "text/plain" }); if (up.error) throw up.error;
+      const fi = { id: uid(), bienId: "", cat: "Autre", nom: `FEC ${y} clôturé (${fec.nom})`, chemin, type: "text/plain", taille: blob.size, date: iso(TODAY) }; S.fichiers.push(fi); archive = fi.id; } catch (e) { archive = null; }
+    S.sci.exercices = Object.assign({}, S.sci.exercices, { [y]: Object.assign({ le: new Date().toISOString(), par: (SB_USER && SB_USER.email) || "", cr, imp, bl, soldes: anDepuisFEC(fec.texte), fecNom: fec.nom, ecritures: fec.ecritures, empreinte: h }, archive ? { fichierId: archive } : { fec }) });
     save(); render(); toast(`🔒 Exercice ${y} clôturé : ses comptes ne bougeront plus`);
   });
 }
-/* Résultat recalculé avec les données d'aujourd'hui (sans les chiffres figés) : montre une modification faite après la clôture */
-function resultatRecalcule(y) { const m = MEMO; MEMO = null; SANS_FIGE = true; try { return compteResultat(y).avantIS; } finally { SANS_FIGE = false; MEMO = m; } }
+/* Chiffres recalculés avec les données d'aujourd'hui (sans les chiffres figés) : montre une modification faite après la clôture */
+function sansFige(f) { const m = MEMO; MEMO = null; SANS_FIGE = true; try { return f(); } finally { SANS_FIGE = false; MEMO = m; } }
+const resultatRecalcule = y => sansFige(() => compteResultat(y).avantIS);
+function changesApresCloture(y) {
+  const fg = exoFige(y); if (!fg) return [];
+  const v = sansFige(() => { const b = bilanIS(y); return { res: compteResultat(y).avantIS, immo: b.actif.net, depots: b.passif.depots, emprunts: b.passif.emprunts, clients: b.actif.clients }; });
+  const f = { res: fg.cr.avantIS, immo: fg.bl.actif.net, depots: fg.bl.passif.depots, emprunts: fg.bl.passif.emprunts, clients: fg.bl.actif.clients };
+  const noms = { res: "résultat", immo: "biens et amortissements", depots: "dépôts de garantie", emprunts: "emprunts", clients: "loyers dus" };
+  return Object.keys(f).filter(k => Math.abs(r2(v[k] - f[k])) >= 1).map(k => `${noms[k]} ${r2(v[k] - f[k]) > 0 ? "+" : "−"}${eur(Math.abs(r2(v[k] - f[k])))}`);
+}
+function vuChangesCloture(y) { const fg = (S.sci.exercices || {})[y]; if (!fg) return; fg.vu = changesApresCloture(y).join(" ; "); save(); render(); }
 function dispoFin(y) {
   const v = (S.sci.dispoFin || {})[y], b = soldeBanqueAu(y);
   modal(`Banque au 31/12/${y}`, `<p class="full note">${b !== null ? `D'après ta banque branchée : <b>${eur(b)}</b>. Change-le seulement si ton relevé dit autre chose.` : "Recopie le solde de ton relevé de banque au 31 décembre (tous les comptes de la SCI)."}</p>${fld("Solde au 31/12 (€)", "v", v ?? (b ?? ""), "number", "full")}`,
@@ -9483,8 +9513,11 @@ function liasseIS(y) {
 }
 /* ================= Fichier des écritures comptables (FEC) pour le comptable ================= */
 const COMPTE_CAT = { "Impôt sur les sociétés": ["444", "État, impôt sur les bénéfices"], "Dividendes versés aux associés": ["457", "Associés, dividendes à payer"], "Remboursement à un associé (compte courant)": ["455", "Associés, comptes courants"], "Taxe foncière": ["63512", "Taxes foncières"], "Charges de copropriété": ["614", "Charges locatives et de copropriété"], "Assurance propriétaire (PNO)": ["616", "Primes d'assurance"], "Assurance loyers impayés": ["616", "Primes d'assurance"], "Travaux d'entretien / réparation": ["615", "Entretien et réparations"], "Travaux d'amélioration": ["2135", "Agencements et aménagements"], "Intérêts d'emprunt": ["6611", "Intérêts des emprunts"], "Assurance emprunteur": ["616", "Primes d'assurance"], "Remboursement capital emprunt": ["164", "Emprunts"], "Échéance de prêt (capital + intérêts, à ventiler)": ["164", "Emprunts (à ventiler)"], "Achat du bien / frais d'acquisition": ["213", "Constructions"], "Frais bancaires": ["627", "Services bancaires"], "Honoraires (comptable, notaire, avocat…)": ["6226", "Honoraires"], "Diagnostics": ["6226", "Honoraires"], "Eau / électricité / gaz": ["6061", "Fournitures non stockables"], "Frais de gestion / annonces": ["6231", "Annonces et insertions"], "Autre": ["658", "Charges diverses"] };
-function exportFEC(y) { const f = contenuFEC(y); download(f.nom, f.texte, "text/plain"); if (f.sansSiren) toastActions("⚠️ Fichier prêt, mais sans numéro SIREN : le nom du fichier doit commencer par le SIREN.", [["Ajouter le SIREN", "reglage('sci')"]]); else toast(exoFige(y) ? "Fichier prêt (exercice clôturé, il ne changera plus)." : "Fichier prêt : envoie-le à ton comptable, il l'importe directement."); }
-function contenuFEC(y) { const f = exoFige(y); return f && f.fec ? f.fec : construireFEC(y); }
+async function exportFEC(y) {
+  const fg = exoFige(y), fi = fg && fg.fichierId && S.fichiers.find(x => x.id === fg.fichierId);
+  if (fi && SB) try { const r = await SB.storage.from("documents").download(fi.chemin); if (r.error) throw r.error; download(fg.fecNom, await r.data.text(), "text/plain"); toast("Fichier prêt : c'est le FEC rangé à la clôture, il ne change plus."); return; } catch (e) { /* archive illisible : on recalcule */ }
+  const f = contenuFEC(y); download(f.nom, f.texte, "text/plain"); if (f.sansSiren) toastActions("⚠️ Fichier prêt, mais sans numéro SIREN : le nom du fichier doit commencer par le SIREN.", [["Ajouter le SIREN", "reglage('sci')"]]); else toast(exoFige(y) ? "Fichier prêt (exercice clôturé, il ne changera plus)." : "Fichier prêt : envoie-le à ton comptable, il l'importe directement."); }
+function contenuFEC(y) { const f = exoFige(y); if (f && f.fec) return f.fec; const x = construireFEC(y); if (f && f.fichierId) x.archive = f.fichierId; return x; }
 /* FEC conforme à l'art. A47 A-1 du LPF (VII et XII) : 18 colonnes dans l'ordre, tabulation, UTF-8, dates AAAAMMJJ, virgule décimale,
    écritures classées par date et numérotées sans trou. À l'IS : écritures d'à-nouveaux en premiers numéros (VII 3°), puis écritures
    d'inventaire (amortissements, loyers à recevoir et payés d'avance, intérêts des tableaux de prêt, impôt) : le FEC donne le même résultat
@@ -9502,7 +9535,7 @@ function anDepuisFEC(texte) {
   return L;
 }
 function aNouveaux(y) {
-  const f0 = exoFige(y - 1); if (f0 && f0.fec) return anDepuisFEC(f0.fec.texte);
+  const f0 = exoFige(y - 1); if (f0 && (f0.soldes || f0.fec)) return f0.soldes ? f0.soldes.map(l => l.slice()) : anDepuisFEC(f0.fec.texte);
   const o = ouvertureIS(), p = y - 1, L = [], brut = {}, am = {};
   immos().forEach(l => { const nt = NATURES_IMMO[l.nature] || NATURES_IMMO.autre;
     if (l.date && l.date <= `${p}-12-31`) brut[nt.c] = r2((brut[nt.c] || 0) + (+l.valeur || 0));
@@ -9539,6 +9572,10 @@ function construireFEC(y) {
     if ((b.depotRestitue || "").startsWith(ys)) ecr(BQ, b.depotRestitue, `Dépôt de garantie rendu ${nomCourt(b.nom)}`, "GR" + b.id, [["165", "Dépôts et cautionnements reçus", +b.depot, 0], [...C512, 0, +b.depot]]); });
   if (SB && BANQUE.ops.length) BANQUE.ops.filter(op => op.montant > 0 && op.date.startsWith(ys) && (S.banqueVus || {})[op.tx_id] && ["Apport d'un associé", "Déblocage de prêt"].includes(S.banqueVus[op.tx_id].e)).forEach(op => { const pret = S.banqueVus[op.tx_id].e === "Déblocage de prêt";
     ecr(BQ, op.date, pret ? "Déblocage de prêt" : "Apport d'un associé", "B" + op.tx_id, [[...C512, op.montant, 0], [...(pret ? ["164", "Emprunts"] : C455), 0, op.montant]]); });
+  /* IS : prêt saisi, débloqué dans l'année, sans entrée de banque classée "Déblocage de prêt" : versé directement pour l'achat (213 / 164) */
+  if (is) (S.prets || []).forEach(pr => { const d0 = deblocagePret(pr), T0 = tableauPret(pr)[0], m = r2(+pr.montant || (T0 ? T0.crd + T0.capital : 0)); if (!d0.startsWith(ys) || !(m > 0) || (o && y <= +o.an)) return;
+    const parBanque = SB && BANQUE.ops.some(op => op.date.startsWith(ys) && (S.banqueVus || {})[op.tx_id] && S.banqueVus[op.tx_id].e === "Déblocage de prêt" && Math.abs(op.montant - m) < 1);
+    if (!parBanque) ecr(OD, d0, `Prêt ${pr.banque || ""} versé directement pour l'achat`, "P" + pr.id, [["213", "Constructions (prix payé, à répartir)", m, 0], ["164", "Emprunts", 0, m]]); });
   S.depenses.filter(d => (d.date || "").startsWith(ys)).forEach(d => { const [c, cl] = COMPTE_CAT[d.categorie] || COMPTE_CAT.Autre;
     ecr(d.avancePar ? OD : BQ, d.date, `${d.libelle || d.categorie}${d.bienId ? " · " + bienLabel(bien(d.bienId)) : ""}${d.avancePar ? " (avancé par un associé)" : ""}`, "D" + d.id, [[c, cl, +d.montant, 0], [...(d.avancePar ? C455 : C512), 0, +d.montant]]); });
   S.depenses.filter(d => d.avancePar && (d.rembourseLe || "").startsWith(ys)).forEach(d => ecr(BQ, d.rembourseLe, `Remboursement à l'associé : ${d.libelle || d.categorie}`, "R" + d.id, [[...C455, +d.montant, 0], [...C512, 0, +d.montant]]));
