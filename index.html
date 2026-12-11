@@ -2669,7 +2669,7 @@ function enregistrerTaxe(bienId, an, total, teom) {
   if (estImm(bien(bienId))) { // la taxe de l'immeuble remplace celles saisies lot par lot la même année (sinon elle serait comptée plusieurs fois)
     const lots = new Set(lotsDe(bienId).map(l => l.id)), anc = (S.taxes || []).filter(t => lots.has(t.bienId) && +t.annee === +an);
     if (anc.length) { const ids = new Set(anc.map(t => t.id)); S.taxes = S.taxes.filter(t => !ids.has(t.id)); S.depenses = S.depenses.filter(d => !ids.has(d.taxeId)); setTimeout(() => toast(`${plur(anc.length, "taxe")} saisie${anc.length > 1 ? "s" : ""} lot par lot remplacée${anc.length > 1 ? "s" : ""} par celle de l'immeuble`), 900); } }
-  const parts = c.parts.map(p => { const o = old && old.parts.find(x => x.bailId === p.bailId); return o ? { ...p, demandeLe: o.demandeLe, payeLe: o.payeLe } : p; });
+  const parts = c.parts.map(p => { const o = old && old.parts.find(x => x.bailId === p.bailId); return o ? { ...p, demandeLe: o.demandeLe, payeLe: o.payeLe, ...(o.renonce ? { renonce: o.renonce } : {}) } : p; });
   S.taxes = S.taxes || [];
   const id = old ? old.id : uid();
   S.taxes = S.taxes.filter(t => t.id !== id).concat([{ id, bienId, annee: an, total: +total, teom: +teom, parts, partSci: c.partSci }]);
@@ -2713,7 +2713,8 @@ function taxeFonciere(bienId, an) {
     },
     { del: taxeDe(bienId, an) ? () => { const t = taxeDe(bienId, an); S.taxes = S.taxes.filter(x => x !== t); S.depenses = S.depenses.filter(x => x.taxeId !== t.id); } : null, delMsg: "Supprimer cette taxe foncière ?",
       after: f => { const c = () => { const v = +f.teom.value; const r = partsTeomBien(bienId, an, v || 0);
-        document.getElementById("teomCalc").innerHTML = v > 0 ? `<ul class="todo">${r.parts.map(p => `<li>${avatar(p.nom)}<span class="tx">${esc(p.nom)}<small>${fds(p.du)} → ${fds(p.au)} · ${p.jours} jours</small></span><b class="money">${eur(p.montant)}</b></li>`).join("")}${r.vide ? `<li><span class="avatar vide">🏛</span><span class="tx">La SCI<small>Logement vide · ${r.vide} jours</small></span><b class="money">${eur(r.partSci)}</b></li>` : ""}</ul>` : `<p class="note">Saisis le montant des ordures ménagères pour voir qui doit combien.</p>`; };
+        const nr = r2(r.parts.filter(p => teomJamais(bail(p.bailId))).reduce((s, p) => s + p.montant, 0));
+        document.getElementById("teomCalc").innerHTML = v > 0 ? `<ul class="todo">${r.parts.map(p => { const j = teomJamais(bail(p.bailId)); return `<li>${avatar(p.nom)}<span class="tx">${esc(p.nom)}<small>${j ? teomPasRecup(bail(p.bailId)) : `${fds(p.du)} → ${fds(p.au)} · ${p.jours} jours`}</small></span><b class="money">${j ? `<s>${eur(p.montant)}</s>` : eur(p.montant)}</b></li>`; }).join("")}${r.vide || nr ? `<li><span class="avatar vide">🏛</span><span class="tx">À la charge de la SCI<small>${[r.vide ? `Logement vide · ${r.vide} jours` : "", nr ? "Pas récupérable" : ""].filter(Boolean).join(" · ")}</small></span><b class="money">${eur(r2(r.partSci + nr))}</b></li>` : ""}</ul>` : `<p class="note">Saisis le montant des ordures ménagères pour voir qui doit combien.</p>`; };
         f.addEventListener("input", c); c(); } });
 }
 function docTeom(taxeId, bailId) {
@@ -2728,30 +2729,39 @@ function docTeom(taxeId, bailId) {
     onSent: () => { p.demandeLe = iso(TODAY); }, sentLabel: "Déjà demandée autrement" });
 }
 function teomPaye(taxeId, bailId) { avecAnnuler(() => { confettis(); const t = S.taxes.find(x => x.id === taxeId), p = t.parts.find(x => x.bailId === bailId); p.payeLe = iso(TODAY); save(); render(); toast(`${eur(p.montant)} reçus`); }); }
+/* Ordures ménagères jamais demandées à ce locataire : bail mobilité (charges au forfait, loi du 6/07/1989 art. 25-18) ou choix du propriétaire (b.sansTeom = date du choix).
+   Calculé à partir du bail à chaque fois : décocher la case fait revenir les parts non payées. */
+const teomJamais = b => !!b && (b.typeBail === "mobilite" || !!b.sansTeom);
+const teomPasRecup = b => b.typeBail === "mobilite" ? "Bail mobilité : pas récupérable" : "Jamais demandée à ce locataire";
+function teomJamaisBail(bailId, on) { avecAnnuler(() => { const b = bail(bailId); if (on) b.sansTeom = b.sansTeom || iso(TODAY); else delete b.sansTeom; save(); render(); toast(on ? "C'est noté : plus jamais demandée à " + nomCourt(b.nom) : "L'appli te rappellera à nouveau sa part"); }); }
 /* Part d'ordures ménagères encore à traiter (ni payée, ni abandonnée, ni déjà incluse dans les charges mensuelles) */
-const teomATraiter = (tx, p) => { const b = bail(p.bailId); return b && !p.payeLe && !p.renonce && p.montant > 0 && !(b.teomMensuel && tx.annee >= +String(b.teomMensuel.depuis).slice(0, 4)); };
+const teomATraiter = (tx, p) => { const b = bail(p.bailId); return b && !teomJamais(b) && !p.payeLe && !p.renonce && p.montant > 0 && !(b.teomMensuel && tx.annee >= +String(b.teomMensuel.depuis).slice(0, 4)); };
 /* Ordures ménagères : toutes les façons de faire, sur un seul écran */
 function teomChoix(taxeId, bailId) {
   const t = S.taxes.find(x => x.id === taxeId), p = t.parts.find(x => x.bailId === bailId), b = bail(bailId), l = loyerAt(b, CUR);
+  if (b.typeBail === "mobilite") { toast("Bail mobilité : la taxe ne se demande pas à part (charges au forfait)"); return; }
   const an1 = String(t.annee + 1), mensuel = r2(Math.ceil((p.teomLot ?? t.teom) / 12 * 100) / 100), opt = (v, titre, sous, chk) => `<label><input type="radio" name="choix" value="${v}" ${chk ? "checked" : ""}><span>${titre}<small>${sous}</small></span></label>`;
   modal(`Ordures ménagères ${t.annee} — ${esc(nomCourt(b.nom))}`, `<p class="full note">${cq("teom")} Sa part pour ${t.annee} : <b>${eur(p.montant)}</b> (${p.jours} jours dans le logement)${p.demandeLe ? ` · demandée le ${fds(p.demandeLe)}` : ""}.</p>
     <div class="full choix">
       ${opt("demander", p.demandeLe ? "La lui redemander" : "La lui demander", "Un courrier avec le calcul, envoyé par e-mail après ton accord.", !p.demandeLe)}
       ${opt("paye", "Il l'a déjà payée", "Elle passe dans la compta comme une recette.", !!p.demandeLe)}
       ${opt("renonce", "Je ne la demande pas cette année", "Tu la gardes à ta charge (geste, oubli, bail qui ne le prévoit pas…).")}
+      ${opt("jamais", "Je ne la demande jamais à " + esc(nomCourt(b.nom)), "Plus aucun rappel pour lui. Réversible sur sa fiche (Modifier).", !!b.sansTeom)}
     </div>
     <div class="full choix-plus" id="tqPaye" hidden>${fld("Payée le", "payeLe", iso(TODAY), "date")}</div>
-    <div class="full choix" style="margin-top:6px"><label><input type="checkbox" name="mensualiser" ${b.teomMensuel ? "checked disabled" : ""}><span>Les années suivantes, la mettre dans ses charges chaque mois<small>${b.teomMensuel ? `Déjà prévu : ${eur(b.teomMensuel.montant)} par mois depuis ${fm(b.teomMensuel.depuis)}.` : "Plus de grosse somme à demander une fois par an. Il faut un avenant au bail, signé par vous deux : l'appli le prépare."}</small></span></label></div>
+    <div class="full choix" id="tqMensChoix" style="margin-top:6px"><label><input type="checkbox" name="mensualiser" ${b.teomMensuel ? "checked disabled" : ""}><span>Les années suivantes, la mettre dans ses charges chaque mois<small>${b.teomMensuel ? `Déjà prévu : ${eur(b.teomMensuel.montant)} par mois depuis ${fm(b.teomMensuel.depuis)}.` : "Plus de grosse somme à demander une fois par an. Il faut un avenant au bail, signé par vous deux : l'appli le prépare."}</small></span></label></div>
     <div class="full choix-plus" id="tqMens" hidden>${fld("À partir du loyer de", "depuis", an1 + "-01", "month")}${fld("En plus chaque mois (€)", "mensuel", mensuel, "number")}<p class="full note" id="tqCalc"></p></div>`,
     d => {
       const t = S.taxes.find(x => x.id === taxeId), p = t.parts.find(x => x.bailId === bailId), b = bail(bailId);
       if (d.choix === "paye") { p.payeLe = d.payeLe || iso(TODAY); delete p.renonce; toast(`${eur(p.montant)} reçus`); }
       else if (d.choix === "renonce") { p.renonce = iso(TODAY); toast("C'est noté : tu ne la demandes pas"); }
+      else if (d.choix === "jamais") { b.sansTeom = b.sansTeom || iso(TODAY); toast("C'est noté : plus jamais demandée à " + nomCourt(b.nom)); return; }
+      if (d.choix !== "jamais") delete b.sansTeom;
       if (d.mensualiser && !b.teomMensuel) setTimeout(() => avenant(b.id, { motif: "teom", depuis: d.depuis, charges: r2(loyerAt(b, d.depuis).ch + +d.mensuel) }), 60);
       else if (d.choix === "demander") setTimeout(() => docTeom(t.id, b.id), 60);
       if (d.mensualiser && !b.teomMensuel && d.choix === "demander") toast(`Avenant d'abord. La part ${t.annee} reste à demander dans "À faire".`);
     },
-    { ok: "Valider", after: f => { const c = () => { document.getElementById("tqPaye").hidden = f.choix.value !== "paye"; document.getElementById("tqMens").hidden = !f.mensualiser.checked || f.mensualiser.disabled;
+    { ok: "Valider", after: f => { const c = () => { document.getElementById("tqPaye").hidden = f.choix.value !== "paye"; document.getElementById("tqMensChoix").hidden = f.choix.value === "jamais"; document.getElementById("tqMens").hidden = !f.mensualiser.checked || f.mensualiser.disabled || f.choix.value === "jamais";
       const ch = f.depuis.value ? loyerAt(b, f.depuis.value).ch : l.ch; document.getElementById("tqCalc").innerHTML = `Ses charges passeront de ${eur(ch)} à <b>${eur(r2(ch + (+f.mensuel.value || 0)))}</b> par mois. Étape suivante : l'avenant à faire signer.`; };
       f.addEventListener("input", c); f.addEventListener("change", c); c(); } });
 }
@@ -2761,7 +2771,7 @@ const MOTIFS_AVENANT = [["teom", "Ordures ménagères payées chaque mois"], ["c
 function avenant(bailId, pre = {}) {
   const b = bail(bailId), depuis0 = pre.depuis || addM(CUR, 1), l0 = loyerAt(b, depuis0);
   modal(`Avenant au bail — ${esc(nomCourt(b.nom))}`, `<p class="full note">${cq("avenant")} Un avenant change une partie du bail à partir d'une date, avec l'accord écrit de vous deux. Le reste du bail ne bouge pas. Pour la hausse annuelle avec l'indice IRL, utilise plutôt "Réviser le loyer".</p>
-    ${sel("Ce qui change", "motif", pre.motif || "charges", MOTIFS_AVENANT, "full")}
+    ${sel("Ce qui change", "motif", pre.motif || "charges", MOTIFS_AVENANT.filter(m => !(m[0] === "teom" && teomJamais(b))), "full")}
     ${fld("À partir du loyer de", "depuis", depuis0, "month", "", "required")}
     ${fld("Loyer hors charges (€)", "loyerHC", pre.loyerHC ?? l0.hc, "number", "", "required")}${fld("Charges par mois (€)", "charges", pre.charges ?? l0.ch, "number", "", "required")}
     ${fld("Paiement le (jour du mois)", "jourPaiement", b.jourPaiement || 1, "number", "", 'min="1" max="28"')}
@@ -4216,6 +4226,7 @@ function pageBail(id) {
       <dt>Garant${cq("garant")}</dt><dd>${esc(b.garantNom || "—")}</dd><dt>Assurance jusqu'au</dt><dd>${b.assuranceFin ? fds(b.assuranceFin) : "—"}</dd>
     </dl>${b.notes ? `<p class="note">${nl2br(b.notes)}</p>` : ""}</div>
     ${(b.revisions || []).length ? `<h3 style="margin-top:14px">Révisions et avenants</h3><ul class="note">${b.revisions.map((r, i) => r.type === "avenant" ? `<li>${fm(r.depuis)} : avenant n° ${r.num}, ${eur(r.loyerHC)} + ${eur(r.charges)} de charges <button class="small ghost" onclick="docAvenantOpen('${b.id}',${i})">Avenant</button></li>` : `<li>${fm(r.depuis)} : ${eur(r.loyerHC)} HC (IRL ${esc(r.trimestre)} ${esc(r.irlNouveau)}) <button class="small ghost" onclick="docRevisionOpen('${b.id}',${i})">Courrier</button></li>`).join("")}</ul>` : ""}
+    ${b.sansTeom && b.typeBail !== "mobilite" ? `<p class="note">🗑️ Ordures ménagères : jamais demandées à ce locataire. <button class="small ghost" onclick="teomJamaisBail('${b.id}',false)">Les lui demander à nouveau</button></p>` : ""}
     ${b.teomMensuel ? `<p class="note">🗑️ Ordures ménagères comprises dans les charges : ${eur(b.teomMensuel.montant)} par mois depuis ${fm(b.teomMensuel.depuis)}.</p>` : ""}
   </div></details>
   ${historique(b)}</div>`;
@@ -5926,19 +5937,21 @@ function editBail(id, bienId, pre) {
     ${fld("Garant (nom)", "garantNom", b.garantNom)}${fld("Garant (téléphone / e-mail)", "garantContact", b.garantContact)}
     ${fld("N° de visa Visale (si garantie Visale)", "visale", b.visale)}<p class="note" style="align-self:end"><a href="https://www.visale.fr" target="_blank" rel="noopener">Vérifier un visa sur visale.fr ↗</a></p>
     ${fld("Assurance du locataire valable jusqu'au", "assuranceFin", b.assuranceFin, "date")}${fld("État des lieux d'entrée fait le", "edlEntree", b.edlEntree, "date")}</fieldset>
+    <label class="fl chk full ch-sansteom" ${b.typeBail === "mobilite" ? "hidden" : ""}><input type="checkbox" name="sansTeom" ${b.sansTeom ? "checked" : ""}> Ne jamais lui demander la taxe d'ordures ménagères</label>
     <label class="fl chk full"><input type="checkbox" name="sansQuittance" ${b.sansQuittance ? "checked" : ""}> Il n'a pas besoin de quittance chaque mois (l'appli ne te le demandera plus)</label>
     ${SB ? fld("Nom sur ses virements, si différent (ex : FRAVELLE ; séparer par des virgules)", "motsBanque", b.motsBanque, "text", "full") : ""}
     ${area("Clauses particulières pour ce bail (reprises dans le bail)", "clauses", b.clauses)}
     ${area("Notes (pour vous, jamais dans le bail)", "notes", b.notes)}`,
     d => {
-      d.revisable = !!d.revisable; d.sansQuittance = !!d.sansQuittance; if (!estPro(d) && d.indice !== "IRL" && !(b.indice && b.indice !== "IRL")) delete d.indice; d.irlValeur = idxVal(indiceDe(d), qKey(d.irlTrimestre)) || b.irlValeur || "";
+      d.revisable = !!d.revisable; d.sansQuittance = !!d.sansQuittance; const sansTeom = !!d.sansTeom; delete d.sansTeom; if (!estPro(d) && d.indice !== "IRL" && !(b.indice && b.indice !== "IRL")) delete d.indice; d.irlValeur = idxVal(indiceDe(d), qKey(d.irlTrimestre)) || b.irlValeur || "";
       // locataire qui entre ce mois-ci (ou plus tard) : son 1er loyer (prorata) est suivi, même si la case est restée sur le mois prochain
       if (!id && d.dateEntree && d.suiviDepuis && d.dateEntree.slice(0, 7) >= CUR && d.suiviDepuis > d.dateEntree.slice(0, 7)) d.suiviDepuis = d.dateEntree.slice(0, 7);
-      if (id) { const vrai = bail(id); if (vrai && vrai !== b) Object.assign(vrai, d); Object.assign(b, d); } else { const nb = { id: uid(), revisions: [], ...d }; S.baux.push(nb); if (!surDemarrage()) setTimeout(() => go("bail-" + nb.id)); }
+      const fixeTeom = x => { if (sansTeom) x.sansTeom = x.sansTeom || iso(TODAY); else delete x.sansTeom; };
+      if (id) { const vrai = bail(id); if (vrai && vrai !== b) { Object.assign(vrai, d); fixeTeom(vrai); } Object.assign(b, d); fixeTeom(b); } else { const nb = { id: uid(), revisions: [], ...d }; fixeTeom(nb); S.baux.push(nb); if (!surDemarrage()) setTimeout(() => go("bail-" + nb.id)); }
       apresModifDrive();
     },
     Object.assign({ after: f => { let irlTouche = !!id; f.irlTrimestre.addEventListener("change", () => irlTouche = true); f.dateEntree.addEventListener("change", () => { if (!irlTouche && f.dateEntree.value) f.irlTrimestre.value = qLabel(idxEnVigueur(indiceDe({ typeBail: f.typeBail.value, indice: f.indice.value }), P(f.dateEntree.value))); });
-        f.typeBail.addEventListener("change", () => { const pro = estPro({ typeBail: f.typeBail.value }); f.indice.value = f.typeBail.value === "commercial" ? "ILC" : f.typeBail.value === "professionnel" ? "ILAT" : "IRL"; f.querySelector(".ch-indice").hidden = !pro; }); const chk = () => { const t = f.typeBail.value, dep = +f.depot.value, hc = +f.loyerHC.value, max = t === "commercial" || t === "professionnel" ? Infinity : t === "vide" ? hc : t === "mobilite" ? 0 : hc * 2; document.getElementById("depotWarn").textContent = dep > max + 0.001 ? `⚠ Dépôt trop élevé : maximum légal ${eur(max)} pour ce type de bail (${t === "vide" ? "1 mois de loyer HC" : t === "mobilite" ? "interdit en bail mobilité" : "2 mois de loyer HC"}).` : ""; }; f.addEventListener("input", chk); chk(); } },
+        f.typeBail.addEventListener("change", () => { const pro = estPro({ typeBail: f.typeBail.value }); f.indice.value = f.typeBail.value === "commercial" ? "ILC" : f.typeBail.value === "professionnel" ? "ILAT" : "IRL"; f.querySelector(".ch-indice").hidden = !pro; f.querySelector(".ch-sansteom").hidden = f.typeBail.value === "mobilite"; }); const chk = () => { const t = f.typeBail.value, dep = +f.depot.value, hc = +f.loyerHC.value, max = t === "commercial" || t === "professionnel" ? Infinity : t === "vide" ? hc : t === "mobilite" ? 0 : hc * 2; document.getElementById("depotWarn").textContent = dep > max + 0.001 ? `⚠ Dépôt trop élevé : maximum légal ${eur(max)} pour ce type de bail (${t === "vide" ? "1 mois de loyer HC" : t === "mobilite" ? "interdit en bail mobilité" : "2 mois de loyer HC"}).` : ""; }; f.addEventListener("input", chk); chk(); } },
       id ? { del: () => { S.baux = S.baux.filter(x => x.id !== id); S.paiements = S.paiements.filter(p => p.bailId !== id); location.hash = "locataires"; }, delMsg: "Supprimer ce locataire et tout son historique de paiements ? (Pour un départ normal, utilisez plutôt \"Départ du locataire\".)" } : {}));
 }
 
@@ -5957,7 +5970,7 @@ function recalculerTaxesDe(b) {
 }
 /* Au départ : sa part d'ordures ménagères de l'année (avis connu → lettre ; sinon estimation à garder sur le dépôt) */
 function teomDepart(b) {
-  if (!b.dateSortie) return null;
+  if (!b.dateSortie || teomJamais(b)) return null;
   const yy = P(b.dateSortie).getFullYear(), bi = bien(b.bienId), im = immeubleDe(bi), ids = [b.bienId, im && im.id].filter(Boolean);
   const t = (S.taxes || []).find(x => ids.includes(x.bienId) && +x.annee === yy), p = t && (partsTeomBien(t.bienId, yy, t.teom).parts.find(x => x.bailId === b.id) || t.parts.find(x => x.bailId === b.id)); // calcul à jour (départ noté après la taxe, ou par Claude)
   if (t && p) { const st = t.parts.find(x => x.bailId === b.id) || {}; return { connu: true, t, p: { ...p, payeLe: st.payeLe, renonce: st.renonce, demandeLe: st.demandeLe }, montant: p.montant }; }
@@ -8522,7 +8535,7 @@ function calculRegul(b, yy) {
     if (!e && b.suiviDepuis && m < b.suiviDepuis) { const d0 = new Date(yy, k - 1, 1), d1 = new Date(yy, k, 0), en = P(b.dateEntree), so = b.dateSortie ? P(b.dateSortie) : null;
       const a = en > d0 ? en : d0, z = so && so < d1 ? so : d1; if (a <= z) { prov += loyerAt(b, m).ch * ((daysBetween(a, z) + 1) / dim(m)); avantSuivi++; } } }
   const nbJ = daysBetween(new Date(yy, 0, 1), new Date(yy, 11, 31)) + 1, j = joursDansAnnee(b, yy), part = j / nbJ, lignes = [];
-  (S.taxes || []).filter(t => (t.bienId === b.bienId || t.bienId === (immeubleDe(bien(b.bienId)) || {}).id) && t.annee === yy).forEach(t => { const pt = t.parts.find(x => x.bailId === b.id); if (pt && pt.montant > 0 && (b.teomMensuel && yy >= +b.teomMensuel.depuis.slice(0, 4) || !pt.payeLe)) lignes.push({ l: `Taxe d'ordures ménagères ${yy}`, v: pt.montant }); });
+  (S.taxes || []).filter(t => (t.bienId === b.bienId || t.bienId === (immeubleDe(bien(b.bienId)) || {}).id) && t.annee === yy).forEach(t => { const pt = t.parts.find(x => x.bailId === b.id); if (pt && pt.montant > 0 && !teomJamais(b) && (b.teomMensuel && yy >= +b.teomMensuel.depuis.slice(0, 4) || !pt.payeLe && !pt.renonce)) lignes.push({ l: `Taxe d'ordures ménagères ${yy}`, v: pt.montant }); });
   S.depenses.filter(d => d.recuperable && d.bienId === b.bienId && (d.date || "").startsWith(String(yy))).forEach(d => lignes.push({ l: `${d.libelle || d.categorie} (${fds(d.date)})${part < 0.999 ? ` × ${j}/${nbJ} j` : ""}`, v: r2(+d.montant * part) }));
   return { prov: r2(prov), lignes, j, nbJ, avantSuivi };
 }

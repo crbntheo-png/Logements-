@@ -1,6 +1,6 @@
 # Loyers et locataires (mémoire de l'expert `loyers`)
 
-Tests : test118 (CAF et tutelle), test29, test38, test53, test58, test15, test17, test22, test25, test55, test70, test71 (loyers, étalement, quittances, relances), test111.
+Tests : test121 (ordures ménagères jamais demandées, bail mobilité), test118 (CAF et tutelle), test29, test38, test53, test58, test15, test17, test22, test25, test55, test70, test71 (loyers, étalement, quittances, relances), test111.
 
 ## Le calcul central : `echeance(b, m)`
 - Un bail `b`, un mois `m` ("AAAA-MM") → `{ du, paye, reste, statut, dueDate, retardJ, pays, … }`. Prorata d'entrée et de sortie, révisions et avenants (`loyerAt`), suppléments du mois (`b.extras`).
@@ -26,3 +26,12 @@ Tests : test118 (CAF et tutelle), test29, test38, test53, test58, test15, test17
 
 ## Tâches
 - `taches()` construit "À faire" (impayés, quittances, CAF, révisions, assurances, fiscal…). Chaque tâche : `key` stable, `prio` (urgent / soon / info), `acts` = boutons. Règle d'interface : jamais d'impasse, un bouton pour la suite.
+
+## Ordures ménagères (TEOM)
+- Taxe saisie par bien (`taxeFonciere`, `enregistrerTaxe`, `partsTeom` / `partsTeomBien`) : part de chaque bail au prorata des jours. Part : `{ bailId, montant, jours, demandeLe, payeLe, renonce }` ("renonce" = pas cette année ; gardé maintenant quand la taxe est ressaisie).
+- `teomATraiter(tx, p)` décide de tout : tâche "teom-", Faire le point, accueil. Choix sur un écran : `teomChoix` (demander, déjà payée, pas cette année, jamais, chaque mois par avenant).
+- **Jamais demandée** : `teomJamais(b)` = bail mobilité OU `b.sansTeom` (date du choix). Calculé à chaque fois depuis le bail, rien n'est écrit dans les parts : décocher fait revenir les parts non payées. Réglable : formulaire du bail (case cachée en mobilité), "Que faire ?" (choix "Je ne la demande jamais à …"), fiche du bail (bouton "Les lui demander à nouveau").
+- Effets de `teomJamais` : pas de tâche ni d'étape, pas de "Que faire ?" en mobilité, pas de motif "ordures ménagères chaque mois" dans l'avenant, pas d'étape au départ (`teomDepart` → null), pas de ligne TEOM dans la régularisation (`calculRegul` ; une part "pas cette année" n'y va plus non plus). Saisie de la taxe : montant barré + "Bail mobilité : pas récupérable" / "Jamais demandée à ce locataire", ligne "À la charge de la SCI".
+- Compta : seules les parts payées (`payeLe`) sont des recettes (708 / export) ; rien "à recevoir". `partSci` stocké = part du logement vide seulement (inchangé). Pas changé : l'aide 2072/2044 retire toute la TEOM de la taxe foncière (question pour `compta-fiscal` : une TEOM jamais demandée est-elle déductible ?).
+- Règle légale : bail mobilité, charges forcément au forfait, sans complément ni régularisation (loi du 6 juillet 1989, art. 25-18, vérifié sur Légifrance LEGIARTI000037649100 et service-public.fr F34759, 11/12/2026).
+- Cas réel GTP 2026 : Emma (bail mobilité) ne paie pas ; Sofiane (meublé) jamais par choix de Théo → case à cocher sur son bail (donnée, canal GTP) ; Antoine paie (98 €, reçu le 03/12 → "Il a payé").
