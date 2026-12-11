@@ -79,6 +79,13 @@ Payant, seulement si les demandes d'intégration le justifient : Bridge/Powens (
 
 ## Historique
 
+### 11/12/2026 — Canal SCI · Appli : dépenses en double (banque branchée + Pennylane), demande GTP urgente
+- Expert banque : une sortie déjà rangée depuis l'autre source n'est plus recréée (même montant, ±1 jour, libellé proche, sources différentes ; références voisines et prêts 03/04 distingués) ; l'autre numéro est gardé dans `txAutre` (saveAuto). Carte "⚠️ N dépenses comptées 2 fois" (Compta › Dépenses) + tâche urgente : "Tout fusionner", "Fusionner", "Pas un doublon", Annuler ; garde la dépense la plus complète (facture, ventilation de prêt…).
+- GTP : 35 paires, 122 332,68 € (dont 113 314 € d'acquisition). Simulation après "Tout fusionner" : charges d'exploitation 10 527 → 6 638 €, déficit −16 626 → −12 737 €, IS 0 ; FEC intact. Rien n'est fusionné tant que Théo ne clique pas.
+- Tests : test120 (nouveau, 28 vérifications), test5, 42, 72, 114, 118, 119 OK ; avant_apres (lit maintenant la table banque) : seule différence, la nouvelle tâche. Relecteur : OK.
+- Petits défauts notés par le relecteur (non bloquants) : ligne d'amortissement de travaux liée à la dépense enlevée non reportée ; message "fusionné" affiché par-dessus le refus d'un mois clôturé ; texte de la carte qui cite Pennylane même sans Pennylane.
+- PAS EN LIGNE : jeton Cloudflare toujours en secret réseau.
+
 ### 07/12/2026 — Canal SCI · Appli : mail d'avenant ordures ménagères (demande GTP) ; publication sans .env
 - `docAvenantOpen` + nouvelle `mailAvenantTeom` : pour un avenant "teom", le mail explique la taxe de l'année (part du lot si immeuble), le calcul ÷ 12 (arrondi au centime signalé), le nouveau total, la régularisation annuelle (ou "forfait"). Salutation : prénoms de tous les colocataires ; "à vous deux" / "à tous" si un nom n'a pas de prénom ("Margottet – Fravelle"). Toujours au vouvoiement : l'appli n'a pas de réglage de ton.
 - `teomChoix` : la mensualité proposée part de la part du lot (`teomLot`) et plus de la taxe de tout l'immeuble (remarque du relecteur).
