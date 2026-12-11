@@ -135,6 +135,9 @@ Publier une fonction serveur : `sh tests/deploy_fn.sh envoyer-gmail` (ou `drive`
 | `tests/test118.js` | Aide CAF versée au bailleur + tutelle (cas Margottet – Fravelle) : deux parts, attente CAF jusqu'au 10, retard CAF, mois versé à la tutelle, montant à confirmer puis connu, nouveau montant, signalement, quittance, banque, trésorerie, connecteur |
 | `tests/test119.js` | Comptes annuels SCI à l'IS (une année refaite à la main) : reprise du bilan du comptable, compte de résultat, impôt (déficit, 15 %), acomptes, bilan équilibré, liasse 2065 + 2033 case par case, tâches, PV d'AG |
 | `tests/test30.js` | Accueil, Annuler, lexique, tons des relances, 12 mois, régularisation, FEC, départ et retenues, annonce, candidats, travaux, lecture d'un bail, photo de facture (internet), import Excel, agenda, mentions légales, lecture seule |
+| `tests/test120.js` | Dépenses en double banque branchée / Pennylane : pas de doublon créé, fusion, Annuler |
+| `tests/test121.js` | Ordures ménagères : "jamais à ce locataire", bail mobilité |
+| `tests/test122.js` | Factures reliées toutes seules (dossier à trier), factures annuelles qui couvrent plusieurs prélèvements |
 
 Les tests « vraie base » utilisent deux comptes de test (`test-a@gestion-test.fr`, `test-b@gestion-test.fr`) et suppriment leurs espaces à la fin.
 Après chaque changement : `node tests/test5.js` au minimum, puis `./deploy.sh`.

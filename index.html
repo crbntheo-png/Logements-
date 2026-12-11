@@ -1243,6 +1243,7 @@ async function chargerBanque(actualiser) {
     const n = rapprocherBanque(); if (n) toast(`🏦 ${n} virement${n > 1 ? "s" : ""} de locataire reconnu${n > 1 ? "s" : ""} et enregistré${n > 1 ? "s" : ""}`);
     if (RECUS.length) setTimeout(() => apresLoyersRecus(), n ? 2500 : 0);
     try { demanderFacturesNouvelles(); } catch (e) {}
+    if (!MCP && estProprio()) planifierFacturesAuto("banque", 6000); // factures à trier : reliées au bon paiement
   } catch (e) { BANQUE.etat = "erreur"; }
   if (MODE === "partage") render();
 }
@@ -1499,6 +1500,7 @@ function fusionPaireDep(x) {
   const r = f => (R.deps.find(f) || {});
   if (!G.deps.some(d => d.factureId) && r(d => d.factureId).factureId) d0.factureId = r(d => d.factureId).factureId;
   if (!G.deps.some(d => d.sansFacture) && r(d => d.sansFacture).sansFacture) d0.sansFacture = r(d => d.sansFacture).sansFacture;
+  if (!G.deps.some(d => d.pasSerie) && r(d => d.pasSerie).pasSerie) d0.pasSerie = r(d => d.pasSerie).pasSerie; // "pas couverte par la facture annuelle"
   const notes = R.deps.flatMap(d => d.notes || []); if (notes.length) d0.notes = [...(d0.notes || []), ...notes];
   if (G.deps.length === 1 && !d0.bienId && r(d => d.bienId).bienId) d0.bienId = r(d => d.bienId).bienId;
   if (G.deps.length === 1 && !d0.avancePar && r(d => d.avancePar).avancePar) d0.avancePar = r(d => d.avancePar).avancePar;
@@ -2474,6 +2476,7 @@ function taches() {
   if (SB && BANQUE.directe && !(BANQUE.directe.comptes || []).length && !BANQUE.directe.erreur && estProprio() && bqOuverte()) add({ key: "bq-zero", prio: "soon", date: TODAY, t: `Ta banque (${esc(BANQUE.directe.banque || "")}) n'a donné aucun compte`, d: "Les loyers ne peuvent pas se cocher tout seuls. Souvent : choisir l'espace \"particuliers\" au lieu de \"professionnel\".", acts: [["Régler", "reglage('banque')", "primary"]] });
   if (SB && estProprio() && !LECTURE) [y, ...(TODAY.getMonth() < 5 ? [y - 1] : [])].forEach(an => { const n = listeFactures(an).manque.length;
     if (n) add({ key: "fact-" + an + "-" + CUR, prio: "soon", date: TODAY, t: `📎 ${n} facture${n > 1 ? "s" : ""} à retrouver${an < y ? " pour " + an : ""}`, d: an < y ? "Ton comptable en a besoin pour boucler l'année. Une photo suffit." : "Ton comptable en aura besoin. Une photo suffit : l'appli la relie au paiement.", acts: [["📎 Ajouter", `assistantFactures(${an})`, "primary"]] }); });
+  if (SB && estProprio() && !LECTURE && BANQUE.lien) { const n = facturesAConfirmer().length; if (n) add({ key: "fact-conf-" + n, prio: "soon", date: TODAY, t: `🧾 ${n > 1 ? n + " factures" : "1 facture"} à confirmer`, d: "L'appli a trouvé le paiement probable : un geste suffit.", acts: [["Voir", "voirFacturesAConfirmer()", "primary"]] }); }
   if (SB && BANQUE.directe && BANQUE.pennylane && estProprio()) { let c = null; try { c = comparaisonBanques(); } catch (e) {} if (c && c.ecarts) add({ key: "bq-ecarts-" + c.ecarts + "-" + c.periode, prio: "soon", date: TODAY, done: true, t: `🔎 ${c.ecarts} décalage${c.ecarts > 1 ? "s" : ""} entre ta banque et Pennylane`, d: `Sur la période ${c.periode} : ${c.seulBanque.length} seulement à la banque, ${c.seulPennylane.length} seulement dans Pennylane.`, acts: [["Voir", "voirComparaison()", "primary"]] }); }
   doublonsPaiements().forEach(x => { const b = bail(x.A.b) || {}; const mA = x.A.mois.map(fm).join(", "), mB = x.B.mois.map(fm).join(", ");
     add({ bailId: x.A.b, key: "dbl-" + x.cle, prio: "urgent", date: TODAY, t: `⚠️ Paiement peut-être compté deux fois : ${esc(nomCourt(b.nom || ""))} ${eur(x.A.tot)}`, d: `Le même virement semble enregistré pour ${mA} et pour ${mB}. Garde le bon mois : l'autre ira dans l'historique (restaurable).`,
@@ -4065,6 +4068,7 @@ async function lireContenusDrive(max = 15) {
   } finally { LECTURE_CONTENU = false; }
   if (n) rangerAuto("contenu");
   if (pageCourante() === "docs") render();
+  planifierFacturesAuto("drive", 2500);
   return n;
 }
 function analyserDrive(fichiers) {
@@ -4651,7 +4655,7 @@ let LECTURE_RECUS = false;
 async function lireRecus() {
   if (LECTURE_RECUS || LECTURE || !SB || MCP || !estProprio() || !S.biens.length) return 0;
   const R = recusBoite().filter(f => !LU_RECUS[f.id]).slice(0, 10); if (!R.length) return 0;
-  LECTURE_RECUS = true; const ranges = [], releves = [], factures = [];
+  LECTURE_RECUS = true; const ranges = [], releves = [], factures = [], facts = [];
   try {
     for (const f of R) {
       let x = "";
@@ -4661,7 +4665,10 @@ async function lireRecus() {
       const g = deviner({ id: "", titre: [f.nom, f.objet].filter(Boolean).join(" "), chemin: [] }, x.trim() ? x : "");
       LU_RECUS[f.id] = g;
       // la facture d'un paiement vu à la banque ? on propose de la relier (même montant, date proche)
-      try { if (brut && /\b(FACTURE|TICKET|RECU|AVIS D ECHEANCE|APPEL DE FONDS)\b/.test(x)) { const r = lireFacture(brut), it = paiementPourFacture(r.montant, r.date); if (it) { g.fact = it.k; factures.push([f, it]); } } } catch (e) { console.error(e); }
+      // une facture : reliée toute seule au paiement si c'est sûr, sinon proposée (ici et dans "à confirmer")
+      try { if (brut && /\b(FACTURE|TICKET|RECU|AVIS D ECHEANCE|APPEL DE FONDS|ECHEANCIER)\b/.test(x) && !factLues()["f:" + f.id]) { const an = analyseFacture(brut), res = rapprocherFacture(an);
+        if (res.type === "prop") { g.fact = res.its[0].k; factures.push([f, res.its[0]]); }
+        facts.push({ src: { cle: "f:" + f.id, fid: f.id, titre: f.nom, type: f.type, m: f.date || "" }, an }); } } catch (e) { console.error(e); }
       if (g.sur && !f.bienId) { Object.assign(f, { bienId: g.bienId, cat: g.cat, bailId: g.bailId || "", rangeSeul: new Date().toISOString() }); ranges.push(f); }
     }
   } finally { LECTURE_RECUS = false; }
@@ -4671,7 +4678,8 @@ async function lireRecus() {
     const ids = ranges.filter(f => /pdf/.test(f.type || "")).map(f => f.id); if (ids.length) setTimeout(() => completerAvecPapiers(null, { discret: true, ids }), 2500); }
   else if (pageCourante() === "docs") render();
   if (releves.length) { render(); setTimeout(() => toastActions("🏦 Ton relevé de banque est arrivé", [["Cocher les loyers", `releveRecu('${releves[0].id}')`]]), ranges.length ? 4000 : 0); }
-  if (factures.length) { const [f, it] = factures[0]; setTimeout(() => toastActions(`🧾 La facture de ${eur(it.montant)} · ${libFacture(it)} est arrivée`, [["Relier au paiement", `relierRecuFacture('${f.id}')`]]), ranges.length || releves.length ? 8000 : 500); }
+  // factures reçues : reliées toutes seules si c'est sûr, sinon "à confirmer" (message après celui du rangement)
+  if (facts.length) setTimeout(() => { try { traiterFacturesLues(facts.filter(x => !factLues()[x.src.cle]), "boite"); } catch (e) { console.error(e); } }, ranges.length || releves.length ? 8000 : 300);
   return ranges.length;
 }
 const ESTRELEVE = /\b(RELEVE (DE |D )?(VOTRE |VOS )?(COMPTE|OPERATIONS)|EXTRAIT DE COMPTE|ANCIEN SOLDE|NOUVEAU SOLDE|SOLDE (CREDITEUR|DEBITEUR))\b/;
@@ -5112,7 +5120,7 @@ ${estPerso() ? "" : (`  <section class="card"><h2>Part de chaque associé</h2>
   ${parts ? `<div class="table-wrap" style="border:0"><table><tbody>${S.sci.associes.map(a => `<tr><td>${esc(a.nom)}<div class="sub">${a.parts} parts · ${Math.round(a.parts / parts * 1000) / 10} %</div></td><td class="num"><b>${eur(tot.res * a.parts / parts)}</b></td></tr>`).join("")}</tbody></table></div><p class="note">${S.sci.regime === "IR" ? "SCI à l'impôt sur le revenu : chaque associé déclare sa part du résultat (revenus fonciers). Le calcul fiscal exact (2072) peut différer : amortissements, travaux d'amélioration, etc." : "SCI à l'IS : l'impôt est payé par la SCI. Les associés ne sont imposés que sur les dividendes distribués."}</p>` : `<p class="note">Renseignez les associés et leurs parts dans <a href="#reglages">Réglages</a>.</p>`}
   </section>`)}`,
     banque: () => annee ? `${sectionBanque()}${sectionTreso()}` : `<div class="empty">La banque et la trésorerie montrent l'année en cours. Reviens sur ${TODAY.getFullYear()} avec la flèche ›.</div>`,
-    depenses: () => `${carteDoublonsDep()}${carteFactures(y)}${sectionSorties(y)}
+    depenses: () => `${carteDoublonsDep()}${carteFacturesAConfirmer()}${carteFactures(y)}${sectionSorties(y)}
   <section><h2 style="margin-bottom:10px">Dépenses ${y} <span class="count">${deps.length}</span></h2>
   ${deps.length ? `<ul class="lr-list">${(view.depTout ? deps : deps.slice(0, 12)).map(d => `<li class="lr"><div class="lr-main" onclick="editDepense('${d.id}')" role="button" tabindex="0"><span class="ico-cat" aria-hidden="true">${ICO_DEP(d.categorie)}</span><span class="tx"><b>${esc(libelleLisible(d.libelle) || d.categorie)}</b><small>${fds(d.date)} · ${esc(d.categorie)} · ${esc(d.bienId ? bienLabel(bien(d.bienId)) : "SCI")}${d.avancePar ? ` · payé par ${esc(d.avancePar)}${d.rembourseLe ? " (remboursé)" : ""}` : ""}${d.pretId ? " · ventilé" : ""}</small></span><span class="lr-r"><b>${eur(d.montant)}</b>${badgeFacture(d)}</span></div></li>`).join("")}</ul>${deps.length > 12 && !view.depTout ? `<button class="ghost small lr-plus" onclick="view.depTout=true;render()">Voir les ${deps.length - 12} autres dépenses</button>` : ""}` : `<div class="empty">Aucune dépense en ${y}.</div>`}
   </section>
@@ -6031,6 +6039,7 @@ const RAISONS_SANS = ["Le relevé de banque suffit (abonnement, prélèvement)",
 const factureDe = d => {
   if (!d) return null; const F = S.fichiers || [];
   if (d.factureId) { const f = F.find(x => x.id === d.factureId); if (f) return f; }
+  if (seriesFactures().length) { const f = factureSerie(libComplet(d), d.date, d); if (f) return f; } // facture annuelle / échéancier qui couvre ce prélèvement
   if (d.taxeId) { const an = String(d.date || "").slice(0, 4); return F.find(f => f.cat === "Taxe foncière" && f.bienId && f.bienId === d.bienId && String((f.nom || "") + " " + (f.date || "")).includes(an)) || null; }
   return null;
 };
@@ -6040,9 +6049,9 @@ const catDuLibelle = (lib, c) => c || (CAT_FACTURE.find(([re]) => re.test(lib ||
 const itemDep = d => ({ k: "d" + d.id, dep: d, montant: +d.montant, date: d.date, libelle: d.libelle, cat: d.categorie, bienId: d.bienId || "" });
 function listeFactures(y) {
   const an = String(y), deps = S.depenses.filter(d => String(d.date || "").startsWith(an) && demandeFacture(d));
-  const ops = SB && BANQUE.lien && !S.sci.sortiesMasquees ? sortiesAClasser(y).map(o => { const c = classerSortie(o); return { o, c: { ...c, cat: catDuLibelle(o.libelle, c.cat) } }; }).filter(x => !SANS_FACTURE_CAT.has(x.c.cat)) : [];
+  const ops = BANQUE.lien && !S.sci.sortiesMasquees ? sortiesAClasser(y).map(o => { const c = classerSortie(o); return { o, c: { ...c, cat: catDuLibelle(o.libelle, c.cat) } }; }).filter(x => !SANS_FACTURE_CAT.has(x.c.cat)) : [];
   const manque = [...deps.filter(factureManque).map(itemDep),
-    ...ops.map(({ o, c }) => ({ k: "o" + o.tx_id, op: o, montant: r2(-o.montant), date: o.date, libelle: o.libelle, cat: c.cat || "", bienId: c.bienId || "" }))]
+    ...ops.filter(({ o }) => !factureSerie(o.libelle, o.date)).map(({ o, c }) => ({ k: "o" + o.tx_id, op: o, montant: r2(-o.montant), date: o.date, libelle: o.libelle, cat: c.cat || "", bienId: c.bienId || "" }))]
     .sort((a, b) => String(b.date || "").localeCompare(String(a.date || "")));
   const total = deps.length + ops.length, ok = total - manque.length;
   return { total, ok, manque, pct: total ? Math.floor(ok / total * 100) : 100 };
@@ -6055,24 +6064,24 @@ function itemFacture(k) {
   const c = classerSortie(o); return { k, op: o, montant: r2(-o.montant), date: o.date, libelle: o.libelle, cat: catDuLibelle(o.libelle, c.cat), bienId: c.bienId || "" };
 }
 // une sortie de la banque devient une dépense au moment où on lui donne sa facture (ou sa raison)
-function depenseDeItem(it) {
+function depenseDeItem(it, discret) {
   if (it.dep) return it.dep;
   const o = it.op, ex = depDeOp(o); if (ex) return ex;
   const d = { id: "bq" + o.tx_id, date: o.date, montant: r2(-o.montant), categorie: it.cat || "Autre", bienId: it.bienId || "", libelle: (o.libelle || "").slice(0, 80), recuperable: false, banqueTx: o.tx_id };
-  S.depenses.push(d); if (!it.cat) setTimeout(() => toastActions(`Rangée dans les dépenses en "Autre"`, [["Changer", `editDepense('${d.id}')`]]), 2600);
+  S.depenses.push(d); if (!it.cat && !discret) setTimeout(() => toastActions(`Rangée dans les dépenses en "Autre"`, [["Changer", `editDepense('${d.id}')`]]), 2600);
   return d;
 }
 const libFacture = it => libelleLisible(it.libelle) || it.cat || "Dépense";
 const CAT_DOC_DEP = c => c === "Taxe foncière" ? "Taxe foncière" : /assurance/i.test(c || "") ? "Assurance" : c === "Charges de copropriété" ? "Copropriété" : c === "Diagnostics" ? "Diagnostics (DPE…)" : /achat/i.test(c || "") ? "Acte d'achat / prêt" : "Factures et travaux";
 const nomFacture = d => `Facture ${fds(d.date)} · ${libelleLisible(d.libelle) || d.categorie} · ${eur(d.montant)}`;
-function lierFacture(d, f) {
+function lierFacture0(d, f) {
   if (!S.depenses.includes(d)) S.depenses.push(d);
-  S.depenses.forEach(x => { if (x !== d && x.factureId === f.id) delete x.factureId; });
-  d.factureId = f.id; delete d.sansFacture; f.depenseId = d.id;
+  if (!f.serie) S.depenses.forEach(x => { if (x !== d && x.factureId === f.id) delete x.factureId; }); // une facture partagée (annuelle) reste aux autres
+  d.factureId = f.id; delete d.sansFacture; delete d.pasSerie; if (!f.serie) f.depenseId = d.id;
   if (!f.bienId) { f.bienId = d.bienId || ""; delete f.boite; }
   if (!f.cat || f.cat === "Autre") f.cat = CAT_DOC_DEP(d.categorie);
-  save(); copierFactureDrive(f, d);
 }
+function lierFacture(d, f) { lierFacture0(d, f); save(); copierFactureDrive(f, d); }
 async function attacherFacture(d, file) {
   if (!SB || !ESPACE) throw new Error("Connecte-toi d'abord.");
   if (file.size > 20 * 1024 * 1024) throw new Error("Fichier trop lourd (20 Mo maximum).");
@@ -6244,9 +6253,299 @@ function relierRecuFacture(fid) {
   const g = LU_RECUS[fid], it = g && itemFacture(g.fact), f = S.fichiers.find(x => x.id === fid); if (!it || !f) return;
   const d = depenseDeItem(it); lierFacture(d, f); delete g.fact; render(); FACT.seul = true; suiteFactures(`📎 Facture reliée au paiement de ${eur(d.montant)}`, d);
 }
+/* ================= Factures "à trier" : reliées toutes seules au bon paiement =================
+   Sources : dossier du Drive partagé dont le nom parle de factures (ex. "Factures à trier"), papiers déjà rangés en facture,
+   boîte à documents, photo. Lecture du texte du PDF d'abord (gratuit) ; l'IA seulement pour un scan, s'il reste des crédits ;
+   jamais deux fois le même fichier (S.sci.factLues). Relié tout seul seulement si c'est sûr : même montant au centime, date
+   compatible, fournisseur qui colle au libellé de la banque, un seul candidat (saveAuto, "🤖 L'appli", toast avec Annuler).
+   Sinon : "à confirmer" en un geste. Une facture annuelle, de régularisation ou un échéancier couvre toute la série de
+   prélèvements du même créancier sur sa période (f.serie), sans être recopiée sur chaque dépense. */
+const MOTS_CREANCIER_VIDES = new Set(["VIR", "VIREMENT", "SEPA", "INST", "PRLV", "PRELEVEMENT", "CB", "CARTE", "FACT", "FACTURE", "FACTURES", "ECH", "PRET", "PRETS", "COMMIS", "COTIS", "ASS", "ASSURANCE", "ASSURANCES", "PROPRIETAIRE", "NON", "OCCU", "OCCUP", "OCCUPANT", "ANT", "CLIENT", "CLIENTS", "PARTICULI", "PARTICULIER", "PARTICULIERS", "NUMERO", "DONT", "TVA", "EUR", "EUROS", "REMBOURSEMENT", "REMB", "RBT", "AVOIR", "DIRECTION", "GENERALE", "SOCIETE", "STE", "SAS", "SARL", "FRANCE", "SERVICE", "SERVICES", "PAIEMENT", "ABONNEMENT", "VOTRE", "MENSUEL", "MENSUALITE", "ECHEANCE", "CONTRAT", "REF", "DATE", "REM", "CHQ", "CHEQUE", "AMO", "SIMM", "AGENCE", "BANQUE", "DES", "LES", "AUX", "PAR", "POUR", "DU", "DE", "LA", "LE"]);
+let CACHE_SOI = null;
+function motsSoi() { // le nom de la SCI et des associés sont sur toutes les factures : ils ne disent rien du fournisseur
+  const src = [S.sci.nom, S.sci.gerant, ...nomsAssocies()].join(" "); if (CACHE_SOI && CACHE_SOI.src === src) return CACHE_SOI.set;
+  CACHE_SOI = { src, set: new Set(motsBq(src).map(m => m.replace(/\d+/g, "")).filter(m => m.length >= 3)) }; return CACHE_SOI.set;
+}
+const motsSignif = lib => { const soi = motsSoi(); return [...new Set(motsBq(lib).map(m => m.replace(/\d+/g, "")).filter(m => m.length >= 3 && !MOTS_CREANCIER_VIDES.has(m) && !MOTS_VIDES.has(m) && !soi.has(m)))]; };
+const refsLib = lib => motsBq(lib).filter(m => m.length >= 6 && (m.match(/\d/g) || []).length >= 5);
+/* Le créancier d'un paiement (même valeur pour toute sa série) : son nom, ou le numéro de contrat pour une assurance */
+const CACHE_CLE = new Map();
+function cleCreancier(lib) {
+  lib = String(lib || ""); if (CACHE_CLE.has(lib)) return CACHE_CLE.get(lib);
+  const T = motsBq(lib).filter(m => !["VIR", "VIREMENT", "SEPA", "INST", "PRLV", "PRELEVEMENT", "CB", "CARTE", "FACT", "FACTURE"].includes(m)), soi = motsSoi();
+  const w0 = (T.map(m => m.replace(/\d+/g, "")).find(w => w.length >= 3) || "");
+  let c = w0 && !MOTS_CREANCIER_VIDES.has(w0) && !MOTS_VIDES.has(w0) && !soi.has(w0) ? w0 : "";
+  if (!c) c = T.find(m => /^[A-Z]{1,4}\d{5,}$/.test(m)) || motsSignif(lib).slice(0, 2).join(" ") || w0;
+  if (CACHE_CLE.size > 3000) CACHE_CLE.clear(); CACHE_CLE.set(lib, c); return c;
+}
+/* Le libellé complet de la banque d'une dépense (celui de la dépense est coupé à 80 caractères) */
+let CACHE_LIBTX = null;
+function libComplet(d) {
+  if (!d || !d.banqueTx) return (d && d.libelle) || "";
+  const L = (BANQUE.opsTous || []).length ? BANQUE.opsTous : (BANQUE.ops || []);
+  if (!CACHE_LIBTX || CACHE_LIBTX.L !== L) { const m = new Map(); L.forEach(o => m.set(String(o.tx_id), o.libelle || "")); CACHE_LIBTX = { L, m }; }
+  return CACHE_LIBTX.m.get(String(d.banqueTx)) || CACHE_LIBTX.m.get(String(d.txAutre || "")) || d.libelle || "";
+}
+/* Factures qui couvrent une série : f.serie = { cle, du, au, total, le, type, n, somme } */
+let CACHE_SERIES = null;
+function seriesFactures() {
+  const L = (S.fichiers || []).filter(f => f.serie && f.serie.cle && f.serie.du && f.serie.au), sig = L.map(f => f.id + f.serie.cle + f.serie.du + f.serie.au).join("|");
+  if (CACHE_SERIES && CACHE_SERIES.sig === sig) return CACHE_SERIES.L; CACHE_SERIES = { sig, L }; return L;
+}
+function factureSerie(lib, date, d) {
+  const L = seriesFactures(); if (!L.length || !date) return null; const c = cleCreancier(lib), dt = String(date).slice(0, 10);
+  return L.find(f => f.serie.cle === c && dt >= f.serie.du && dt <= f.serie.au && !(d && d.pasSerie === f.id)) || null;
+}
+const nomSerie = f => `${f.serie.type === "echeancier" ? "Échéancier" : f.serie.type === "regul" ? "Facture de régularisation" : "Facture annuelle"} du ${fds(f.serie.le || f.serie.du).slice(0, 5)}`;
+function pasCetteSerie(id) {
+  const d = S.depenses.find(x => x.id === id), f = d && factureDe(d); if (!d || !f || !f.serie) return;
+  avecAnnuler(() => { d.pasSerie = f.id; save(); closeOverlay(); render(); toast("Noté : cette facture ne couvre pas ce paiement"); });
+}
+/* Ce que dit une facture (texte du PDF ou lecture de l'IA) */
+function analyseFacture(brut, doc) {
+  brut = String(brut || ""); const r = brut ? lireFacture(brut) : {}, an = { brut, four: r.libelle || "" };
+  if (doc) { // lu par l'IA (scan)
+    if (+doc.montant_total > 0) r.montant = r2(+doc.montant_total); if (dateOk(doc.date_document)) r.date = doc.date_document;
+    an.brut = [doc.fournisseur, doc.objet, doc.resume, doc.remarques].filter(Boolean).join("\n"); an.four = doc.fournisseur || "";
+  }
+  const x = " " + phraseDe(an.brut) + " ";
+  an.x = x; an.mots = new Set(x.split(" ").filter(Boolean).flatMap(m => [m, m.replace(/\d+/g, "")]));
+  an.nums = new Set((an.brut.match(/\d{6,}/g) || []));
+  an.montant = r.montant > 0 ? r.montant : 0;
+  const tt = /(?:montant\s+total|total\s+ttc|total\s+de\s+(?:la\s+|votre\s+)?facture|montant\s+ttc)[^\d\n]{0,25}(\d{1,3}(?:[\s  .]\d{3})*(?:,\d{1,2})|\d+(?:[.,]\d{1,2})?)/i.exec(brut);
+  an.total = tt && nombreTxt(tt[1]) > 0 ? r2(nombreTxt(tt[1])) : an.montant;
+  const dfac = /(?:date\s+(?:de\s+(?:la\s+)?)?facture|facture\s+du|[ée]mise?\s+le|date\s+d['’]?[ée]mission)\s*:?\s*(\d{1,2}[\/.\-]\d{1,2}[\/.\-]\d{2,4})/i.exec(brut);
+  an.date = (dfac && dateTxt(dfac[1])) || r.date || "";
+  // période couverte ("du 01/12/2025 au 30/11/2026") : la plus longue trouvée
+  let best = null; const re = /\bdu\s+(\d{1,2}[\/.\-]\d{1,2}[\/.\-]\d{2,4})\s+au\s+(\d{1,2}[\/.\-]\d{1,2}[\/.\-]\d{2,4})/gi; let m;
+  while ((m = re.exec(brut))) { const a = dateTxt(m[1]), b = dateTxt(m[2]), j = a && b ? daysBetween(P(a), P(b)) : -1; if (j > 0 && j <= 400 && (!best || j > best.j)) best = { du: a, au: b, j }; }
+  if (best) { an.du = best.du; an.au = best.au; }
+  an.echeancier = /ECHEANCIER|MENSUALISATION|CALENDRIER DES PRELEVEMENTS|PROCHAINS PRELEVEMENTS|PRELEVEMENTS A VENIR|PLAN DE MENSUALISATION/.test(x);
+  an.regul = /REGULARISATION|FACTURE ANNUELLE|ACOMPTES? (DEJA )?(VERSES|PAYES|PRELEVES|REGLES)|DEJA (REGLE|PRELEVE|PAYE)|MENSUALITES (DEJA )?(VERSEES|PRELEVEES)|A VOUS REMBOURSER|EN VOTRE FAVEUR/.test(x);
+  return an;
+}
+/* Le fournisseur de la facture colle-t-il au libellé de la banque ? (un mot du nom du créancier, ou un numéro de contrat / client) */
+function collent(an, lib) {
+  if (motsSignif(lib).some(w => an.mots.has(w))) return true;
+  return refsLib(lib).some(r => an.mots.has(r) || [...an.nums].some(n => n.length >= 7 && r.replace(/\D/g, "").includes(n) && n.length >= r.replace(/\D/g, "").length - 2));
+}
+/* Toutes les opérations pour reconnaître une série : la source de référence, plus l'historique plus ancien de l'autre source
+   (ex. Pennylane avant que la banque en direct soit branchée), sans jamais compter deux fois la même opération */
+let CACHE_HISTO = null;
+function opsHistorique() {
+  const R = BANQUE.ops || [], T = BANQUE.opsTous || []; if (CACHE_HISTO && CACHE_HISTO.R === R && CACHE_HISTO.T === T) return CACHE_HISTO.L;
+  const P0 = principalBq(), debut = R.reduce((m, o) => !m || o.date < m ? o.date : m, ""), L = R.concat(debut ? T.filter(o => (o.source || P0) !== P0 && o.date < debut) : []);
+  CACHE_HISTO = { R, T, L }; return L;
+}
+const mxDate = (a, b) => !a ? b : !b ? a : a > b ? a : b, mnDate = (a, b) => !a ? b : !b ? a : a < b ? a : b;
+/* Où va cette facture ? { type: "sur", it } | { type: "serie", serie, ops, ok } | { type: "prop", its } | { type: "rien" } */
+function rapprocherFacture(an, pris) {
+  pris = pris || new Set(); const t = P(an.date);
+  // paiements de même montant au centime, sans facture, date compatible (payé jusqu'à 10 j avant la facture, 75 j après)
+  const ans = t ? [t.getFullYear() - 1, t.getFullYear(), t.getFullYear() + 1] : [TODAY.getFullYear() - 1, TODAY.getFullYear()], vus = new Set();
+  const memeMontant = an.montant > 0 ? ans.flatMap(y => listeFactures(y).manque).filter(it => { if (vus.has(it.k) || pris.has(it.k)) return false; vus.add(it.k); if (Math.abs(it.montant - an.montant) >= 0.005) return false; if (!t) return true; const j = daysBetween(t, P(it.date) || t); return j >= -10 && j <= 75; }) : [];
+  const avecFour = memeMontant.filter(it => collent(an, it.dep ? libComplet(it.dep) : it.libelle));
+  // une série de prélèvements du même créancier (au moins 3, sur 3 mois différents) que la facture désigne
+  const ref = t || TODAY, G = {};
+  opsHistorique().forEach(o => { if (!o.date || Math.abs(daysBetween(P(o.date), ref)) > 430 || !collent(an, o.libelle)) return; const c = cleCreancier(o.libelle); (G[c] = G[c] || []).push(o); });
+  const series = Object.entries(G).filter(([, L]) => { const deb = L.filter(o => o.montant < 0); return deb.length >= 3 && new Set(deb.map(o => o.date.slice(0, 7))).size >= 3; });
+  const periode = an.du && an.au && daysBetween(P(an.du), P(an.au)) > 45;
+  const parSerie = series.length === 1 && (an.regul || an.echeancier || periode || !avecFour.length);
+  if (parSerie && t) {
+    const [cle, L] = series[0], doc = an.date;
+    let du = an.du ? iso(addDays(P(an.du), -10)) : an.regul || !an.echeancier ? iso(addDays(t, -365)) : iso(addDays(t, -15));
+    let au = an.au ? iso(addDays(P(an.au), 60)) : iso(addDays(t, 60));
+    if (an.echeancier) au = mxDate(au, iso(addDays(t, 365)));
+    const passe = L.filter(o => o.date >= du && o.date <= mnDate(au, iso(addDays(an.au ? P(an.au) : t, 60)))), deb = passe.filter(o => o.montant < 0);
+    const somme = r2(passe.reduce((s, o) => s - o.montant, 0)), total = an.total || an.montant || 0;
+    const sansSomme = an.echeancier && !an.regul, ecart = r2(Math.abs(somme - total)), ok = !!total && (sansSomme || (deb.length >= 2 && ecart <= Math.max(15, total * 0.2)));
+    if (!deb.length && !sansSomme) return { type: "rien" };
+    return { type: "serie", ok, serie: { cle, du, au, total, le: doc, type: an.echeancier && !an.regul ? "echeancier" : "annuelle", n: deb.length, somme, ecart: sansSomme ? 0 : ecart }, ops: passe };
+  }
+  if (series.length > 1 && (an.regul || an.echeancier || periode)) return { type: "rien" }; // deux créanciers possibles : on ne devine pas
+  if (avecFour.length === 1 && t && !moisClos(avecFour[0].date)) return { type: "sur", it: avecFour[0] };
+  const its = [...avecFour, ...memeMontant.filter(it => !avecFour.includes(it))].filter(it => !moisClos(it.date));
+  if (t) its.sort((a, b) => (avecFour.includes(b) - avecFour.includes(a)) || Math.abs(daysBetween(P(a.date), t)) - Math.abs(daysBetween(P(b.date), t)));
+  return its.length ? { type: "prop", its: its.slice(0, 4) } : { type: "rien" };
+}
+/* Ce qui a déjà été lu (jamais deux fois le même fichier) : S.sci.factLues[clé] = { m, r, … } */
+const factLues = () => S.sci.factLues || {};
+function noterLue(cle, v) {
+  const L = Object.assign({}, S.sci.factLues); delete L[cle]; L[cle] = v;
+  const k = Object.keys(L); k.slice(0, Math.max(0, k.length - 300)).forEach(x => delete L[x]); S.sci.factLues = L;
+}
+const dossierATrier = f => { const c = phraseDe((f.chemin || []).join(" ")); return /\bFACTUR|\bA TRIER\b|\bJUSTIFICATIF/.test(c) && !/GESTION LOCATIVE/.test(c); };
+const dossierATrierConnu = () => racinesPartagees().some(r => /factur|trier|justif/i.test(r.nom || "")) || (DOCS.etat === "pret" && Object.values(DOCS.dossiers || {}).some(d => /factur|trier|justif/i.test(d.titre || "") && !/gestion locative/i.test(d.titre || "")));
+/* Applique un résultat sur un fichier (sans enregistrer). src = { cle, fid } (papier de l'appli) ou { cle, gid, titre, lien, type } (Drive). Rend la ligne du lot. */
+function fichierDeSource(src, base) {
+  if (src.fid) return { f: S.fichiers.find(x => x.id === src.fid), cree: false };
+  const id = "drv-" + String(src.gid).slice(0, 24) + "-fact", ex = S.fichiers.find(x => x.id === id); if (ex) return { f: ex, cree: false };
+  const f = { id, bienId: base.bienId || "", cat: base.cat || "Factures et travaux", nom: base.nom || src.titre || "Facture", titreDrive: src.titre || "", url: src.lien || "", type: src.type || "", date: iso(TODAY), auto: true };
+  S.fichiers.push(f); return { f, cree: true };
+}
+function appliquerFacture(src, res, lot) {
+  if (res.type === "sur") {
+    const it = res.it, exD = it.dep || depDeOp(it.op), d = depenseDeItem(it, true);
+    const { f, cree } = fichierDeSource(src, { bienId: d.bienId, cat: CAT_DOC_DEP(d.categorie), nom: nomFacture(d) }); if (!f) return null;
+    const avant = { bienId: f.bienId, cat: f.cat, boite: f.boite, depenseId: f.depenseId };
+    lierFacture0(d, f); if (lot) f.lotFact = lot;
+    return { f: f.id, fc: cree ? 1 : 0, d: d.id, dc: exD ? 0 : 1, avant };
+  }
+  if (res.type === "serie") {
+    const o0 = res.ops.find(o => o.montant < 0) || res.ops[0], cat = catDuLibelle(o0.libelle, classerSortie(o0).cat) || "Eau / électricité / gaz";
+    const nomF = `${res.serie.type === "echeancier" ? "Échéancier" : res.serie.type === "regul" ? "Facture de régularisation" : "Facture annuelle"} ${res.serie.cle} ${fds(res.serie.le)}`;
+    const { f, cree } = fichierDeSource(src, { cat: CAT_DOC_DEP(cat), nom: nomF }); if (!f) return null;
+    const avant = { bienId: f.bienId, cat: f.cat, boite: f.boite, serie: f.serie };
+    f.serie = res.serie; if (!f.cat || f.cat === "Autre") f.cat = CAT_DOC_DEP(cat); if (f.boite) { delete f.boite; f.bienId = f.bienId || ""; }
+    if (lot) f.lotFact = lot;
+    return { f: f.id, fc: cree ? 1 : 0, s: 1, avant };
+  }
+  return null;
+}
+/* Annuler un lot relié tout seul : tout revient comme avant, et ces factures passent "à confirmer" (plus jamais reliées seules) */
+function annulerFacturesAuto(lotId) {
+  const lot = (S.sci.factLots || []).find(l => l.id === lotId); if (!lot) { toast("Déjà annulé"); return; }
+  lot.L.forEach(x => {
+    const f = S.fichiers.find(y => y.id === x.f);
+    if (x.d) { const d = S.depenses.find(y => y.id === x.d); if (d) { if (x.dc) S.depenses = S.depenses.filter(y => y !== d); else if (d.factureId === x.f) delete d.factureId; } }
+    if (f) { if (x.fc) S.fichiers = S.fichiers.filter(y => y !== f); else { ["bienId", "cat", "boite", "depenseId", "serie"].forEach(k => { if (x.avant && x.avant[k] !== undefined) f[k] = x.avant[k]; else if (k !== "bienId" && k !== "cat") delete f[k]; }); delete f.lotFact; } }
+    const v = factLues()[x.cle]; if (v) noterLue(x.cle, { ...v, r: v.its && v.its.length ? "prop" : v.serie ? "propSerie" : "non", auto: false });
+  });
+  S.sci.factLots = (S.sci.factLots || []).filter(l => l.id !== lotId);
+  save(); render(); toastActions(`${lot.L.length > 1 ? lot.L.length + " factures détachées" : "Facture détachée"}. Tu peux les confirmer une par une.`, [["Voir", "voirFacturesAConfirmer()"]]);
+}
+/* Le cœur : des factures lues → reliées si c'est sûr, sinon à confirmer. lues = [{ src, an }] */
+function traiterFacturesLues(lues, source) {
+  if (!lues || !lues.length) return { relies: 0, prop: 0 };
+  const lot = "fl-" + uid(), L = [], pris = new Set(); let nProp = 0;
+  for (const { src, an } of lues) {
+    const res = rapprocherFacture(an, pris), base = { m: src.m || "", nom: src.titre || src.nom || "", lien: src.lien || "", gid: src.gid || "", fid: src.fid || "", type: src.type || "", mt: an.montant || an.total || 0, dt: an.date || "", four: libelleLisible(an.four || "") || "" };
+    if (res.type === "sur" || (res.type === "serie" && res.ok)) {
+      const x = appliquerFacture(src, res, lot); if (!x) continue; x.cle = src.cle; L.push(x);
+      if (res.it) pris.add(res.it.k);
+      noterLue(src.cle, { ...base, r: "auto", its: res.it ? [res.it.k] : undefined, serie: res.serie, lot });
+    } else if (res.type === "serie") { noterLue(src.cle, { ...base, r: "propSerie", serie: res.serie }); nProp++; }
+    else if (res.type === "prop") { noterLue(src.cle, { ...base, r: "prop", its: res.its.map(it => it.k) }); nProp++; }
+    else noterLue(src.cle, { ...base, r: "rien" });
+  }
+  if (L.length) S.sci.factLots = [{ id: lot, date: new Date().toISOString(), n: L.length, source: source || "", L }, ...(S.sci.factLots || [])].slice(0, 10);
+  saveAuto(); // écrit par l'appli toute seule : "🤖 L'appli" dans l'historique
+  if (L.length || nProp) render();
+  const nS = L.filter(x => x.s).length;
+  if (L.length) toastActions(`🧾 ${L.length > 1 ? L.length + " factures reliées" : "1 facture reliée"} toute${L.length > 1 ? "s" : ""} seule${L.length > 1 ? "s" : ""}${nS ? ` (dont ${nS} qui couvre${nS > 1 ? "nt" : ""} plusieurs prélèvements)` : ""}`, [["Voir", "voirFacturesAConfirmer()"], ["Annuler", `annulerFacturesAuto('${lot}')`]]);
+  if (nProp) setTimeout(() => toastActions(`🧾 ${nProp > 1 ? nProp + " factures" : "1 facture"} à confirmer`, [["Voir", "voirFacturesAConfirmer()"]]), L.length ? 9000 : 300);
+  return { relies: L.length, prop: nProp };
+}
+/* Lire une facture : texte du PDF (gratuit) ; IA seulement pour un scan ou une photo, s'il reste des crédits */
+async function lireUneFacture(bl, type, nom, iaPermise) {
+  let brut = "";
+  if (/pdf/.test(type || "")) { try { brut = await texteSeulPdf(bl, 4); } catch (e) { brut = ""; } }
+  if (brut.replace(/\s/g, "").length >= 150) return { an: analyseFacture(brut), ia: false };
+  if (!iaPermise || !SB || !estProprio()) return { an: null, scan: true };
+  if (!IA.credits) { try { IA.credits = await fnIA({ action: "credits" }); } catch (e) { return { an: null, scan: true }; } }
+  if (docsBloques(IA.credits)) return { an: null, scan: true, attente: true };
+  const j = await fnIA(await corpsLectureIA(bl, type, nom));
+  if (!j.doc || !["facture", "assurance_proprietaire", "charges_copropriete"].includes(j.doc.type)) return { an: null, ia: true, pasFacture: true };
+  return { an: analyseFacture("", j.doc), ia: true };
+}
+let FACT_AUTO = false;
+async function relierFacturesAuto(raison) {
+  if (FACT_AUTO || MCP || LECTURE || !estProprio() || !BANQUE.lien || !(BANQUE.ops || []).length || S.sci.facturesAuto === false) return 0;
+  FACT_AUTO = true; const lues = [], mois = CUR; let nIA = 0;
+  try {
+    const V = factLues(), dejaVu = (cle, m) => { const v = V[cle]; return v && (v.m || "") === (m || "") && !((v.r === "attente" || v.r === "erreur") && v.mois !== mois); };
+    const lies = new Set(S.depenses.map(d => d.factureId).filter(Boolean)), surDrive = new Set(S.fichiers.filter(f => f.url).map(f => idDriveFichier(f)).filter(Boolean));
+    const recent = d => !d || daysBetween(P(String(d).slice(0, 10)) || TODAY, TODAY) <= 400;
+    const A = [];
+    // 1. le dossier "Factures à trier" du Drive (PDF ou photo) pas encore dans l'appli
+    if (DOCS && DOCS.etat === "pret") DOCS.fichiers.filter(f => /pdf|image/.test(f.type || "") && !(f.taille > 15e6) && dossierATrier(f) && !surDrive.has(f.id) && recent(f.modif) && !dejaVu("g:" + f.id, f.modif))
+      .sort((a, b) => String(b.modif || "").localeCompare(String(a.modif || ""))).forEach(f => A.push({ cle: "g:" + f.id, m: f.modif || "", gid: f.id, titre: f.titre, lien: f.lien, type: f.type, ia: true, lire: () => blobDrive({ id: f.id, mimeType: f.type, partage: f.partage }) }));
+    // 2. les papiers déjà rangés comme facture (Drive ou envoyés dans l'appli), pas encore reliés : texte seulement, jamais l'IA
+    S.fichiers.filter(f => ["Factures et travaux", "Assurance", "Copropriété"].includes(f.cat) && !f.boite && !lies.has(f.id) && !f.serie && (f.chemin || f.url)).forEach(f => {
+      const dv = f.url ? DOCS.fichiers.find(x => x.id === idDriveFichier(f)) : null, type = f.type || (dv && dv.type) || "", m = (dv && dv.modif) || f.date || "";
+      if (!/pdf/.test(type) || !recent(m) || dejaVu("f:" + f.id, m)) return;
+      A.push({ cle: "f:" + f.id, m, fid: f.id, titre: f.nom, type, ia: false, lire: async () => (await blobFichier(f)).bl });
+    });
+    for (const src of A.slice(0, 12)) {
+      try { const bl = await src.lire(), r = await lireUneFacture(bl, src.type || bl.type, src.titre, src.ia && nIA < 2);
+        if (r.ia) nIA++;
+        if (!r.an) { noterLue(src.cle, { m: src.m, r: r.attente ? "attente" : r.pasFacture ? "pasfacture" : "scan", mois, nom: src.titre, lien: src.lien || "", gid: src.gid || "", fid: src.fid || "" }); continue; }
+        lues.push({ src, an: r.an });
+      } catch (e) { noterLue(src.cle, { m: src.m, r: "erreur", mois, nom: src.titre }); } // réessayé le mois prochain
+    }
+    if (!lues.length) { if (A.length) saveAuto(); return 0; }
+    return traiterFacturesLues(lues, raison).relies;
+  } finally { FACT_AUTO = false; }
+}
+let FACT_AUTO_T = null;
+function planifierFacturesAuto(raison, ms) { clearTimeout(FACT_AUTO_T); FACT_AUTO_T = setTimeout(() => relierFacturesAuto(raison).catch(() => {}), ms || 3000); }
+/* "À confirmer" : un geste par facture */
+function facturesAConfirmer() {
+  return Object.entries(factLues()).map(([cle, v]) => ({ cle, ...v })).filter(v => {
+    if (v.r === "propSerie") return !!(v.serie && v.serie.cle);
+    if (v.r !== "prop") return false;
+    v.its = (v.its || []).filter(k => { const it = itemFacture(k); return it && !(it.dep && factureDe(it.dep)) && !factureSerie(it.libelle, it.date); });
+    return v.its.length > 0;
+  }).reverse();
+}
+const facturesSansPaiement = () => Object.entries(factLues()).map(([cle, v]) => ({ cle, ...v })).filter(v => (v.r === "rien" || v.r === "non") && v.gid && v.mt > 0 && !v.ecartee).reverse().slice(0, 15);
+function voirFacturesAConfirmer() { view.comptaOnglet = "depenses"; if (location.hash !== "#compta") go("compta"); else render(); setTimeout(() => { const el = document.getElementById("fact-conf") || document.getElementById("factures"); if (el) el.scrollIntoView({ behavior: "smooth", block: "start" }); }, 150); }
+function voirFactureLue(cle) { const v = factLues()[cle]; if (!v) return; if (v.fid) ouvrirDocument(v.fid); else if (v.lien) window.open(v.lien, "_blank", "noopener"); }
+function carteFacturesAConfirmer() {
+  if (LECTURE || !BANQUE.lien) return "";
+  const L = facturesAConfirmer(), R = facturesSansPaiement(); if (!L.length && !R.length) return "";
+  const nomV = v => esc(v.four || libelleLisible(String(v.nom || "").replace(/\.[a-z0-9]{2,4}$/i, "")) || "Facture");
+  const ligne = v => { if (v.r === "propSerie") { const s = v.serie;
+      return `<li class="deux"><span class="tx">🧾 ${nomV(v)} · ${eur(s.total)}<small>${s.type === "echeancier" ? "Échéancier" : "Facture annuelle"} : couvre ${s.n} prélèvement${s.n > 1 ? "s" : ""} ${esc(s.cle)} (${eur(s.somme)})${s.ecart > Math.max(15, (s.total || 0) * 0.2) ? ` · écart de ${eur(s.ecart)} avec la facture : vérifie` : ""}</small></span>
+        <span class="acts-li"><button class="small primary" onclick="confirmerFacture('${v.cle}')">Oui, c'est celle-là</button><button class="small ghost" onclick="refuserFacture('${v.cle}')">Non</button><button class="small ghost" onclick="voirFactureLue('${v.cle}')">Voir</button></span></li>`; }
+    const it = itemFacture(v.its[0]);
+    return `<li class="deux"><span class="tx">🧾 ${nomV(v)} · ${eur(v.mt)}${v.dt ? ` du ${fds(v.dt)}` : ""}<small>Paiement −${eur(it.montant)} · ${esc(libFacture(it))} · ${fds(it.date)}${v.its.length > 1 ? ` (${v.its.length} possibles)` : ""}</small></span>
+      <span class="acts-li"><button class="small primary" onclick="confirmerFacture('${v.cle}')">Oui, c'est celle-là</button><button class="small ghost" onclick="refuserFacture('${v.cle}')">Non</button><button class="small ghost" onclick="voirFactureLue('${v.cle}')">Voir</button></span></li>`; };
+  return `<section class="card dbl-dep" id="fact-conf">${L.length ? `<h2>🧾 ${L.length > 1 ? L.length + " factures" : "1 facture"} à confirmer</h2><ul class="todo dbl-l">${L.map(ligne).join("")}</ul>` : ""}
+    ${R.length ? `<details class="pq"${L.length ? "" : " open"}><summary>${R.length > 1 ? R.length + " factures" : "1 facture"} sans paiement trouvé</summary><ul class="todo dbl-l">${R.map(v => `<li class="deux"><span class="tx">🧾 ${nomV(v)} · ${eur(v.mt)}${v.dt ? ` du ${fds(v.dt)}` : ""}</span><span class="acts-li"><button class="small primary" onclick="choisirPaiementFacture('${v.cle}')">Choisir le paiement</button><button class="small ghost" onclick="ecarterFactureLue('${v.cle}')">Pas une dépense</button><button class="small ghost" onclick="voirFactureLue('${v.cle}')">Voir</button></span></li>`).join("")}</ul></details>` : ""}
+    <details class="pq"><summary>Pourquoi ?</summary><p class="note small">L'appli lit les factures de ton dossier "Factures à trier" et celles déjà rangées. Elle les relie toute seule quand tout colle (même montant, même fournisseur, date proche, un seul paiement possible). Ici, elle hésite : un geste suffit. Une facture annuelle (eau, électricité, assurance) couvre tous les prélèvements de l'année.</p></details></section>`;
+}
+function confirmerFacture(cle) {
+  const v = facturesAConfirmer().find(x => x.cle === cle); if (!v) { render(); return; }
+  const src = { cle, fid: v.fid, gid: v.gid, titre: v.nom, lien: v.lien, type: v.type };
+  avecAnnuler(() => {
+    let x = null, msg = "";
+    if (v.r === "propSerie") { const ops = opsHistorique().filter(o => cleCreancier(o.libelle) === v.serie.cle && o.date >= v.serie.du && o.date <= v.serie.au); x = appliquerFacture(src, { type: "serie", serie: v.serie, ops: ops.length ? ops : [{ libelle: v.serie.cle, montant: -1 }] }); msg = `✓ ${v.serie.cle} : ${v.serie.n} prélèvement${v.serie.n > 1 ? "s" : ""} couvert${v.serie.n > 1 ? "s" : ""} par cette facture`; }
+    else { const it = itemFacture(v.its[0]); if (it) { x = appliquerFacture(src, { type: "sur", it }); msg = `📎 Facture reliée au paiement de ${eur(it.montant)}`; } }
+    if (!x) { toast("Introuvable : la facture ou le paiement a changé."); return; }
+    noterLue(cle, { ...factLues()[cle], r: "ok" }); save(); render(); toast(msg);
+    const f = S.fichiers.find(y => y.id === x.f), d = x.d && S.depenses.find(y => y.id === x.d); if (f && d) copierFactureDrive(f, d);
+  });
+}
+function refuserFacture(cle) {
+  const v = facturesAConfirmer().find(x => x.cle === cle); if (!v) { render(); return; }
+  avecAnnuler(() => {
+    const reste = v.r === "prop" ? v.its.slice(1) : [];
+    noterLue(cle, { ...factLues()[cle], r: reste.length ? "prop" : "non", its: reste });
+    save(); render();
+    if (reste.length) toast("Noté : l'appli te propose le paiement suivant");
+    else toastActions("Noté : ce n'est pas ce paiement", [["Choisir le paiement", `choisirPaiementFacture('${cle}')`]]);
+  });
+}
+function ecarterFactureLue(cle) { avecAnnuler(() => { noterLue(cle, { ...factLues()[cle], ecartee: iso(TODAY) }); save(); render(); toast("Noté : pas une dépense à relier"); }); }
+/* Choisir soi-même le paiement : ceux sans facture, montant le plus proche d'abord */
+function choisirPaiementFacture(cle) {
+  const v = factLues()[cle]; if (!v) return; const t = P(v.dt) || TODAY;
+  const L = [t.getFullYear() - 1, t.getFullYear()].flatMap(y => listeFactures(y).manque).filter(it => Math.abs(daysBetween(P(it.date) || t, t)) <= 120)
+    .sort((a, b) => Math.abs(a.montant - (v.mt || 0)) - Math.abs(b.montant - (v.mt || 0))).slice(0, 10);
+  if (!L.length) { toastActions("Aucun paiement sans facture à cette période.", [["Voir les dépenses", "voirFacturesAConfirmer()"]]); return; }
+  modal("🧾 Quel paiement ?", `<p class="full note">${esc(v.four || v.nom || "Facture")}${v.mt ? " · " + eur(v.mt) : ""}${v.dt ? " · " + fds(v.dt) : ""}</p>
+    <ul class="full todo plat">${L.map(it => `<li><span class="tx"><b>−${eur(it.montant)}</b> ${esc(libFacture(it))}<small>${fds(it.date)}</small></span><button type="button" class="small primary" onclick="closeOverlay();lierFactureLueA('${cle}','${it.k}')">C'est celui-là</button></li>`).join("")}</ul>`, () => true, { ok: "Fermer", lecture: true });
+}
+function lierFactureLueA(cle, k) {
+  const v = factLues()[cle], it = itemFacture(k); if (!v || !it) return;
+  avecAnnuler(() => { const x = appliquerFacture({ cle, fid: v.fid, gid: v.gid, titre: v.nom, lien: v.lien, type: v.type }, { type: "sur", it }); if (!x) return;
+    noterLue(cle, { ...v, r: "ok" }); save(); render(); toast(`📎 Facture reliée au paiement de ${eur(it.montant)}`); });
+}
 /* Dans la fiche d'une dépense : sa facture et ses commentaires */
 function blocFactureDep(d) {
   const f = factureDe(d), y = +String(d.date || "").slice(0, 4) || TODAY.getFullYear();
+  if (f && f.serie && d.factureId !== f.id) return `<div class="full fact-bloc ok"><span>📎 <b>${esc(nomSerie(f))}</b><small> · ${esc(f.serie.cle)}, ${fds(f.serie.du)} → ${fds(f.serie.au)}</small></span><span class="row"><button type="button" class="small" onclick="ouvrirDocument('${f.id}')">Voir</button>${LECTURE ? "" : `<button type="button" class="small ghost" onclick="pasCetteSerie('${d.id}')">Pas pour ce paiement</button>`}</span></div>`;
   if (f) return `<div class="full fact-bloc ok"><span>📎 <b>${esc(f.nom)}</b></span><span class="row"><button type="button" class="small" onclick="ouvrirDocument('${f.id}')">Voir</button>${LECTURE || !d.factureId ? "" : `<button type="button" class="small ghost" onclick="retirerFacture('${d.id}')">Détacher</button>`}</span></div>`;
   if (!demandeFacture(d)) return `<p class="full note small">📎 Pas de facture à demander : pour cette catégorie, le relevé ou le tableau du prêt suffit.</p>`;
   if (d.sansFacture) return `<div class="full fact-bloc"><span>🚫 Pas de facture : ${esc(d.sansFacture)}</span>${LECTURE ? "" : `<button type="button" class="small" onclick="closeOverlay();assistantFactures(${y},'d${d.id}')">📎 L'ajouter</button>`}</div>`;
@@ -6276,8 +6575,8 @@ function carteFactures(y) {
   return `<section class="card fact-carte ${fini ? "fini" : ""}" id="factures"><div class="cl-h"><span class="cl-ico" aria-hidden="true">${fini ? "✅" : "📎"}</span><div class="tx">
       <h2>${fini ? `Toutes les factures de ${y} sont là` : `${n} facture${n > 1 ? "s" : ""} à retrouver`}</h2><p>${E.ok ? `${E.ok} paiement${E.ok > 1 ? "s" : ""} sur ${E.total} ${E.ok > 1 ? "ont" : "a"} sa facture.` : "Une photo par paiement suffit."}</p></div><b class="cl-pct">${E.pct} %</b></div>
     <div class="cl-barre" role="progressbar" aria-valuenow="${E.pct}" aria-valuemin="0" aria-valuemax="100" aria-label="Paiements avec facture"><i style="width:${E.pct}%"></i></div>
-    <div class="row">${!fini && !LECTURE ? `<button class="primary" onclick="assistantFactures(${y})">📎 Ajouter les factures</button>` : ""}<button class="${fini ? "primary" : "small"}" onclick="packComptable(${y})">📦 Pack pour le comptable</button>${estProprio() ? `<button class="small ghost" onclick="reglage('membres')">👤 Inviter mon comptable</button>` : ""}</div>
-    <details class="pq"><summary>Pourquoi ?</summary><p class="note small">Ton comptable doit avoir une facture pour chaque dépense. Une photo suffit : l'appli la relie au paiement de la banque et la range${DRIVEG.etat === "oui" && S.sci.facturesDrive !== false ? `, avec une copie dans ton Drive (dossier "Factures")` : ""}. Pas demandé pour les prêts ni les frais bancaires : le tableau du prêt ou le relevé suffit.${DRIVEG.etat === "oui" && estProprio() ? ` <a href="#" onclick="event.preventDefault();S.sci.facturesDrive=S.sci.facturesDrive===false;save();render()">${S.sci.facturesDrive === false ? "Copier aussi les factures dans mon Drive" : "Ne plus copier dans le Drive"}</a>` : ""}</p></details></section>`;
+    <div class="row">${!fini && !LECTURE ? `<button class="primary" onclick="assistantFactures(${y})">📎 Ajouter les factures</button>` : ""}<button class="${fini ? "primary" : "small"}" onclick="packComptable(${y})">📦 Pack pour le comptable</button>${estProprio() ? `<button class="small ghost" onclick="reglage('membres')">👤 Inviter mon comptable</button>` : ""}${estProprio() && !LECTURE && !fini && PARTAGE.etat === "pret" && !dossierATrierConnu() ? `<button class="small ghost" onclick="go('docs');setTimeout(ajouterDossierPartage,300)">📁 Brancher mon dossier "Factures à trier"</button>` : ""}</div>
+    <details class="pq"><summary>Pourquoi ?</summary><p class="note small">Ton comptable doit avoir une facture pour chaque dépense. Dépose-les dans un dossier "Factures à trier" de ton Drive partagé avec l'appli (ou une photo, ou ta boîte à documents) : l'appli les lit et les relie toute seule au bon paiement. Une facture annuelle (eau, électricité, assurance) couvre tous les prélèvements de l'année. L'appli la relie au paiement de la banque et la range${DRIVEG.etat === "oui" && S.sci.facturesDrive !== false ? `, avec une copie dans ton Drive (dossier "Factures")` : ""}. Pas demandé pour les prêts ni les frais bancaires : le tableau du prêt ou le relevé suffit.${DRIVEG.etat === "oui" && estProprio() ? ` <a href="#" onclick="event.preventDefault();S.sci.facturesDrive=S.sci.facturesDrive===false;save();render()">${S.sci.facturesDrive === false ? "Copier aussi les factures dans mon Drive" : "Ne plus copier dans le Drive"}</a>` : ""}</p></details></section>`;
 }
 /* Nouveau paiement vu à la banque : "tu as la facture ?" (une fois, à l'ouverture) */
 function demanderFacturesNouvelles() {
@@ -6298,20 +6597,30 @@ async function packComptable(y) {
     const propre = s => String(s).replace(/[\\/:*?"<>|\n\r\t]+/g, " ").replace(/\s+/g, " ").trim().slice(0, 90), pris = new Set(), n2 = v => r2(v).toFixed(2).replace(".", ",");
     const lignes = [["Date", "Libellé", "Catégorie", "Logement", "Montant", "Facture", "Commentaires"]]; let nf = 0, rates = 0, manquent = 0;
     const deps = S.depenses.filter(d => String(d.date || "").startsWith(String(y))).sort((a, b) => String(a.date).localeCompare(String(b.date)));
+    // une facture partagée (facture annuelle, échéancier) n'est mise qu'une fois dans le pack ; chaque paiement renvoie vers elle
+    const dansZip = new Map(), ajouter = async (f, base) => {
+      if (dansZip.has(f.id)) return dansZip.get(f.id);
+      let fic;
+      try { const { bl, type } = await blobFichier(f), ext = /pdf/.test(type || "") ? "pdf" : /png/.test(type || "") ? "png" : /hei[cf]/.test(type || "") ? "heic" : /^image/.test(type || "") ? "jpg" : "pdf";
+        let nom = propre(base), i = 2; while (pris.has(nom)) nom = propre(base) + " (" + i++ + ")"; pris.add(nom);
+        z.file(`Factures/${nom}.${ext}`, bl); fic = `Factures/${nom}.${ext}`; nf++; }
+      catch (e) { fic = f.url ? "Lien : " + f.url : "Pas copiée (" + (e.message || "erreur") + ")"; rates++; }
+      dansZip.set(f.id, fic); return fic;
+    };
+    const ficSerie = async f => `${nomSerie(f)} : ${await ajouter(f, `${f.serie.le || f.serie.du} ${nomSerie(f).replace(/ du \d.*$/, "")} ${f.serie.cle} ${n2(f.serie.total || 0)}`)}`;
     for (const d of deps) {
       const f = factureDe(d); let fic;
-      if (f) {
-        try { const { bl, type } = await blobFichier(f), ext = /pdf/.test(type || "") ? "pdf" : /png/.test(type || "") ? "png" : /hei[cf]/.test(type || "") ? "heic" : /^image/.test(type || "") ? "jpg" : "pdf";
-          let nom = propre(`${d.date} ${libelleLisible(d.libelle) || d.categorie} ${n2(d.montant)}`), i = 2; while (pris.has(nom)) nom = propre(`${d.date} ${libelleLisible(d.libelle) || d.categorie} ${n2(d.montant)}`) + " (" + i++ + ")"; pris.add(nom);
-          z.file(`Factures/${nom}.${ext}`, bl); fic = `Factures/${nom}.${ext}`; nf++; }
-        catch (e) { fic = f.url ? "Lien : " + f.url : "Pas copiée (" + (e.message || "erreur") + ")"; rates++; }
-      } else if (!demandeFacture(d)) fic = "Pas nécessaire (relevé ou tableau du prêt)";
+      if (f && f.serie && d.factureId !== f.id) fic = await ficSerie(f);
+      else if (f) fic = await ajouter(f, `${d.date} ${libelleLisible(d.libelle) || d.categorie} ${n2(d.montant)}`);
+      else if (!demandeFacture(d)) fic = "Pas nécessaire (relevé ou tableau du prêt)";
       else if (d.sansFacture) fic = "Pas de facture : " + d.sansFacture;
       else { fic = "MANQUANTE"; manquent++; }
       lignes.push([fds(d.date), libelleLisible(d.libelle) || "", d.categorie, d.bienId ? bienLabel(bien(d.bienId)) : (estPerso() ? "Général" : "SCI"), n2(d.montant), fic, (d.notes || []).map(x => `${x.qui} : ${x.txt}`).join(" | ")]);
     }
-    const pasRangees = SB && BANQUE.lien ? sortiesAClasser(y) : [];
-    pasRangees.forEach(o => lignes.push([fds(o.date), libelleLisible(o.libelle) || o.libelle || "", "Pas encore rangée dans l'appli", "", n2(-o.montant), "MANQUANTE (paiement vu à la banque)", ""]));
+    const pasRangees0 = SB && BANQUE.lien ? sortiesAClasser(y) : [], pasRangees = [];
+    for (const o of pasRangees0) { const f = factureSerie(o.libelle, o.date);
+      if (f) lignes.push([fds(o.date), libelleLisible(o.libelle) || o.libelle || "", "Pas encore rangée dans l'appli", "", n2(-o.montant), await ficSerie(f), ""]);
+      else { pasRangees.push(o); lignes.push([fds(o.date), libelleLisible(o.libelle) || o.libelle || "", "Pas encore rangée dans l'appli", "", n2(-o.montant), "MANQUANTE (paiement vu à la banque)", ""]); } }
     const csv = lignes.map(r => r.map(c => `"${String(c).replace(/"/g, '""')}"`).join(";")).join("\r\n");
     z.file(`Dépenses et factures ${y}.csv`, "﻿" + csv);
     z.file("Lisez-moi.txt", `Pack comptable ${S.sci.nom || ""} ${y}\r\n\r\n- ${fec.nom} : fichier des écritures (FEC), à importer dans le logiciel comptable.\r\n- Dépenses et factures ${y}.csv : chaque dépense avec sa facture (ou la raison de son absence) et les commentaires. S'ouvre avec Excel.\r\n- Factures : ${nf} facture${nf > 1 ? "s" : ""}, nommées "date libellé montant".\r\n${manquent + pasRangees.length ? `\r\nÀ noter : ${manquent + pasRangees.length} dépense${manquent + pasRangees.length > 1 ? "s" : ""} sans facture pour l'instant (marquées MANQUANTE).\r\n` : ""}\r\nPréparé par l'appli Gestion locative le ${fds(TODAY)}.\r\n`);
@@ -7359,7 +7668,7 @@ async function lectureDriveFond(raison) {
   await indexerAppli(pageCourante() !== "docs");
   try { localStorage.setItem(cle, String(Date.now())); } catch (e) {}
   if (DOCS.etat !== "pret") return 0;
-  const n = rangerAuto(raison); setTimeout(() => lireContenusDrive(), 4000); return n;
+  const n = rangerAuto(raison); setTimeout(() => lireContenusDrive(), 4000); planifierFacturesAuto("drive", 9000); return n;
 }
 function apresModifDrive() { setTimeout(() => lectureDriveFond("modif"), 400); }
 function attendreRolePuisLire(n = 0) { if (MEMBRES) { lectureDriveFond("ouverture"); return; } if (n < 15) setTimeout(() => attendreRolePuisLire(n + 1), 1000); }
@@ -9808,8 +10117,11 @@ function lireFacture(txt) {
 async function photoFacture() {
   const file = await choisirFichier("image/*,application/pdf"); if (!file) return;
   toast("Lecture de la facture… (la première fois, jusqu'à 30 secondes)");
-  let r = {}; try { const txt = /pdf/.test(file.type) ? await lireTextePdf(file) : await lireTexteImage(file); r = lireFacture(txt); } catch (e) { toast("Lecture impossible : " + e.message); }
+  let r = {}, txt = ""; try { txt = /pdf/.test(file.type) ? await lireTextePdf(file) : await lireTexteImage(file); r = lireFacture(txt); } catch (e) { toast("Lecture impossible : " + e.message); }
   const pre = Object.assign({ date: iso(TODAY) }, r, { lue: Object.keys(r).length }, SB ? { fichier: file } : {});
+  // sûr (même montant au centime, même fournisseur, date proche, un seul paiement) : relié tout de suite
+  if (SB && txt) { try { const res = rapprocherFacture(analyseFacture(txt)); if (res.type === "sur") { const d = depenseDeItem(res.it); toast("📎 Envoi de la facture…"); await attacherFacture(d, file); render();
+    toastActions(`📎 Facture reliée au paiement de ${eur(d.montant)} · ${libFacture(res.it)}`, [["Voir", `editDepense('${d.id}')`], ["Pas ce paiement", `retirerFacture('${d.id}')`]]); return; } } catch (e) { console.error(e); } }
   // c'est peut-être la facture d'un paiement déjà vu à la banque : on la relie au lieu de compter la dépense deux fois
   if (SB && proposerPaiementFacture({ montant: r.montant, date: r.date, fichier: file, pre })) return;
   editDepense(null, pre);
