@@ -6,6 +6,7 @@ Les données personnelles (noms complets, e-mails, numéros CAF, SIREN, associé
 - Espace "GTP INVEST" dans l'appli (le vrai). Une "Copie GTP compta" existe aussi depuis le 30/11 : ne pas la confondre.
 - SCI à l'impôt sur les sociétés. Gérant : Théo.
 - Expert-comptable actuel : Jean-Christophe. Sa mission : logiciel collaboratif, comptabilité, liasse fiscale, PV d'assemblée générale. Pas compris : biens sur impots.gouv ("Gérer mes biens immobiliers"), paiement de la taxe foncière et de la CFE.
+- Prix du comptable : 2026 = 855,36 € TTC (712,80 € HT : 509,14 compta + 203,66 AG). 2027 = 1 200 € TTC annoncés dans son mail du 10/10/2026 (fil "Signature du 19/10.") : 1 000 € pour la compta + 200 € pour l'approbation des comptes, ramenés en TTC, sans forfait par bien en plus.
 - Objectif : l'appli fait 2026 en parallèle, on compare case par case avec sa liasse, et on arrête le comptable en 2027 si c'est identique.
 
 ## Points d'attention sur les locataires
