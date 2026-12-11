@@ -279,19 +279,20 @@ Votre nouvel échéancier : 12 prélèvements de 25,00 € à partir du 05/12/20
     S.sci.factLues = {}; S.sci.factLots = []; save();
     const id = 'gTARD0000000000000000000009', txt = 'MENUISERIE LEBRUN\nFacture du 05/12/2026\nPose de plinthes\nTotal TTC 312,00 €\nClient SCI TEST LOCATIF\nPaiement par virement sous 30 jours, merci de rappeler le numéro de facture. Garantie des travaux un an, pièces et main d oeuvre comprises.';
     DOCS = { etat: 'pret', dossiers: {}, fichiers: [{ id, titre: 'Scan9.pdf', type: 'application/pdf', chemin: ['Factures à trier'], modif: '2026-12-06T10:00:00Z', lien: 'l', partage: true }] };
-    blobDrive = async () => new Blob([txt], { type: 'application/pdf' });
-    await relierFacturesAuto('j1'); const e1 = S.sci.factLues['g:' + id].r;
+    let dl = 0; blobDrive = async () => { dl++; return new Blob([txt], { type: 'application/pdf' }); };
+    await relierFacturesAuto('j1'); const e1 = S.sci.factLues['g:' + id].r, dl1 = dl;
+    // deux passages sans nouveauté : ni téléchargement, ni écriture dans l'historique
+    window.__saves = []; dl = 0; await relierFacturesAuto('j1b'); await relierFacturesAuto('j1c'); const calme = { dl, saves: window.__saves.length };
     BANQUE.ops.push({ tx_id: 'mb1', date: '2026-12-10', montant: -312, libelle: 'VIR INST MENUISERIE LEBRUN', source: 'enablebanking' }); BANQUE.opsTous = BANQUE.ops.slice();
-    await relierFacturesAuto('j1bis'); const memeJour = !S.depenses.some(d => d.banqueTx === 'mb1');
-    S.sci.factLues['g:' + id].vu = '2026-12-10'; // le lendemain
-    await relierFacturesAuto('j2'); const d = S.depenses.find(x => x.banqueTx === 'mb1'), relie = !!(d && d.factureId);
+    await relierFacturesAuto('j2'); const dl2 = dl; const d = S.depenses.find(x => x.banqueTx === 'mb1'), relie = !!(d && d.factureId);
     // tu modifies la dépense créée par l'appli, puis tu annules le lot : la dépense reste, seule la facture est détachée
     d.bienId = S.biens[0].id; d.notes = [{ qui: 'Moi', le: '2026-12-11', txt: 'plinthes salon' }]; save();
     annulerFacturesAuto(S.sci.factLots[0].id);
     const d2 = S.depenses.find(x => x.banqueTx === 'mb1');
-    return { e1, memeJour, relie, garde: !!d2, fact: d2 && d2.factureId || null, notes: d2 && d2.notes.length };
+    return { e1, dl1, calme, dl2, relie, garde: !!d2, fact: d2 && d2.factureId || null, notes: d2 && d2.notes.length };
   });
-  ok(`facture lue avant son paiement : "rien", reprise le lendemain et reliée quand le paiement arrive (${JSON.stringify(r)})`, r.e1 === 'rien' && r.memeJour && r.relie);
+  ok(`facture lue avant son paiement : "rien", gardée lue, reliée quand le paiement arrive sans retélécharger (${JSON.stringify(r)})`, r.e1 === 'rien' && r.dl1 === 1 && r.relie && r.dl2 === 0);
+  ok(`2 passages sans nouveauté : 0 téléchargement, 0 saveAuto (${JSON.stringify(r.calme)})`, r.calme.dl === 0 && r.calme.saves === 0);
   ok(`Annuler des jours plus tard : la dépense que tu as modifiée est gardée, seule la facture est détachée`, r.garde && !r.fact && r.notes === 1);
 
   // ---------- 15. "C'est celui-là" sur un paiement sans catégorie : dépense "Autre" avec le message "Changer" ----------

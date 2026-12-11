@@ -112,6 +112,19 @@ function lire(f) {
   const I = lire({ texte: r });
   ok('SCI à l\'IR : ni à-nouveaux, ni loyers à recevoir, ni impôt, ni amortissements ; écritures équilibrées et numérotées', !I.R.some(x => x[0] === 'AN' || ['4181', '487', '695', '6811'].includes(x[4])) && Object.values(I.ecr).every(L => Math.abs(L.reduce((s, x) => s + I.num(x[11]) - I.num(x[12]), 0)) < 0.005) && Object.keys(I.ecr).every((n, i) => n === String(i + 1).padStart(6, '0')));
   await p.close();
+  // ---------- 5 bis. Deux prêts de 48 000 € débloqués à la banque (entrées "DEBLOCAGE PRET" pas classées), achat payé 130 000 € ----------
+  p = await page(2026, 12, 11);
+  r = await p.evaluate(() => { S = blank(); S.sci = Object.assign(S.sci, { forme: 'sci', regime: 'IS', nom: 'SCI Prêts', siren: '987654321' });
+    S.biens = [{ id: 'b1', nom: 'Maison' }]; S.depenses = [{ id: 'ach', date: '2026-10-22', montant: 130000, categorie: 'Achat du bien / frais d\'acquisition', bienId: 'b1', libelle: 'Notaire' }];
+    S.prets = [1, 2].map(i => ({ id: 'pr' + i, banque: 'CA', bienId: 'b1', montant: 48000, taux: 3, duree: 240, premiere: '2026-11-21', assurance: 0, differe: 0, differeType: 'partiel' }));
+    const lit = () => { MEMO = null; const L = contenuFEC(2026).texte.split('\r\n').slice(1).map(l => l.split('\t')), s = c => Math.round(L.filter(x => x[4] === c).reduce((t, x) => t + +x[11].replace(',', '.') - +x[12].replace(',', '.'), 0) * 100) / 100; return { b213: s('213'), b512: s('512'), b164: s('164'), direct: L.filter(x => /versé directement/.test(x[10])).length / 2 }; };
+    const sans = lit();
+    BANQUE.ops = [1, 2].map(i => ({ tx_id: 'deb' + i, date: '2026-10-21', montant: 48000, libelle: 'DEBLOCAGE PRET 04700588532' + i, source: 'pennylane' }));
+    const avec = lit(), manque = manquesComptes(2026).map(m => m[0] + ' > ' + m[1]).join(' | '); BANQUE.ops = []; return { sans, avec, manque }; });
+  ok(`prêts sans entrée de banque : versés directement pour l'achat (213 = 130 000 + 2 × 48 000 = 226 000) (${JSON.stringify(r.sans)})`, r.sans.b213 === 226000 && r.sans.b164 === -96000 && r.sans.direct === 2);
+  ok(`2 entrées "DEBLOCAGE PRET" pas classées : banque créditée (512 = 96 000 − 130 000 = −34 000), 213 pas doublé (130 000), 164 = 96 000 (${JSON.stringify(r.avec)})`, r.avec.b213 === 130000 && r.avec.b512 === -34000 && r.avec.b164 === -96000 && r.avec.direct === 0);
+  ok(`carte : "Banque négative" avec un bouton, même sans bilan de départ (${txt(r.manque)})`, /Banque négative[^|]*−34 000,00[^|]*> ouvertureComptes\(\)/.test(txt(r.manque)));
+  await p.close();
   // ---------- 6. Acomptes 2027 (BOI-IS-DECLA-20-10-10 § 120) : 1er = quart de l'impôt 2025 (avant-dernier), 2e = moitié de 2026 − 1er ----------
   etat = JSON.parse(etat); delete etat.sci.exercices; etat = JSON.stringify(etat);
   const acomptes = async (mois, jour) => { const q = await page(2027, mois, jour); const T = await q.evaluate(() => { const vrai = impotIS; impotIS = y => y === 2026 ? Object.assign({}, vrai(y), { is: 8000 }) : vrai(y); MEMO = null; return taches().filter(x => x.key.startsWith('isac-2027')).map(x => x.t + ' | ' + x.d); }); await q.close(); return T.map(txt); };
