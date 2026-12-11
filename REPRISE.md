@@ -138,6 +138,7 @@ Publier une fonction serveur : `sh tests/deploy_fn.sh envoyer-gmail` (ou `drive`
 | `tests/test120.js` | Dépenses en double banque branchée / Pennylane : pas de doublon créé, fusion, Annuler |
 | `tests/test121.js` | Ordures ménagères : "jamais à ce locataire", bail mobilité |
 | `tests/test122.js` | Factures reliées toutes seules (dossier à trier), factures annuelles qui couvrent plusieurs prélèvements |
+| `tests/test123.js` | FEC conforme (18 zones, nom, numéros continus, à-nouveaux, équilibre, résultat = liasse), clôture définitive d'un exercice IS (figé, empreinte, pas de réouverture), acomptes d'IS |
 
 Les tests « vraie base » utilisent deux comptes de test (`test-a@gestion-test.fr`, `test-b@gestion-test.fr`) et suppriment leurs espaces à la fin.
 Après chaque changement : `node tests/test5.js` au minimum, puis `./deploy.sh`.

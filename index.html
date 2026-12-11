@@ -2635,7 +2635,7 @@ function taches() {
     ["2044", `Déclarer tes loyers ${y - 1} (impôt sur le revenu)`, new Date(y, 4, 28), new Date(y, 3, 10), "L'appli a calculé les montants à recopier et te dit le régime le plus avantageux (micro-foncier ou réel). Date limite selon ton département, fin mai en général."],
     ["tf", "Taxe foncière " + y, new Date(y, 9, 15), new Date(y, 8, 1), "Saisis-la pour chaque logement : l'appli calcule ce que chaque locataire doit pour les ordures ménagères."]
   ] : [
-    ["ag", "Assemblée générale : approuver les comptes " + (y - 1), new Date(y, 5, 30), new Date(y, 4, 1), "Obligatoire chaque année dans les 6 mois après la clôture. Rédiger le procès-verbal et le garder dans le registre."],
+    ["ag", "Assemblée générale : approuver les comptes " + (y - 1), new Date(y, 5, 30), new Date(y, 4, 1), "Au moins une fois par an (Code civil, art. 1856), à la date prévue par tes statuts (souvent 6 mois après la clôture). Rédiger le procès-verbal et le garder dans le registre."],
     ["2072", S.sci.regime === "IS" ? "Déclaration de résultats IS (2065) " + (y - 1) : "Déclaration 2072-S de la SCI pour " + (y - 1), new Date(y, 4, 20), new Date(y, 3, 10), S.sci.regime === "IS" ? "Liasse fiscale à déposer en ligne (souvent via l'expert-comptable)." : "À déposer en ligne sur impots.gouv (espace professionnel). Chaque associé reporte ensuite sa part sur sa 2044 / déclaration de revenus."],
     ["tf", "Taxe foncière " + y, new Date(y, 9, 15), new Date(y, 8, 1), "À payer par la SCI. Saisis-la pour chaque bien : l'appli calcule ce que chaque locataire doit pour les ordures ménagères."],
     ["cfe", "CFE " + y + " (si la SCI y est soumise)", new Date(y, 11, 15), new Date(y, 10, 15), "Location vide : en général non concernée sauf recettes ≥ 100 000 €. Location meublée : concernée."]
@@ -2645,10 +2645,16 @@ function taches() {
   // 10. SCI à l'IS : acomptes (15/03, 15/06, 15/09, 15/12) si l'impôt de l'an dernier dépasse 3 000 €, solde avant le 15 mai
   if (estIS() && ouvertureIS()) { try {
     const y = TODAY.getFullYear(), o = ouvertureIS(), isDe = a => +o.an === a ? +o.is || 0 : a > +o.an ? impotIS(a).is : null, prec = isDe(y - 1);
-    if (prec > TAUX_IS.acompteSeuil) [3, 6, 9, 12].forEach((mo, i) => { const lim = new Date(y, mo - 1, 15), key = `isac-${y}-${i + 1}`;
-      if (TODAY >= addDays(lim, -20) && TODAY <= addDays(lim, 30) && !fait(key)) add({ key, prio: TODAY > lim ? "urgent" : "soon", date: lim, done: true, t: `Acompte n° ${i + 1} d'impôt sur les sociétés : ${eur(Math.round(prec * 0.25))}`, d: `Avant le ${fd(lim)}, sur l'espace professionnel (formulaire 2571). Un quart de l'impôt ${y - 1} (${eur(prec)}).`, acts: [["Espace professionnel ↗", "window.open('https://cfspro.impots.gouv.fr','_blank','noopener')", "primary"]] }); });
+    /* 1er acompte (15/03) : un quart de l'impôt de l'avant-dernier exercice, le dernier n'étant pas encore déclaré ; régularisé au 2e (BOI-IS-DECLA-20-10-10 § 120) */
+    const p2 = isDe(y - 2), q = Math.round(prec * 0.25), m1 = p2 === null ? q : p2 > 0 ? Math.round(p2 * 0.25) : 0, M = [m1, Math.max(0, Math.round(prec * 0.5) - m1), q, q];
+    const pq = i => i === 0 ? (p2 === null ? `Un quart de l'impôt ${y - 1} (${eur(prec)}).` : `Un quart de l'impôt ${y - 2} (${eur(p2)}) : celui de ${y - 1} n'est pas encore déclaré.`) : i === 1 ? `La moitié de l'impôt ${y - 1} (${eur(prec)}), moins le 1er acompte (${eur(m1)}).` : `Un quart de l'impôt ${y - 1} (${eur(prec)}).`;
+    if (prec > TAUX_IS.acompteSeuil) [3, 6, 9, 12].forEach((mo, i) => { const lim = new Date(y, mo - 1, 15), key = `isac-${y}-${i + 1}`; if (!(M[i] > 0)) return;
+      if (TODAY >= addDays(lim, -20) && TODAY <= addDays(lim, 30) && !fait(key)) add({ key, prio: TODAY > lim ? "urgent" : "soon", date: lim, done: true, t: `Acompte n° ${i + 1} d'impôt sur les sociétés : ${eur(M[i])}`, d: `Avant le ${fd(lim)}, sur l'espace professionnel (formulaire 2571). ${pq(i)}`, acts: [["Espace professionnel ↗", "window.open('https://cfspro.impots.gouv.fr','_blank','noopener')", "primary"]] }); });
     const sol = +o.an < y - 1 ? impotIS(y - 1).solde : null, lim = new Date(y, 4, 15), key = `isso-${y - 1}`;
     if (sol !== null && sol > 0 && TODAY >= new Date(y, 3, 15) && TODAY <= addDays(lim, 30) && !fait(key)) add({ key, prio: TODAY > lim ? "urgent" : "soon", date: lim, done: true, t: `Solde de l'impôt sur les sociétés ${y - 1} : ${eur(sol)}`, d: `Avant le ${fd(lim)} (relevé de solde 2572), en même temps que la liasse.`, acts: [["Voir la liasse", `liasseIS(${y - 1})`, "primary"], ["Espace professionnel ↗", "window.open('https://cfspro.impots.gouv.fr','_blank','noopener')"]] });
+    /* Après l'assemblée : figer l'exercice (PCG art. 1031-4 : au plus tard avant la fin de la période suivante) */
+    const pc = peutCloturerExo(y - 1), kc = `exo-${y - 1}`;
+    if (pc && TODAY >= new Date(y, 5, 1) && !fait(kc)) add({ key: kc, prio: TODAY >= new Date(y, 10, 1) ? "soon" : "info", date: TODAY, t: `Clôturer l'exercice ${y - 1}`, d: "Une fois les comptes approuvés : ils sont figés pour de bon, comme chez un comptable.", acts: [[pc.ok ? "🔒 Clôturer" : "Voir ce qui manque", pc.ok ? `cloturerExercice(${y - 1})` : `view.comptaAnnee=${y - 1};view.comptaOnglet='comptable';go('compta')`, "primary"]] });
   } catch (e) {} }
   // 10a. SCI à l'IS : amortissements pas encore commencés
   if (estIS() && S.biens.length && !(S.immos || []).length && !S.sci.repriseAmort) add({ key: "amort-depart", prio: TODAY.getMonth() >= 10 || TODAY.getMonth() <= 4 ? "soon" : "info", date: TODAY, t: "Amortissements de la SCI à mettre en place", d: "Sans eux, la SCI paie trop d'impôt. Le plus simple : repartir du tableau du comptable.", acts: [["Commencer", "ouvrirAmort()", "primary"]] });
@@ -5067,7 +5073,7 @@ function sectionCloture() {
       <p>Quand un mois est vérifié (loyers reçus, dépenses rangées), tu le <b>clôtures</b>. Ensuite plus personne ne peut le modifier par erreur : ni un associé, ni l'appli toute seule (pointage de la banque), ni un vieux téléphone pas à jour.</p>
       <p>Ça protège tes comptes, comme un comptable qui "arrête" ses mois. Un loyer d'octobre payé en novembre reste possible à noter : il compte en novembre.</p>
       <p>Besoin de corriger ? Le propriétaire rouvre le dernier mois clôturé, corrige, puis le reclôture.</p></details>
-    ${!MEMBRES ? "" : pro ? `<div class="row">${peutClore ? `<button class="small primary" onclick="cloturerMois('${suivant}')">🔒 Clôturer ${c ? "aussi " : "jusqu'à "}${esc(fm(suivant))}</button>` : ""}${c ? `<button class="small" onclick="rouvrirMois()">🔓 Rouvrir ${esc(fm(c))}</button>` : ""}</div>`
+    ${!MEMBRES ? "" : pro ? `<div class="row">${peutClore ? `<button class="small primary" onclick="cloturerMois('${suivant}')">🔒 Clôturer ${c ? "aussi " : "jusqu'à "}${esc(fm(suivant))}</button>` : ""}${c && !(dernierExoFige() && c <= `${dernierExoFige()}-12`) ? `<button class="small" onclick="rouvrirMois()">🔓 Rouvrir ${esc(fm(c))}</button>` : ""}</div>`
       : `<p class="note small">Seul le propriétaire (${esc(nomProprio())}) peut clôturer ou rouvrir un mois.</p>`}
   </section>`;
 }
@@ -5085,7 +5091,8 @@ function cloturerMois(m) {
 }
 function rouvrirMois() {
   if (!estProprio()) { toast(msgProprio("rouvrir un mois")); return; }
-  const c = clotureJusqua(), avant = c ? addM(c, -1) : null;
+  const c = clotureJusqua(), avant = c ? addM(c, -1) : null, fx = dernierExoFige();
+  if (fx && c && c <= `${fx}-12`) { toastActions(`L'exercice ${fx} est clôturé pour de bon : ses mois ne se rouvrent plus. Une erreur se corrige sur ${fx + 1}.`, [["Voir les comptes", `view.comptaAnnee=${fx + 1};view.comptaOnglet='comptable';go('compta')`]]); return; }
   confirmer(`Rouvrir ${fm(c)} ? Ses loyers et dépenses pourront de nouveau être modifiés, y compris par l'appli toute seule. Pense à le reclôturer après ta correction.`, () => changerCloture(avant < "2000" ? null : avant));
 }
 async function changerCloture(m) {
@@ -9344,28 +9351,54 @@ function manquesComptes(y) {
 function sectionComptesIS(y) {
   if (!estIS()) return "";
   const o = ouvertureIS(), cr = compteResultat(y), imp = impotIS(y), bl = bilanIS(y), M = manquesComptes(y), encours = y >= TODAY.getFullYear();
+  const fg = exoFige(y), pc = fg ? null : peutCloturerExo(y), recal = fg ? resultatRecalcule(y) : null;
+  const clo = fg ? `<span class="pill ok">🔒 Clôturé le ${fds(fg.le.slice(0, 10))}</span>` : pc ? `<button class="small${pc.ok ? " primary" : ""}" onclick="cloturerExercice(${y})">🔒 Clôturer l'exercice ${y}</button>` : "";
+  const bouge = fg && Math.abs(recal - fg.cr.avantIS) >= 1 ? `<div class="banner q-banner"><span>⚠️ <span>Des données de ${y} ont changé après la clôture (résultat recalculé ${eur(recal)} au lieu de ${eur(fg.cr.avantIS)}). Les comptes ${y} ne bougent plus : l'écart se corrige sur ${y + 1}.</span></span><button class="small" onclick="view.comptaAnnee=${y + 1};render()">Voir ${y + 1}</button></div>` : "";
   const eq = bl && bl.ecart !== null ? (Math.abs(bl.ecart) < 1 ? `<span class="pill ok">Bilan équilibré</span>` : `<button class="small" onclick="docBilan(${y})">⚠️ Bilan : écart de ${eur(bl.ecart)}</button>`) : bl ? `<button class="small" onclick="dispoFin(${y})">🏦 Indiquer la banque au 31/12</button>` : "";
   return `<section class="card" id="comptesIS"><h2>🧾 Comptes ${y}${encours ? " (provisoires)" : ""}${cq("comptesIS")}</h2>
-    ${o ? `<p class="note">Repris du bilan du comptable au 31/12/${o.an}.</p>${eq ? `<div class="row">${eq}</div>` : ""}` : `<p class="note">Pour faire tes comptes et ta déclaration sans comptable, l'appli part de son dernier bilan.</p>`}
+    ${o ? `<p class="note">Repris du bilan du comptable au 31/12/${o.an}.</p>${eq || clo ? `<div class="row">${eq}${clo}</div>` : ""}${bouge}` : `<p class="note">Pour faire tes comptes et ta déclaration sans comptable, l'appli part de son dernier bilan.</p>`}
     <div class="kpis"><div class="kpi"><span>Résultat avant impôt</span><b class="${cr.avantIS < 0 ? "bad-txt" : ""}">${eur(cr.avantIS)}</b><small>loyers ${eur(cr.produits)} − charges</small></div><div class="kpi"><span>Impôt sur les sociétés</span><b>${eur(imp.is)}</b><small>${imp.impute ? `après ${eur(imp.impute)} de déficits · ` : ""}${imp.acomptes ? `acomptes ${eur(imp.acomptes)} · ${imp.solde >= 0 ? "solde " + eur(imp.solde) : "trop versé " + eur(-imp.solde)}` : imp.is ? "à payer avant le 15 mai " + (y + 1) : "rien à payer"}</small></div></div>
     ${M.length ? `<ul class="todo plat">${M.map(([t, f]) => `<li><span class="tx">⚠️ ${t}</span><button class="small" onclick="${f}">Faire</button></li>`).join("")}</ul>` : ""}
     <div class="row">${o ? `<button class="primary" onclick="liasseIS(${y})">📄 Liasse 2065 + 2033</button>` : `<button class="primary" onclick="ouvertureComptes()">📋 Repartir du bilan du comptable</button>`}<button onclick="docCompteResultat(${y})">Compte de résultat</button>${o ? `<button onclick="docBilan(${y})">Bilan</button>` : ""}${menuPlus([o ? ["📋 Bilan de départ (comptable)", "ouvertureComptes()"] : null, ["🏦 Solde de la banque au 31/12", `dispoFin(${y})`], ["💶 Dividendes votés", `dividendesAnnee(${y})`], ["⚙️ Taux réduit de 15 %", "tauxReduitIS()"]])}</div>
-    <details class="pli-mini"><summary>Pourquoi ?</summary><p class="note">Une SCI à l'impôt sur les sociétés dépose chaque année en mai la déclaration 2065 et ses annexes 2033 (bilan, compte de résultat, immobilisations). Elle peut le faire elle-même, gratuitement, sur son espace professionnel impots.gouv (saisie en ligne), si ses recettes ne dépassent pas 236 000 € par an. L'appli calcule chaque case. Le bilan sert de contrôle : s'il ne s'équilibre pas, une opération manque.</p></details></section>`;
+    <details class="pli-mini"><summary>Pourquoi ?</summary><p class="note">Une SCI à l'impôt sur les sociétés dépose chaque année en mai la déclaration 2065 et ses annexes 2033 (bilan, compte de résultat, immobilisations). Elle peut le faire elle-même, gratuitement, sur son espace professionnel impots.gouv (saisie en ligne), tant qu'elle est au régime simplifié (recettes jusqu'à 286 000 € par an en 2026). L'appli calcule chaque case. Le bilan sert de contrôle : s'il ne s'équilibre pas, une opération manque. Une fois les comptes approuvés, "Clôturer l'exercice" les fige pour de bon, comme chez un comptable.</p></details></section>`;
 }
 function ouvertureComptes() {
+  if (dernierExoFige()) { toast(`Les comptes sont clôturés jusqu'en ${dernierExoFige()} : le bilan de départ ne se change plus.`); return; }
   const o = S.sci.ouverture || {}, an = +o.an || TODAY.getFullYear() - 1;
   const f = (l, n, extra = "") => fld(l, n, o[n] ?? "", "number", "", extra);
   modal("📋 Repartir du bilan du comptable", `<p class="full note">Prends le dernier bilan de ton comptable (formulaire 2033-A, ou "Bilan" des comptes annuels) et recopie ces cases. Laisse 0 si la ligne est vide.</p>
     ${fld("Bilan au 31/12 de l'année", "an", an, "number", "full", 'step="1" required')}
     ${f("Capital (case 120)", "capital")}${f("Réserves (cases 126 à 132)", "reserves")}${f("Report à nouveau (case 134)", "report")}${f("Résultat de l'exercice (case 136)", "resultat")}
-    ${f("Emprunts restant dus (case 156)", "emprunts")}${f("Comptes courants d'associés (case 172)", "cca")}${f("Autres dettes (case 173, sans les dépôts de garantie)", "dettes")}${f("Autres créances (case 072)", "creances")}
+    ${f("Emprunts restant dus (case 156)", "emprunts")}${f("Comptes courants d'associés (case 172)", "cca")}${f("Dettes fiscales (case 169 : solde d'impôt à payer)", "dettesFisc")}${f("Autres dettes (case 173, sans les dépôts de garantie)", "dettes")}${f("Autres créances (case 072)", "creances")}
     ${f("Disponibilités : banque au 31/12 (case 084)", "dispo")}${f("Déficits restant à reporter (2033-B, case 870)", "deficits")}${f("Impôt sur les sociétés de cette année-là (€)", "is", 'placeholder="sert aux acomptes"')}
     <details class="pli-mini full"><summary>Pourquoi ?</summary><p class="note">Les comptes d'une année partent de la fin de l'année d'avant. Avec ces chiffres, l'appli enchaîne les années suivantes toute seule. Le tableau des amortissements se reprend à part (carte Amortissements).</p></details>`,
     d => { const an = Math.round(+d.an); if (!(an >= 1990 && an < TODAY.getFullYear() + 1)) { toast("Année pas valable."); return false; }
-      const n = k => r2(+d[k] || 0); S.sci.ouverture = { an, capital: n("capital"), reserves: n("reserves"), report: n("report"), resultat: n("resultat"), emprunts: n("emprunts"), cca: n("cca"), dettes: n("dettes"), creances: n("creances"), dispo: n("dispo"), deficits: n("deficits"), is: n("is") };
+      const n = k => r2(+d[k] || 0); S.sci.ouverture = { an, capital: n("capital"), reserves: n("reserves"), report: n("report"), resultat: n("resultat"), emprunts: n("emprunts"), cca: n("cca"), dettes: n("dettes"), creances: n("creances"), dettesFisc: n("dettesFisc"), dispo: n("dispo"), deficits: n("deficits"), is: n("is") };
       if (!(+S.sci.capital > 0) && n("capital")) S.sci.capital = n("capital");
       setTimeout(() => toastActions(`✓ Bilan ${an} repris : les comptes ${an + 1} partent de là`, immos().length ? [["Voir les comptes", `view.comptaAnnee=${an + 1};view.comptaOnglet='comptable';render()`]] : [["Reprendre les amortissements", "ouvrirAmort()"]]), 60); });
 }
+/* Clôture définitive d'un exercice (PCG art. 1031-3, 1031-4) : comptes, liasse et FEC figés, avec la date, la personne et une empreinte */
+async function empreinte(txt) { try { const h = await crypto.subtle.digest("SHA-256", new TextEncoder().encode(txt)); return [...new Uint8Array(h)].map(b => b.toString(16).padStart(2, "0")).join(""); } catch (e) { return ""; } }
+function peutCloturerExo(y) {
+  const o = ouvertureIS(); if (!estIS() || !o || y <= +o.an || exoFige(y)) return null;
+  if (y >= TODAY.getFullYear()) return { pas: `L'exercice ${y} n'est pas fini.` };
+  if (y - 1 > +o.an && !exoFige(y - 1)) return { pas: `Clôture d'abord ${y - 1}.`, act: ["Voir " + (y - 1), `view.comptaAnnee=${y - 1};render()`] };
+  if (!(clotureJusqua() >= `${y}-12`)) return { pas: `Clôture d'abord les mois jusqu'à décembre ${y}.`, act: ["🔒 Clôturer les mois", `cloturerMois('${y}-12')`] };
+  const bl = bilanIS(y); if (!bl || bl.ecart === null) return { pas: "Indique le solde de la banque au 31/12.", act: ["🏦 Banque au 31/12", `dispoFin(${y})`] };
+  if (Math.abs(bl.ecart) >= 1) return { pas: `Le bilan ne s'équilibre pas (écart de ${eur(bl.ecart)}).`, act: ["Voir le bilan", `docBilan(${y})`] };
+  return { ok: true };
+}
+function cloturerExercice(y) {
+  if (!estProprio()) { toast(msgProprio("clôturer l'exercice")); return; }
+  const c = peutCloturerExo(y); if (!c) return; if (!c.ok) { toastActions(c.pas, c.act ? [c.act] : []); return; }
+  confirmer(`Clôturer l'exercice ${y} pour de bon ? Le bilan, le compte de résultat, la liasse et le fichier des écritures (FEC) ${y} ne pourront plus jamais changer, et ses mois ne pourront plus être rouverts. Une erreur trouvée plus tard se corrigera sur ${y + 1}.`, async () => {
+    const cp = x => JSON.parse(JSON.stringify(x)), cr = cp(compteResultat(y)), imp = cp(impotIS(y)), bl = cp(bilanIS(y)), fec = construireFEC(y), h = await empreinte(fec.texte);
+    S.sci.exercices = Object.assign({}, S.sci.exercices, { [y]: { le: new Date().toISOString(), par: (SB_USER && SB_USER.email) || "", cr, imp, bl, fec, empreinte: h } });
+    save(); render(); toast(`🔒 Exercice ${y} clôturé : ses comptes ne bougeront plus`);
+  });
+}
+/* Résultat recalculé avec les données d'aujourd'hui (sans les chiffres figés) : montre une modification faite après la clôture */
+function resultatRecalcule(y) { const m = MEMO; MEMO = null; SANS_FIGE = true; try { return compteResultat(y).avantIS; } finally { SANS_FIGE = false; MEMO = m; } }
 function dispoFin(y) {
   const v = (S.sci.dispoFin || {})[y], b = soldeBanqueAu(y);
   modal(`Banque au 31/12/${y}`, `<p class="full note">${b !== null ? `D'après ta banque branchée : <b>${eur(b)}</b>. Change-le seulement si ton relevé dit autre chose.` : "Recopie le solde de ton relevé de banque au 31 décembre (tous les comptes de la SCI)."}</p>${fld("Solde au 31/12 (€)", "v", v ?? (b ?? ""), "number", "full")}`,
@@ -9398,7 +9431,7 @@ function docCompteResultat(y) {
 function lignesBilan(bl) {
   const a = bl.actif, p = bl.passif;
   return { actif: [caseL("028", "Immobilisations corporelles (brut)", a.brut), caseL("030", "Amortissements", a.amort), caseL("", "Immobilisations nettes", a.net, 1), caseL("068", "Clients (loyers dus au 31/12)", a.clients), caseL("072", "Autres créances", a.autres), caseL("084", "Disponibilités (banque)", a.dispo), caseL(110, "Total actif", a.total, 1)],
-    passif: [caseL(120, "Capital", p.capital), caseL(132, "Réserves", p.reserves), caseL(134, "Report à nouveau", p.report), caseL(136, "Résultat de l'exercice", p.resultat), caseL(142, "Capitaux propres (total I)", p.capitaux, 1), caseL(156, "Emprunts et dettes assimilées", p.emprunts), caseL(169, "Dettes fiscales (solde d'impôt)", p.dettesFisc), caseL(172, "Comptes courants d'associés", p.cca), caseL(173, `Autres dettes${p.depots ? ` (dont ${eur(p.depots)} de dépôts de garantie)` : ""}`, p.autresDettes), caseL(175, "Produits constatés d'avance (loyers payés d'avance)", p.pca), caseL(180, "Total passif", p.total, 1)] };
+    passif: [caseL(120, "Capital", p.capital), caseL(132, "Réserves", p.reserves), caseL(134, "Report à nouveau", p.report), caseL(136, "Résultat de l'exercice", p.resultat), caseL(142, "Capitaux propres (total I)", p.capitaux, 1), caseL(156, "Emprunts et dettes assimilées", p.emprunts), caseL(169, "Dettes fiscales (solde d'impôt)", p.dettesFisc), caseL(172, "Comptes courants d'associés", p.cca), caseL(173, `Autres dettes${p.depots ? ` (dont ${eur(p.depots)} de dépôts de garantie)` : ""}`, p.autresDettes), caseL(175, "Produits constatés d'avance (loyers payés d'avance)", p.pca), caseL(176, "Total des dettes (III)", r2(p.total - p.capitaux), 1), caseL(180, "Total passif", p.total, 1)] };
 }
 function texteEcart(bl) {
   if (bl.ecart === null) return `<p>⚠️ Indique le solde de la banque au 31/12 pour vérifier que le bilan s'équilibre.</p>`;
@@ -9425,7 +9458,7 @@ function liasseIS(y) {
   const html = `<h1>Liasse ${y} : 2065 + 2033</h1><p>${esc(S.sci.nom || "")}${S.sci.siren ? " · SIREN " + esc(S.sci.siren) : ""} · exercice du 01/01/${y} au 31/12/${y}</p>
     ${M.length ? `<p>⚠️ <b>À compléter avant de déclarer</b> : ${M.map(m => esc(m[0])).join(" ; ")}.</p>` : ""}${bl.ecart !== null && Math.abs(bl.ecart) >= 1 ? texteEcart(bl) : ""}
     <p><b>Où la déposer</b> : impots.gouv.fr › Espace professionnel de la SCI › Déclarer › Résultat › formulaire 2065 et annexes 2033 (saisie en ligne, gratuit). Date limite : mi-mai ${y + 1}. Montants arrondis à l'euro.</p>
-    <h2>2033-A : bilan simplifié</h2><h3>Actif</h3>${tableCases(L.actif)}<h3>Passif</h3>${tableCases(L.passif)}
+    <h2>2033-A : bilan simplifié</h2><h3>Actif</h3>${tableCases(L.actif)}<h3>Passif</h3>${tableCases(L.passif)}<h3>Renvois</h3>${tableCases([caseL(182, "Coût des immobilisations acquises ou créées dans l'année", r2(T.aug))])}
     <h2>2033-B : compte de résultat simplifié</h2>${tableCases(lignesCR(y))}
     <h3>Résultat fiscal</h3>${tableCases([cr.avantIS >= 0 ? caseL(312, "Bénéfice comptable (avant impôt, l'impôt n'est pas déductible)", Math.round(cr.avantIS)) : caseL(314, "Déficit comptable", Math.round(-cr.avantIS)), imp.rf >= 0 ? caseL(352, "Résultat fiscal avant déficits : bénéfice", imp.rf) : caseL(354, "Résultat fiscal avant déficits : déficit", -imp.rf), caseL(360, "Déficits antérieurs imputés", imp.impute), imp.rfa >= 0 ? caseL(370, "Résultat fiscal : bénéfice", imp.rfa, 1) : caseL(372, "Résultat fiscal : déficit", -imp.rfa, 1),
       caseL(982, "Déficits restant à reporter de l'an dernier", imp.stockDebut), caseL(983, "Déficits imputés", imp.impute), caseL(860, "Déficit de l'exercice", imp.rf < 0 ? -imp.rf : 0), caseL(870, "Total des déficits restant à reporter", imp.stockFin)])}
@@ -9439,18 +9472,95 @@ function liasseIS(y) {
 }
 /* ================= Fichier des écritures comptables (FEC) pour le comptable ================= */
 const COMPTE_CAT = { "Impôt sur les sociétés": ["444", "État, impôt sur les bénéfices"], "Dividendes versés aux associés": ["457", "Associés, dividendes à payer"], "Remboursement à un associé (compte courant)": ["455", "Associés, comptes courants"], "Taxe foncière": ["63512", "Taxes foncières"], "Charges de copropriété": ["614", "Charges locatives et de copropriété"], "Assurance propriétaire (PNO)": ["616", "Primes d'assurance"], "Assurance loyers impayés": ["616", "Primes d'assurance"], "Travaux d'entretien / réparation": ["615", "Entretien et réparations"], "Travaux d'amélioration": ["2135", "Agencements et aménagements"], "Intérêts d'emprunt": ["6611", "Intérêts des emprunts"], "Assurance emprunteur": ["616", "Primes d'assurance"], "Remboursement capital emprunt": ["164", "Emprunts"], "Échéance de prêt (capital + intérêts, à ventiler)": ["164", "Emprunts (à ventiler)"], "Achat du bien / frais d'acquisition": ["213", "Constructions"], "Frais bancaires": ["627", "Services bancaires"], "Honoraires (comptable, notaire, avocat…)": ["6226", "Honoraires"], "Diagnostics": ["6226", "Honoraires"], "Eau / électricité / gaz": ["6061", "Fournitures non stockables"], "Frais de gestion / annonces": ["6231", "Annonces et insertions"], "Autre": ["658", "Charges diverses"] };
-function exportFEC(y) { const f = contenuFEC(y); download(f.nom, f.texte, "text/plain"); toast("Fichier prêt : envoie-le à ton comptable, il l'importe directement."); }
-function contenuFEC(y) {
-  const E = [], d8 = d => String(d || "").replace(/-/g, ""), n = v => r2(v).toFixed(2).replace(".", ","); let num = 0;
-  const ecr = (jr, jl, date, lib, piece, lignes) => { num++; lignes.forEach(([c, cl, deb, cre]) => E.push([jr, jl, String(num).padStart(6, "0"), d8(date), c, cl, "", "", piece, d8(date), lib, n(deb), n(cre), "", "", d8(date), "", ""])); };
-  S.paiements.filter(p => (p.date || "").startsWith(String(y))).forEach(p => { const b = bail(p.bailId); if (!b) return; const e = echeance(b, p.mois), part = e && e.du > 0 ? Math.min(1, (e.ch + e.exT) / e.du) : 0, ch = r2(p.montant * part), lo = r2(p.montant - ch);
-    ecr("BQ", "Banque", p.date, `Loyer ${p.mois} ${nomCourt(b.nom)}`, "L" + p.id, [["512", "Banque", p.montant, 0], ["706", "Loyers", 0, lo], ...(ch ? [["708", "Charges refacturées", 0, ch]] : [])]); });
-  (S.taxes || []).forEach(tx => tx.parts.filter(p => p.payeLe && p.payeLe.startsWith(String(y))).forEach(p => { const b = bail(p.bailId); ecr("BQ", "Banque", p.payeLe, `Ordures ménagères ${tx.annee} ${b ? nomCourt(b.nom) : ""}`, "T" + tx.id, [["512", "Banque", p.montant, 0], ["708", "Charges refacturées", 0, p.montant]]); }));
-  S.depenses.filter(d => (d.date || "").startsWith(String(y))).forEach(d => { const [c, cl] = COMPTE_CAT[d.categorie] || COMPTE_CAT.Autre; ecr("BQ", "Banque", d.date, `${d.libelle || d.categorie}${d.bienId ? " · " + bienLabel(bien(d.bienId)) : ""}`, "D" + d.id, [[c, cl, +d.montant, 0], ["512", "Banque", 0, +d.montant]]); });
-  if (estIS()) immos().forEach(l => { const dt = dotImmo(l, y), n = NATURES_IMMO[l.nature] || NATURES_IMMO.autre; if (dt > 0 && n.a) ecr("OD", "Opérations diverses", `${y}-12-31`, `Dotation amortissement ${l.libelle}`, "A" + l.id, [["6811", "Dotations aux amortissements", dt, 0], [n.a, "Amortissements " + n.t, 0, dt]]); });
-  E.sort((a, b) => a[3].localeCompare(b[3]));
-  const tete = ["JournalCode", "JournalLib", "EcritureNum", "EcritureDate", "CompteNum", "CompteLib", "CompAuxNum", "CompAuxLib", "PieceRef", "PieceDate", "EcritureLib", "Debit", "Credit", "EcritureLet", "DateLet", "ValidDate", "Montantdevise", "Idevise"];
-  return { nom: `${(S.sci.siren || "000000000").replace(/\s/g, "")}FEC${y}1231.txt`, texte: [tete, ...E].map(r => r.map(x => String(x).replace(/[\t\n]/g, " ")).join("\t")).join("\r\n") };
+function exportFEC(y) { const f = contenuFEC(y); download(f.nom, f.texte, "text/plain"); if (f.sansSiren) toastActions("⚠️ Fichier prêt, mais sans numéro SIREN : le nom du fichier doit commencer par le SIREN.", [["Ajouter le SIREN", "reglage('sci')"]]); else toast(exoFige(y) ? "Fichier prêt (exercice clôturé, il ne changera plus)." : "Fichier prêt : envoie-le à ton comptable, il l'importe directement."); }
+function contenuFEC(y) { const f = exoFige(y); return f && f.fec ? f.fec : construireFEC(y); }
+/* FEC conforme à l'art. A47 A-1 du LPF (VII et XII) : 18 colonnes dans l'ordre, tabulation, UTF-8, dates AAAAMMJJ, virgule décimale,
+   écritures classées par date et numérotées sans trou. À l'IS : écritures d'à-nouveaux en premiers numéros (VII 3°), puis écritures
+   d'inventaire (amortissements, loyers à recevoir et payés d'avance, intérêts des tableaux de prêt, impôt) : le FEC donne le même résultat
+   que le compte de résultat. Pas d'écriture de solde des comptes de charges et de produits (exclue par le texte). */
+const FEC_TETE = ["JournalCode", "JournalLib", "EcritureNum", "EcritureDate", "CompteNum", "CompteLib", "CompAuxNum", "CompAuxLib", "PieceRef", "PieceDate", "EcritureLib", "Debit", "Credit", "EcritureLet", "DateLet", "ValidDate", "Montantdevise", "Idevise"];
+const LIB_COMPTE = { 2111: "Terrains", 2131: "Constructions (bâtiments)", 2135: "Installations générales, agencements", 2184: "Mobilier", 2188: "Autres immobilisations corporelles", 28131: "Amortissements des constructions", 28135: "Amortissements des installations et agencements", 28184: "Amortissements du mobilier", 28188: "Amortissements des autres immobilisations" };
+const sensFEC = (c, cl, v) => (v = r2(v)) >= 0 ? [c, cl, v, 0] : [c, cl, 0, -v]; /* v positif : débit */
+/* Écriture d'à-nouveaux au 01/01/y : le bilan au 31/12/(y-1) (bilan du comptable la 1re année, sinon celui de l'appli) */
+/* Année d'avant clôturée : les à-nouveaux reprennent exactement les soldes de son FEC figé (comptes 1 à 5, résultat en 120 / 129) */
+function anDepuisFEC(texte) {
+  const S1 = {}, num = v => +String(v || "0").replace(",", "."); let res = 0;
+  texte.split("\r\n").slice(1).forEach(l => { const r = l.split("\t"), v = num(r[11]) - num(r[12]); if (/^[67]/.test(r[4])) res -= v; else if (/^[1-5]/.test(r[4])) { S1[r[4]] = S1[r[4]] || { lib: r[5], v: 0 }; S1[r[4]].v += v; } });
+  const L = Object.entries(S1).filter(([, x]) => r2(x.v)).map(([c, x]) => sensFEC(c, x.lib, x.v));
+  if (r2(res)) L.push(sensFEC(res >= 0 ? "120" : "129", res >= 0 ? "Résultat de l'exercice (bénéfice)" : "Résultat de l'exercice (perte)", -res));
+  return L;
+}
+function aNouveaux(y) {
+  const f0 = exoFige(y - 1); if (f0 && f0.fec) return anDepuisFEC(f0.fec.texte);
+  const o = ouvertureIS(), p = y - 1, L = [], brut = {}, am = {};
+  immos().forEach(l => { const nt = NATURES_IMMO[l.nature] || NATURES_IMMO.autre;
+    if (l.date && l.date <= `${p}-12-31`) brut[nt.c] = r2((brut[nt.c] || 0) + (+l.valeur || 0));
+    if (nt.a) { const c = r2(cumulImmo(l, p)); if (c) am[nt.a] = r2((am[nt.a] || 0) + c); } });
+  let v;
+  if (y === +o.an + 1) { const c = creancesAu(p); v = { capital: +o.capital || 0, reserves: +o.reserves || 0, report: +o.report || 0, resultat: +o.resultat || 0, emprunts: +o.emprunts || 0, cca: +o.cca || 0, dettes: +o.dettes || 0, dettesFisc: +o.dettesFisc || 0, creances: +o.creances || 0, creanceIS: 0, dispo: +o.dispo || 0, clients: c.creances, pca: c.avances, depots: depotsAu(p) }; }
+  else { const bl = bilanIS(p), ci = Math.max(0, -impotIS(p).solde); v = { capital: bl.passif.capital, reserves: bl.passif.reserves, report: bl.passif.report, resultat: bl.passif.resultat, emprunts: bl.passif.emprunts, cca: bl.passif.cca, dettes: r2(bl.passif.autresDettes - bl.passif.depots), dettesFisc: bl.passif.dettesFisc, creances: r2(bl.actif.autres - ci), creanceIS: ci, dispo: bl.actif.dispo === null || bl.actif.dispo === undefined ? +bl.dispo || 0 : bl.actif.dispo, clients: bl.actif.clients, pca: bl.passif.pca, depots: bl.passif.depots }; }
+  Object.entries(brut).forEach(([c, x]) => L.push(sensFEC(c, LIB_COMPTE[c] || "Immobilisations corporelles", x)));
+  Object.entries(am).forEach(([c, x]) => L.push(sensFEC(c, LIB_COMPTE[c] || "Amortissements", -x)));
+  L.push(sensFEC("4181", "Locataires, produits à recevoir", v.clients), sensFEC("467", "Autres comptes débiteurs", v.creances), sensFEC("444", "État, impôt sur les bénéfices", v.creanceIS - v.dettesFisc), sensFEC("512", "Banque", v.dispo),
+    sensFEC("101", "Capital", -v.capital), sensFEC("106", "Réserves", -v.reserves), v.report >= 0 ? sensFEC("110", "Report à nouveau (solde créditeur)", -v.report) : sensFEC("119", "Report à nouveau (solde débiteur)", -v.report),
+    v.resultat >= 0 ? sensFEC("120", "Résultat de l'exercice (bénéfice)", -v.resultat) : sensFEC("129", "Résultat de l'exercice (perte)", -v.resultat),
+    sensFEC("164", "Emprunts", -v.emprunts), sensFEC("455", "Associés, comptes courants", -v.cca), sensFEC("165", "Dépôts et cautionnements reçus", -v.depots), sensFEC("467", "Autres comptes créditeurs", -v.dettes), sensFEC("487", "Produits constatés d'avance", -v.pca));
+  const ecart = r2(L.reduce((s, l) => s + l[2] - l[3], 0));
+  if (ecart) L.push(sensFEC("471", "Compte d'attente (écart du bilan d'ouverture)", -ecart));
+  return L;
+}
+function construireFEC(y) {
+  const ys = String(y), E = [], is = estIS(), o = is ? ouvertureIS() : null, deb = `${y}-01-01`, fin = `${y}-12-31`, OD = ["OD", "Opérations diverses"], BQ = ["BQ", "Banque"], C512 = ["512", "Banque"], C455 = ["455", "Associés, comptes courants"];
+  const d8 = d => String(d || "").slice(0, 10).replace(/-/g, ""), n = v => r2(v).toFixed(2).replace(".", ",");
+  const ecr = ([jr, jl], date, lib, piece, lignes) => { const L = lignes.filter(l => r2(l[2]) || r2(l[3])).map(([c, cl, d, k]) => [c, cl, r2(d), r2(k)]); if (L.length) E.push({ jr, jl, date: String(date).slice(0, 10), lib, piece, L, an: jr === "AN" ? 1 : 0, i: E.length }); };
+  /* 1. À-nouveaux, puis extourne des loyers à recevoir / payés d'avance de l'an dernier */
+  if (o && y > +o.an) ecr(["AN", "A nouveaux"], deb, `A nouveaux au 01/01/${y}`, "AN" + y, aNouveaux(y));
+  if (is) { const f0 = exoFige(y - 1), c0 = f0 ? { creances: f0.cr.creances, avances: f0.cr.avances } : creancesAu(y - 1);
+    ecr(OD, deb, `Extourne des loyers à recevoir au 31/12/${y - 1}`, "EXT" + y, [["706", "Loyers", c0.creances, 0], ["4181", "Locataires, produits à recevoir", 0, c0.creances]]);
+    ecr(OD, deb, `Extourne des loyers payés d'avance au 31/12/${y - 1}`, "EXT" + y, [["487", "Produits constatés d'avance", c0.avances, 0], ["706", "Loyers", 0, c0.avances]]); }
+  /* 2. Banque : loyers, ordures ménagères, autres entrées, dépôts de garantie, apports, dépenses */
+  S.paiements.filter(p => (p.date || "").startsWith(ys)).forEach(p => { const b = bail(p.bailId); if (!b) return; const e = echeance(b, p.mois), part = e && e.du > 0 ? Math.min(1, (e.ch + e.exT) / e.du) : 0, ch = r2(p.montant * part), lo = r2(p.montant - ch);
+    ecr(BQ, p.date, `Loyer ${p.mois} ${nomCourt(b.nom)}`, "L" + p.id, [[...C512, p.montant, 0], ["706", "Loyers", 0, lo], ["708", "Charges refacturées", 0, ch]]); });
+  (S.taxes || []).forEach(tx => tx.parts.filter(p => p.payeLe && p.payeLe.startsWith(ys)).forEach(p => { const b = bail(p.bailId); ecr(BQ, p.payeLe, `Ordures ménagères ${tx.annee} ${b ? nomCourt(b.nom) : ""}`, "T" + tx.id, [[...C512, p.montant, 0], ["708", "Charges refacturées", 0, p.montant]]); }));
+  recettesBanque(y).forEach(({ o: op, k }) => ecr(BQ, op.date, `Loyer lu dans la banque${k && bien(k) ? " · " + bienLabel(bien(k)) : ""}`, "B" + op.tx_id, [[...C512, op.montant, 0], ["706", "Loyers", 0, op.montant]]));
+  S.baux.forEach(b => { if (!(+b.depot > 0)) return;
+    if ((b.dateEntree || "").startsWith(ys)) ecr(BQ, b.dateEntree, `Dépôt de garantie reçu ${nomCourt(b.nom)}`, "G" + b.id, [[...C512, +b.depot, 0], ["165", "Dépôts et cautionnements reçus", 0, +b.depot]]);
+    if ((b.depotRestitue || "").startsWith(ys)) ecr(BQ, b.depotRestitue, `Dépôt de garantie rendu ${nomCourt(b.nom)}`, "GR" + b.id, [["165", "Dépôts et cautionnements reçus", +b.depot, 0], [...C512, 0, +b.depot]]); });
+  if (SB && BANQUE.ops.length) BANQUE.ops.filter(op => op.montant > 0 && op.date.startsWith(ys) && (S.banqueVus || {})[op.tx_id] && ["Apport d'un associé", "Déblocage de prêt"].includes(S.banqueVus[op.tx_id].e)).forEach(op => { const pret = S.banqueVus[op.tx_id].e === "Déblocage de prêt";
+    ecr(BQ, op.date, pret ? "Déblocage de prêt" : "Apport d'un associé", "B" + op.tx_id, [[...C512, op.montant, 0], [...(pret ? ["164", "Emprunts"] : C455), 0, op.montant]]); });
+  S.depenses.filter(d => (d.date || "").startsWith(ys)).forEach(d => { const [c, cl] = COMPTE_CAT[d.categorie] || COMPTE_CAT.Autre;
+    ecr(d.avancePar ? OD : BQ, d.date, `${d.libelle || d.categorie}${d.bienId ? " · " + bienLabel(bien(d.bienId)) : ""}${d.avancePar ? " (avancé par un associé)" : ""}`, "D" + d.id, [[c, cl, +d.montant, 0], [...(d.avancePar ? C455 : C512), 0, +d.montant]]); });
+  S.depenses.filter(d => d.avancePar && (d.rembourseLe || "").startsWith(ys)).forEach(d => ecr(BQ, d.rembourseLe, `Remboursement à l'associé : ${d.libelle || d.categorie}`, "R" + d.id, [[...C455, +d.montant, 0], [...C512, 0, +d.montant]]));
+  /* 3. Affectation du résultat de l'an dernier (décision de l'assemblée) : report à nouveau et dividendes */
+  if (o && y > +o.an) { const res = y - 1 === +o.an ? +o.resultat || 0 : bilanIS(y - 1).resultat, div = +((S.sci.dividendes || {})[y]) || 0, delta = r2(res - div);
+    const pd = S.depenses.filter(d => d.categorie === CAT_DIV && (d.date || "").startsWith(ys)).map(d => d.date).sort()[0], date = pd && pd < `${y}-06-30` ? pd : `${y}-06-30`;
+    ecr(OD, date, `Affectation du résultat ${y - 1}`, "AG" + (y - 1), [sensFEC(res >= 0 ? "120" : "129", res >= 0 ? "Résultat de l'exercice (bénéfice)" : "Résultat de l'exercice (perte)", res), sensFEC(delta >= 0 ? "110" : "119", delta >= 0 ? "Report à nouveau (solde créditeur)" : "Report à nouveau (solde débiteur)", -delta), ["457", "Associés, dividendes à payer", 0, div]]); }
+  /* 4. Inventaire (IS) : biens mis en service, amortissements, intérêts des tableaux de prêt, loyers à recevoir et payés d'avance, impôt */
+  if (is) {
+    immos().filter(l => !l.depId && (l.date || "").startsWith(ys) && (!o || y > +o.an)).forEach(l => { const nt = NATURES_IMMO[l.nature] || NATURES_IMMO.autre; ecr(OD, l.date, `Mise en service : ${l.libelle}`, "I" + l.id, [[nt.c, LIB_COMPTE[nt.c] || nt.t, +l.valeur, 0], ["213", "Constructions (prix payé, à répartir)", 0, +l.valeur]]); });
+    immos().forEach(l => { const dt = dotImmo(l, y), nt = NATURES_IMMO[l.nature] || NATURES_IMMO.autre; if (dt > 0 && nt.a) ecr(OD, fin, `Dotation amortissement ${l.libelle}`, "A" + l.id, [["6811", "Dotations aux amortissements", dt, 0], [nt.a, LIB_COMPTE[nt.a] || "Amortissements", 0, dt]]); });
+    const couv = depensesCouvertes(), tab = r2([...S.biens.map(b => b.id), ""].reduce((s, id) => s + interetsTableaux(y, id), 0)), vu = r2(S.depenses.filter(d => (d.date || "").startsWith(ys) && couv.has(d.id)).reduce((s, d) => s + +d.montant, 0)), adj = r2(tab - vu);
+    if (adj) ecr(OD, fin, "Intérêts d'emprunt d'après les tableaux de prêt (part comprise dans les échéances)", "PRET" + y, [sensFEC("6611", "Intérêts des emprunts", adj), sensFEC("164", "Emprunts", -adj)]);
+    const c1 = creancesAu(y);
+    ecr(OD, fin, `Loyers dus et pas encore payés au 31/12/${y}`, "PAR" + y, [["4181", "Locataires, produits à recevoir", c1.creances, 0], ["706", "Loyers", 0, c1.creances]]);
+    ecr(OD, fin, `Loyers payés d'avance pour ${y + 1}`, "PCA" + y, [["706", "Loyers", c1.avances, 0], ["487", "Produits constatés d'avance", 0, c1.avances]]);
+    const imp = impotIS(y); ecr(OD, fin, `Impôt sur les sociétés ${y}`, "IS" + y, [["695", "Impôts sur les bénéfices", imp.is, 0], ["444", "État, impôt sur les bénéfices", 0, imp.is]]);
+  }
+  /* 5. Ordre chronologique (à-nouveaux d'abord) puis numéros continus : 000001, 000002… */
+  E.sort((a, b) => (b.an - a.an) || a.date.localeCompare(b.date) || a.i - b.i);
+  const lignes = []; E.forEach((e, k) => { const num = String(k + 1).padStart(6, "0"); e.L.forEach(([c, cl, d, cr]) => lignes.push([e.jr, e.jl, num, d8(e.date), c, cl, "", "", e.piece, d8(e.date), e.lib, n(d), n(cr), "", "", d8(e.date), "", ""])); });
+  const siren = String(S.sci.siren || "").replace(/\D/g, "");
+  return { nom: `${siren.length === 9 ? siren : "000000000"}FEC${y}1231.txt`, sansSiren: siren.length !== 9, ecritures: E.length, texte: [FEC_TETE, ...lignes].map(r => r.map(x => String(x).replace(/[\t\r\n]/g, " ")).join("\t")).join("\r\n") };
+}
+/* Description jointe au FEC (LPF art. A47 A-1, XI) */
+function descriptifFEC(y) {
+  const f = contenuFEC(y);
+  return [`Fichier des écritures comptables ${f.nom} - ${S.sci.nom || ""} - exercice du 01/01/${y} au 31/12/${y}`, "Fichier à plat, enregistrements de longueur variable séparés par retour chariot + fin de ligne (CR LF), zones séparées par une tabulation.",
+    "Jeu de caractères : UTF-8 (ISO/CEI 10646). Dates au format AAAAMMJJ. Montants en euros, virgule décimale, sans séparateur de milliers. Première ligne : nom des 18 zones de l'art. A47 A-1 du LPF.",
+    "Journaux : AN = à-nouveaux (premiers numéros), BQ = banque, OD = opérations diverses (inventaire, affectation du résultat, dépenses avancées par un associé).",
+    "PieceRef : L = loyer, T = ordures ménagères, B = opération bancaire, G/GR = dépôt de garantie reçu/rendu, D = dépense, R = remboursement d'associé, A = amortissement, I = mise en service, EXT/PAR/PCA = loyers à recevoir et payés d'avance, PRET = intérêts des tableaux de prêt, IS = impôt, AG = affectation du résultat.",
+    "Pas de mode brouillard : la date de validation (ValidDate) est la date de comptabilisation. Lettrage, comptes auxiliaires et devises non utilisés (zones à blanc).",
+    exoFige(y) ? `Exercice clôturé le ${fds(exoFige(y).le.slice(0, 10))} ; empreinte SHA-256 du fichier : ${exoFige(y).empreinte || "-"}.` : "Exercice pas encore clôturé : fichier provisoire."].join("\r\n");
 }
 
 /* ================= Parcours d'arrivée et de départ ================= */
