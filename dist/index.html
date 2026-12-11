@@ -28,7 +28,7 @@
 <link rel="apple-touch-startup-image" media="(device-width: 810px) and (device-height: 1080px) and (-webkit-device-pixel-ratio: 2) and (orientation: portrait)" href="demarrage-1620x2160.png">
 <link rel="icon" type="image/png" sizes="192x192" href="icon-192.png">
 <script src="supabase.js"></script>
-<script>window.APP_SUPABASE = {"url": "https://bcfcrqmpeyaoovluvhhn.supabase.co", "cle": "sb_publishable_23UtXl16W2EQ61M3In4R8A_wIEDNHDm", "vapid": "", "dropbox": ""}; window.APP_VERSION = {"id": "e21e9a2", "date": "2026-12-07T14:52"};</script>
+<script>window.APP_SUPABASE = {"url": "https://bcfcrqmpeyaoovluvhhn.supabase.co", "cle": "sb_publishable_23UtXl16W2EQ61M3In4R8A_wIEDNHDm", "vapid": "", "dropbox": ""}; window.APP_VERSION = {"id": "25a1eb0", "date": "2026-12-11T14:28"};</script>
 
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
@@ -375,6 +375,7 @@ details.surv > summary::before { content: "›"; font-size: 1.2em; transition: t
 details.surv[open] > summary::before { transform: rotate(90deg); }
 .todo li.deux .tx { flex: 1 1 60%; }
 .todo li.deux .acts-li { flex-basis: 100%; justify-content: flex-start; padding-left: 52px; }
+.dbl-l { margin: 10px 0; } .todo.dbl-l li.deux .acts-li { padding-left: 0; } .dbl-dep .tx { overflow-wrap: anywhere; }
 .todo li { display: flex; align-items: center; gap: 12px; padding: 13px 14px; min-height: 64px; }
 .todo li + li { border-top: 1px solid var(--line); }
 .todo .ico { width: 38px; height: 38px; border-radius: 11px; display: grid; place-items: center; flex: none; background: var(--surface-2); color: var(--ink-2); }
@@ -1333,6 +1334,7 @@ function dedoublonnerPaiements() { return false; }
 /* Enregistre les virements des locataires comme paiements (sans doublon avec ce qui a été saisi à la main) */
 function rapprocherBanque() {
   let n = 0, modif = dedoublonnerPaiements(); const soldes = [];
+  try { if (relierDepensesAutreSource()) modif = true; } catch (e) {} // dépense déjà rangée sous le numéro de l'autre source : on la relie, on ne la recrée pas
   const ids = new Set(BANQUE.ops.map(o => String(o.tx_id)));
   const lies = new Set(S.paiements.filter(p => p.tx).map(p => String(p.tx)));
   for (const op of BANQUE.ops.slice().sort((a, b) => a.date.localeCompare(b.date))) {
@@ -1399,9 +1401,9 @@ function carteBanqueAccueil() {
 }
 /* Sorties d'argent de la banque à transformer en dépenses de compta (classées d'avance, validées par toi) */
 function sortiesAClasser(y) {
-  const deja = new Set(S.depenses.filter(d => d.banqueTx).map(d => String(d.banqueTx))), vus = S.banqueVus || {};
+  const deja = depensesParOp(), vus = S.banqueVus || {}; // déjà rangée, même si c'est sous le numéro de l'autre source (Pennylane / banque en direct)
   const tfSaisie = r2((S.taxes || []).filter(t => t.annee === +y).reduce((a, t) => a + (+t.total || 0), 0));
-  return BANQUE.ops.filter(o => o.montant < 0 && o.date.startsWith(String(y)) && !deja.has(o.tx_id) && vus[o.tx_id] !== "ignore"
+  return BANQUE.ops.filter(o => o.montant < 0 && o.date.startsWith(String(y)) && !deja.has(String(o.tx_id)) && vus[o.tx_id] !== "ignore"
     && !(tfSaisie > 0 && classerSortie(o).cat === "Taxe foncière" && Math.abs(-o.montant - tfSaisie) < 2 + tfSaisie * 0.5));
 }
 function sectionSorties(y) {
@@ -1432,9 +1434,9 @@ function sectionSorties(y) {
 function validerSorties(f, groupe) {
   const d = Object.fromEntries(new FormData(f).entries()); let n = 0, sansCat = 0;
   avecAnnuler(() => {
-    const regles = Object.assign({}, S.sci.reglesBanque);
+    const regles = Object.assign({}, S.sci.reglesBanque), deja = depensesParOp();
     BANQUE.ops.forEach(o => {
-      if (!d["ok_" + o.tx_id] || (groupe && d["grp_" + o.tx_id] !== groupe)) return; const cat = d["cat_" + o.tx_id], bienId = d["bien_" + o.tx_id] || "";
+      if (!d["ok_" + o.tx_id] || (groupe && d["grp_" + o.tx_id] !== groupe) || deja.has(String(o.tx_id))) return; const cat = d["cat_" + o.tx_id], bienId = d["bien_" + o.tx_id] || "";
       if (!cat) { sansCat++; return; }
       const auto = classerSortie(o);
       if (cat !== auto.cat || bienId !== auto.bienId) regles[motifBanque(o.libelle)] = { cat, bienId };
@@ -1443,6 +1445,108 @@ function validerSorties(f, groupe) {
     S.sci.reglesBanque = regles; save(); render();
     toast(n ? `✓ ${n} dépense${n > 1 ? "s" : ""} rangée${n > 1 ? "s" : ""} dans la compta` + (sansCat ? ` · ${sansCat} sans catégorie laissée${sansCat > 1 ? "s" : ""} de côté` : "") : "Coche des lignes et choisis leur catégorie.");
   });
+}
+/* ================= Même sortie d'argent vue par deux sources (banque en direct + Pennylane) =================
+   Chaque source donne son propre numéro (tx_id) : sans précaution, un paiement devenait deux dépenses.
+   Même opération = sources différentes, même montant au centime, dates à 1 jour près, libellés compatibles.
+   Jamais deux opérations d'une même source (ex. deux vraies échéances de 253,43 € le même jour, prêts 03 et 04).
+   La dépense garde l'autre numéro (d.txAutre, comme les loyers). Les doublons déjà là sont proposés, jamais supprimés seuls. */
+const MOTS_BQ_VIDES = new Set(["VIR", "VIREMENT", "SEPA", "INST", "PRLV", "PRELEVEMENT", "CB", "CARTE", "FACT", "FACTURE", "EUR", "DES", "LES", "AUX", "PAR", "POUR", "ECH"]);
+const motsBq = l => normTxt(l).replace(/[^A-Z0-9]+/g, " ").trim().split(" ").filter(Boolean);
+/* 0 = pas la même opération ; sinon, plus c'est grand plus les libellés se ressemblent */
+function procheLib(a, b) {
+  const A = motsBq(a), B = motsBq(b), setB = new Set(B), refs = L => L.filter(m => m.length >= 5 && /\d/.test(m));
+  // deux références presque pareilles mais différentes (…173449UI / …173450UI, …58853203 / …58853204) : deux opérations
+  for (const x of refs(A)) for (const y of refs(B)) { if (x.startsWith(y) || y.startsWith(x)) continue; let k = 0; while (k < x.length && x[k] === y[k]) k++; if (k >= 4 && k >= Math.min(x.length, y.length) * 0.6) return 0; }
+  // petit numéro juste après le même mot ("…588532 03" / "…588532 04") : deux prêts différents
+  const suite = L => { const m = {}; L.forEach((x, i) => { if (i && /^\d{1,3}$/.test(x) && L[i - 1].length >= 3) (m[L[i - 1]] = m[L[i - 1]] || new Set()).add(x); }); return m; };
+  const sa = suite(A), sb = suite(B); for (const k in sa) if (sb[k] && ![...sa[k]].some(x => sb[k].has(x))) return 0;
+  const communs = [...new Set(A)].filter(m => setB.has(m));
+  if (!communs.some(m => m.length >= 3 && !MOTS_BQ_VIDES.has(m) && !MOTS_VIDES.has(m))) return 0;
+  return communs.length + 1;
+}
+const principalBq = () => BANQUE.principal || (BANQUE.lien && BANQUE.lien.source) || "principal";
+function infosTxBq() { const m = new Map(), P0 = principalBq(), L = (BANQUE.opsTous || []).length ? BANQUE.opsTous : (BANQUE.ops || []); L.forEach(o => m.set(String(o.tx_id), { s: o.source || P0, lib: o.libelle || "" })); return m; }
+/* Les dépenses venues de la banque, regroupées par opération (une échéance ventilée = plusieurs morceaux, une seule opération) */
+function groupesDepBanque() {
+  const g = new Map();
+  S.depenses.forEach(d => { if (!d.banqueTx) return; const k = String(d.banqueTx); let x = g.get(k); if (!x) g.set(k, x = { tx: k, deps: [], txs: new Set([k]) }); x.deps.push(d); if (d.txAutre) x.txs.add(String(d.txAutre)); });
+  return [...g.values()].map(x => Object.assign(x, { montant: r2(x.deps.reduce((s, d) => s + +d.montant, 0)), date: x.deps[0].date, libelle: x.deps[0].libelle || "" }));
+}
+/* Paires une à une (jamais deux fois le même élément), les libellés les plus proches d'abord */
+function apparierBq(A, B, ok) {
+  const parM = new Map(); B.forEach(b => { const k = Math.round(b.montant * 100); (parM.get(k) || parM.set(k, []).get(k)).push(b); });
+  const C = []; A.forEach(a => (parM.get(Math.round(a.montant * 100)) || []).forEach(b => { if (a === b || !a.date || !b.date) return; const j = Math.abs(daysBetween(P(a.date), P(b.date))); if (j > 1 || !ok(a, b)) return; const s = procheLib(a.libelle, b.libelle); if (s) C.push([s - j * 0.5, a, b]); }));
+  C.sort((x, y) => y[0] - x[0]); const pris = new Set(), out = [];
+  C.forEach(([, a, b]) => { if (pris.has(a) || pris.has(b)) return; pris.add(a); pris.add(b); out.push([a, b]); });
+  return out;
+}
+/* Pour chaque opération de la banque : la dépense déjà rangée (par son numéro, ou la même opération venue de l'autre source) */
+let CACHE_OPDEP = null;
+function depensesParOp() {
+  const sig = S.depenses.map(d => d.banqueTx ? d.banqueTx + "/" + (d.txAutre || "") + "/" + d.montant + "/" + d.date : "").join(",");
+  const C = CACHE_OPDEP; if (C && C.S === S && C.ops === BANQUE.ops && C.tous === BANQUE.opsTous && C.sig === sig) return C.map;
+  const G = groupesDepBanque(), map = new Map(), info = infosTxBq(), P0 = principalBq();
+  G.forEach(g => g.txs.forEach(t => map.set(t, g)));
+  // une dépense pas encore reliée, venue de l'autre source (ou d'une source plus lue) peut être la même opération
+  const obj = g => ({ g, montant: g.montant, date: g.date, libelle: (info.get(g.tx) || {}).lib || g.libelle });
+  let libres = G.filter(g => g.txs.size === 1 && (info.get(g.tx) || {}).s !== P0).map(obj);
+  if (libres.length) { // sauf celles déjà en double avec une dépense de la source de référence (proposées à la fusion, pas reliées à une autre opération)
+    const dbl = new Set(apparierBq(libres, G.filter(g => (info.get(g.tx) || {}).s === P0).map(obj), () => true).map(([a]) => a)); libres = libres.filter(x => !dbl.has(x)); }
+  const ops = (BANQUE.ops || []).filter(o => o.montant < 0 && !map.has(String(o.tx_id))).map(o => ({ o, montant: r2(-o.montant), date: o.date, libelle: o.libelle || "" }));
+  if (ops.length && libres.length) apparierBq(ops, libres, () => true).forEach(([a, b]) => { map.set(String(a.o.tx_id), b.g); b.g.jumelle = String(a.o.tx_id); });
+  CACHE_OPDEP = { S, ops: BANQUE.ops, tous: BANQUE.opsTous, sig, map };
+  return map;
+}
+const depDeOp = o => { const g = depensesParOp().get(String(o.tx_id)); return g ? g.deps[0] : null; };
+/* Appelé à chaque lecture de la banque : la dépense reconnue garde le numéro de l'autre source (écriture de l'appli → saveAuto) */
+function relierDepensesAutreSource() {
+  let n = 0; depensesParOp().forEach((g, tx) => { if (g.jumelle === tx) g.deps.forEach(d => { if (!d.txAutre) { d.txAutre = tx; n++; } }); });
+  return n > 0;
+}
+/* Dépenses déjà comptées deux fois (créées avant cette protection) : proposées à la fusion */
+function doublonsDepenses() {
+  const G = groupesDepBanque(), info = infosTxBq(), ok = S.sci.pasDoublonsDep || {}, out = [], vus = new Set();
+  const ajoute = (a, b) => { const cle = [a.tx, b.tx].sort().join("|"); if (ok[cle] || vus.has(a) || vus.has(b)) return; vus.add(a); vus.add(b); out.push({ cle, a, b }); };
+  // déjà relié : une dépense porte le numéro de l'autre
+  for (let i = 0; i < G.length; i++) for (let j = i + 1; j < G.length; j++) if ([...G[i].txs].some(t => G[j].txs.has(t))) ajoute(G[i], G[j]);
+  const L = G.filter(g => !vus.has(g)).map(g => { const x = info.get(g.tx) || {}; return { g, s: x.s, montant: g.montant, date: g.date, libelle: x.lib || g.libelle }; });
+  apparierBq(L, L, (a, b) => (a.s || b.s) && a.s !== b.s).forEach(([a, b]) => ajoute(a.g, b.g));
+  const P0 = principalBq(), score = g => { const D = g.deps, a = f => D.some(f) ? 1 : 0;
+    return a(d => d.factureId) * 8 + a(d => d.pretId || d.ventileDe) * 8 + a(d => d.sansFacture) * 2 + a(d => (d.notes || []).length) * 2 + a(d => d.bienId) + a(d => d.categorie && d.categorie !== "Autre" && d.categorie !== A_VENTILER) + ((info.get(g.tx) || {}).s === P0 ? 0.5 : 0); };
+  return out.map(x => { const [garde, autre] = score(x.b) > score(x.a) ? [x.b, x.a] : [x.a, x.b]; return { cle: x.cle, garde, autre }; }).sort((x, y) => String(y.garde.date).localeCompare(String(x.garde.date)));
+}
+/* Garde la dépense la plus complète (facture, ventilation du prêt, logement…), y range le numéro et ce qui manque de l'autre */
+function fusionPaireDep(x) {
+  const G = x.garde, R = x.autre, d0 = G.deps[0], tx = [...R.txs].find(t => !G.txs.has(t));
+  S.depenses = S.depenses.filter(d => !R.deps.includes(d));
+  if (tx) G.deps.forEach(d => { if (!d.txAutre) d.txAutre = tx; });
+  const r = f => (R.deps.find(f) || {});
+  if (!G.deps.some(d => d.factureId) && r(d => d.factureId).factureId) d0.factureId = r(d => d.factureId).factureId;
+  if (!G.deps.some(d => d.sansFacture) && r(d => d.sansFacture).sansFacture) d0.sansFacture = r(d => d.sansFacture).sansFacture;
+  const notes = R.deps.flatMap(d => d.notes || []); if (notes.length) d0.notes = [...(d0.notes || []), ...notes];
+  if (G.deps.length === 1 && !d0.bienId && r(d => d.bienId).bienId) d0.bienId = r(d => d.bienId).bienId;
+  if (G.deps.length === 1 && !d0.avancePar && r(d => d.avancePar).avancePar) d0.avancePar = r(d => d.avancePar).avancePar;
+}
+function fusionnerDep(cle) {
+  const x = doublonsDepenses().find(d => d.cle === cle); if (!x) { render(); return; }
+  avecAnnuler(() => { fusionPaireDep(x); save(); render(); toast(`✓ Fusionné : ${eur(x.garde.montant)} compté une seule fois`); });
+}
+function fusionnerTousDep() {
+  const L = doublonsDepenses(); if (!L.length) { render(); return; }
+  const tot = r2(L.reduce((s, x) => s + x.autre.montant, 0));
+  avecAnnuler(() => { L.forEach(fusionPaireDep); save(); render(); toast(`✓ ${L.length} doublon${L.length > 1 ? "s" : ""} fusionné${L.length > 1 ? "s" : ""} : ${eur(tot)} de dépenses en moins`); });
+}
+function pasDoublonDep(cle) { avecAnnuler(() => { S.sci.pasDoublonsDep = Object.assign({}, S.sci.pasDoublonsDep, { [cle]: iso(TODAY) }); save(); render(); toast("Noté : ce sont deux paiements différents"); }); }
+function carteDoublonsDep() {
+  const L = doublonsDepenses(); if (!L.length) return "";
+  const n = L.length, s = n > 1 ? "s" : "", tot = r2(L.reduce((t, x) => t + x.autre.montant, 0)), lect = LECTURE;
+  return `<section class="card dbl-dep" id="doublons-dep"><h2>⚠️ ${n} dépense${s} comptée${s} 2 fois</h2>
+    <p>${eur(tot)} de dépenses en trop dans ta compta : la banque et Pennylane montrent ${n > 1 ? "les mêmes paiements" : "le même paiement"}.</p>
+    ${!lect && n > 1 ? `<div class="row"><button class="primary" onclick="fusionnerTousDep()">Tout fusionner (${n})</button></div>` : ""}
+    <ul class="todo dbl-l">${L.map(x => `<li class="deux"><span class="tx">${esc(libelleLisible(x.garde.libelle) || x.garde.deps[0].categorie)}${(m => m ? " n° " + m[1] : "")(String(x.garde.libelle).match(/\s(\d{1,3})\s*$/))}<small>${fds(x.garde.date)} · ${eur(x.garde.montant)} · 2 fois${x.garde.deps.length > 1 ? " · ventilée (prêt)" : ""}</small></span>
+      ${lect ? "" : `<span class="acts-li"><button class="small ${n > 1 ? "" : "primary"}" onclick="fusionnerDep('${x.cle}')">Fusionner</button><button class="small ghost" onclick="pasDoublonDep('${x.cle}')">Pas un doublon</button></span>`}</li>`).join("")}</ul>
+    <details class="pq"><summary>Pourquoi ?</summary><p class="note small">Ta banque et Pennylane lisent le même compte : chacune donne son numéro au même paiement, et il a été rangé deux fois. "Fusionner" garde la dépense la plus complète (catégorie, logement, facture, découpage du prêt) et retire l'autre ; tu peux annuler juste après. Deux vrais paiements identiques (deux prêts le même jour, par exemple) ne sont jamais proposés.</p></details></section>`;
 }
 /* ================= Chaque opération de la banque a sa place =================
    Sorties : rangées en dépenses (ci-dessus). Entrées : loyers (reliés tout seuls) ou classées ici
@@ -2399,6 +2503,9 @@ function taches() {
   doublonsPaiements().forEach(x => { const b = bail(x.A.b) || {}; const mA = x.A.mois.map(fm).join(", "), mB = x.B.mois.map(fm).join(", ");
     add({ bailId: x.A.b, key: "dbl-" + x.cle, prio: "urgent", date: TODAY, t: `⚠️ Paiement peut-être compté deux fois : ${esc(nomCourt(b.nom || ""))} ${eur(x.A.tot)}`, d: `Le même virement semble enregistré pour ${mA} et pour ${mB}. Garde le bon mois : l'autre ira dans l'historique (restaurable).`,
       acts: [[`Garder ${mA}`, `garderPaiement('${x.cle}','A')`, "primary"], [`Garder ${mB}`, `garderPaiement('${x.cle}','B')`], ["Ce sont 2 paiements", `pasUnDoublon('${x.cle}')`]] }); });
+  if (!LECTURE) { const L = doublonsDepenses(); if (L.length) { const n = L.length, s = n > 1 ? "s" : "", tot = r2(L.reduce((t, x) => t + x.autre.montant, 0));
+    add({ key: "dbl-dep-" + n + "-" + tot, prio: "urgent", date: TODAY, t: `⚠️ ${n} dépense${s} comptée${s} 2 fois (${eur(tot)} en trop)`, d: "La banque et Pennylane montrent le même paiement : ta compta compte la dépense deux fois.",
+      acts: [[n > 1 ? `Tout fusionner (${n})` : "Fusionner", "fusionnerTousDep()", "primary"], ["Voir", "view.comptaOnglet='depenses';location.hash='compta';render();allerA('doublons-dep')"]] }); } }
   depotsAVoir().forEach(f => { const b = bail(f.bailId) || {};
     add({ bailId: f.bailId, key: "depv-" + f.id, prio: "urgent", date: P(f.date) || TODAY, t: `🛡️ ${esc(nomCourt(b.nom || "Le locataire"))} a envoyé son attestation d'assurance`, d: "Depuis son espace locataire. L'IA peut lire la date de fin pour toi.",
       acts: [estProprio() ? ["🤖 Lire la date", `traiterDepot('${f.id}','ia')`, "primary"] : null, ["Voir", `traiterDepot('${f.id}','voir')`], ["C'est bon", `traiterDepot('${f.id}','ok')`]].filter(Boolean) }); });
@@ -2587,7 +2694,7 @@ function enregistrerTaxe(bienId, an, total, teom) {
   if (estImm(bien(bienId))) { // la taxe de l'immeuble remplace celles saisies lot par lot la même année (sinon elle serait comptée plusieurs fois)
     const lots = new Set(lotsDe(bienId).map(l => l.id)), anc = (S.taxes || []).filter(t => lots.has(t.bienId) && +t.annee === +an);
     if (anc.length) { const ids = new Set(anc.map(t => t.id)); S.taxes = S.taxes.filter(t => !ids.has(t.id)); S.depenses = S.depenses.filter(d => !ids.has(d.taxeId)); setTimeout(() => toast(`${plur(anc.length, "taxe")} saisie${anc.length > 1 ? "s" : ""} lot par lot remplacée${anc.length > 1 ? "s" : ""} par celle de l'immeuble`), 900); } }
-  const parts = c.parts.map(p => { const o = old && old.parts.find(x => x.bailId === p.bailId); return o ? { ...p, demandeLe: o.demandeLe, payeLe: o.payeLe } : p; });
+  const parts = c.parts.map(p => { const o = old && old.parts.find(x => x.bailId === p.bailId); return o ? { ...p, demandeLe: o.demandeLe, payeLe: o.payeLe, ...(o.renonce ? { renonce: o.renonce } : {}) } : p; });
   S.taxes = S.taxes || [];
   const id = old ? old.id : uid();
   S.taxes = S.taxes.filter(t => t.id !== id).concat([{ id, bienId, annee: an, total: +total, teom: +teom, parts, partSci: c.partSci }]);
@@ -2631,7 +2738,8 @@ function taxeFonciere(bienId, an) {
     },
     { del: taxeDe(bienId, an) ? () => { const t = taxeDe(bienId, an); S.taxes = S.taxes.filter(x => x !== t); S.depenses = S.depenses.filter(x => x.taxeId !== t.id); } : null, delMsg: "Supprimer cette taxe foncière ?",
       after: f => { const c = () => { const v = +f.teom.value; const r = partsTeomBien(bienId, an, v || 0);
-        document.getElementById("teomCalc").innerHTML = v > 0 ? `<ul class="todo">${r.parts.map(p => `<li>${avatar(p.nom)}<span class="tx">${esc(p.nom)}<small>${fds(p.du)} → ${fds(p.au)} · ${p.jours} jours</small></span><b class="money">${eur(p.montant)}</b></li>`).join("")}${r.vide ? `<li><span class="avatar vide">🏛</span><span class="tx">La SCI<small>Logement vide · ${r.vide} jours</small></span><b class="money">${eur(r.partSci)}</b></li>` : ""}</ul>` : `<p class="note">Saisis le montant des ordures ménagères pour voir qui doit combien.</p>`; };
+        const nr = r2(r.parts.filter(p => teomJamais(bail(p.bailId))).reduce((s, p) => s + p.montant, 0));
+        document.getElementById("teomCalc").innerHTML = v > 0 ? `<ul class="todo">${r.parts.map(p => { const j = teomJamais(bail(p.bailId)); return `<li>${avatar(p.nom)}<span class="tx">${esc(p.nom)}<small>${j ? teomPasRecup(bail(p.bailId)) : `${fds(p.du)} → ${fds(p.au)} · ${p.jours} jours`}</small></span><b class="money">${j ? `<s>${eur(p.montant)}</s>` : eur(p.montant)}</b></li>`; }).join("")}${r.vide || nr ? `<li><span class="avatar vide">🏛</span><span class="tx">À la charge de la SCI<small>${[r.vide ? `Logement vide · ${r.vide} jours` : "", nr ? "Pas récupérable" : ""].filter(Boolean).join(" · ")}</small></span><b class="money">${eur(r2(r.partSci + nr))}</b></li>` : ""}</ul>` : `<p class="note">Saisis le montant des ordures ménagères pour voir qui doit combien.</p>`; };
         f.addEventListener("input", c); c(); } });
 }
 function docTeom(taxeId, bailId) {
@@ -2646,30 +2754,39 @@ function docTeom(taxeId, bailId) {
     onSent: () => { p.demandeLe = iso(TODAY); }, sentLabel: "Déjà demandée autrement" });
 }
 function teomPaye(taxeId, bailId) { avecAnnuler(() => { confettis(); const t = S.taxes.find(x => x.id === taxeId), p = t.parts.find(x => x.bailId === bailId); p.payeLe = iso(TODAY); save(); render(); toast(`${eur(p.montant)} reçus`); }); }
+/* Ordures ménagères jamais demandées à ce locataire : bail mobilité (charges au forfait, loi du 6/07/1989 art. 25-18) ou choix du propriétaire (b.sansTeom = date du choix).
+   Calculé à partir du bail à chaque fois : décocher la case fait revenir les parts non payées. */
+const teomJamais = b => !!b && (b.typeBail === "mobilite" || !!b.sansTeom);
+const teomPasRecup = b => b.typeBail === "mobilite" ? "Bail mobilité : pas récupérable" : "Jamais demandée à ce locataire";
+function teomJamaisBail(bailId, on) { avecAnnuler(() => { const b = bail(bailId); if (on) b.sansTeom = b.sansTeom || iso(TODAY); else delete b.sansTeom; save(); render(); toast(on ? "C'est noté : plus jamais demandée à " + nomCourt(b.nom) : "L'appli te rappellera à nouveau sa part"); }); }
 /* Part d'ordures ménagères encore à traiter (ni payée, ni abandonnée, ni déjà incluse dans les charges mensuelles) */
-const teomATraiter = (tx, p) => { const b = bail(p.bailId); return b && !p.payeLe && !p.renonce && p.montant > 0 && !(b.teomMensuel && tx.annee >= +String(b.teomMensuel.depuis).slice(0, 4)); };
+const teomATraiter = (tx, p) => { const b = bail(p.bailId); return b && !teomJamais(b) && !p.payeLe && !p.renonce && p.montant > 0 && !(b.teomMensuel && tx.annee >= +String(b.teomMensuel.depuis).slice(0, 4)); };
 /* Ordures ménagères : toutes les façons de faire, sur un seul écran */
 function teomChoix(taxeId, bailId) {
   const t = S.taxes.find(x => x.id === taxeId), p = t.parts.find(x => x.bailId === bailId), b = bail(bailId), l = loyerAt(b, CUR);
+  if (b.typeBail === "mobilite") { toast("Bail mobilité : la taxe ne se demande pas à part (charges au forfait)"); return; }
   const an1 = String(t.annee + 1), mensuel = r2(Math.ceil((p.teomLot ?? t.teom) / 12 * 100) / 100), opt = (v, titre, sous, chk) => `<label><input type="radio" name="choix" value="${v}" ${chk ? "checked" : ""}><span>${titre}<small>${sous}</small></span></label>`;
   modal(`Ordures ménagères ${t.annee} — ${esc(nomCourt(b.nom))}`, `<p class="full note">${cq("teom")} Sa part pour ${t.annee} : <b>${eur(p.montant)}</b> (${p.jours} jours dans le logement)${p.demandeLe ? ` · demandée le ${fds(p.demandeLe)}` : ""}.</p>
     <div class="full choix">
       ${opt("demander", p.demandeLe ? "La lui redemander" : "La lui demander", "Un courrier avec le calcul, envoyé par e-mail après ton accord.", !p.demandeLe)}
       ${opt("paye", "Il l'a déjà payée", "Elle passe dans la compta comme une recette.", !!p.demandeLe)}
       ${opt("renonce", "Je ne la demande pas cette année", "Tu la gardes à ta charge (geste, oubli, bail qui ne le prévoit pas…).")}
+      ${opt("jamais", "Je ne la demande jamais à " + esc(nomCourt(b.nom)), "Plus aucun rappel pour lui. Réversible sur sa fiche (Modifier).", !!b.sansTeom)}
     </div>
     <div class="full choix-plus" id="tqPaye" hidden>${fld("Payée le", "payeLe", iso(TODAY), "date")}</div>
-    <div class="full choix" style="margin-top:6px"><label><input type="checkbox" name="mensualiser" ${b.teomMensuel ? "checked disabled" : ""}><span>Les années suivantes, la mettre dans ses charges chaque mois<small>${b.teomMensuel ? `Déjà prévu : ${eur(b.teomMensuel.montant)} par mois depuis ${fm(b.teomMensuel.depuis)}.` : "Plus de grosse somme à demander une fois par an. Il faut un avenant au bail, signé par vous deux : l'appli le prépare."}</small></span></label></div>
+    <div class="full choix" id="tqMensChoix" style="margin-top:6px"><label><input type="checkbox" name="mensualiser" ${b.teomMensuel ? "checked disabled" : ""}><span>Les années suivantes, la mettre dans ses charges chaque mois<small>${b.teomMensuel ? `Déjà prévu : ${eur(b.teomMensuel.montant)} par mois depuis ${fm(b.teomMensuel.depuis)}.` : "Plus de grosse somme à demander une fois par an. Il faut un avenant au bail, signé par vous deux : l'appli le prépare."}</small></span></label></div>
     <div class="full choix-plus" id="tqMens" hidden>${fld("À partir du loyer de", "depuis", an1 + "-01", "month")}${fld("En plus chaque mois (€)", "mensuel", mensuel, "number")}<p class="full note" id="tqCalc"></p></div>`,
     d => {
       const t = S.taxes.find(x => x.id === taxeId), p = t.parts.find(x => x.bailId === bailId), b = bail(bailId);
       if (d.choix === "paye") { p.payeLe = d.payeLe || iso(TODAY); delete p.renonce; toast(`${eur(p.montant)} reçus`); }
       else if (d.choix === "renonce") { p.renonce = iso(TODAY); toast("C'est noté : tu ne la demandes pas"); }
+      else if (d.choix === "jamais") { b.sansTeom = b.sansTeom || iso(TODAY); toast("C'est noté : plus jamais demandée à " + nomCourt(b.nom)); return; }
+      if (d.choix !== "jamais") delete b.sansTeom;
       if (d.mensualiser && !b.teomMensuel) setTimeout(() => avenant(b.id, { motif: "teom", depuis: d.depuis, charges: r2(loyerAt(b, d.depuis).ch + +d.mensuel) }), 60);
       else if (d.choix === "demander") setTimeout(() => docTeom(t.id, b.id), 60);
       if (d.mensualiser && !b.teomMensuel && d.choix === "demander") toast(`Avenant d'abord. La part ${t.annee} reste à demander dans "À faire".`);
     },
-    { ok: "Valider", after: f => { const c = () => { document.getElementById("tqPaye").hidden = f.choix.value !== "paye"; document.getElementById("tqMens").hidden = !f.mensualiser.checked || f.mensualiser.disabled;
+    { ok: "Valider", after: f => { const c = () => { document.getElementById("tqPaye").hidden = f.choix.value !== "paye"; document.getElementById("tqMensChoix").hidden = f.choix.value === "jamais"; document.getElementById("tqMens").hidden = !f.mensualiser.checked || f.mensualiser.disabled || f.choix.value === "jamais";
       const ch = f.depuis.value ? loyerAt(b, f.depuis.value).ch : l.ch; document.getElementById("tqCalc").innerHTML = `Ses charges passeront de ${eur(ch)} à <b>${eur(r2(ch + (+f.mensuel.value || 0)))}</b> par mois. Étape suivante : l'avenant à faire signer.`; };
       f.addEventListener("input", c); f.addEventListener("change", c); c(); } });
 }
@@ -2679,7 +2796,7 @@ const MOTIFS_AVENANT = [["teom", "Ordures ménagères payées chaque mois"], ["c
 function avenant(bailId, pre = {}) {
   const b = bail(bailId), depuis0 = pre.depuis || addM(CUR, 1), l0 = loyerAt(b, depuis0);
   modal(`Avenant au bail — ${esc(nomCourt(b.nom))}`, `<p class="full note">${cq("avenant")} Un avenant change une partie du bail à partir d'une date, avec l'accord écrit de vous deux. Le reste du bail ne bouge pas. Pour la hausse annuelle avec l'indice IRL, utilise plutôt "Réviser le loyer".</p>
-    ${sel("Ce qui change", "motif", pre.motif || "charges", MOTIFS_AVENANT, "full")}
+    ${sel("Ce qui change", "motif", pre.motif || "charges", MOTIFS_AVENANT.filter(m => !(m[0] === "teom" && teomJamais(b))), "full")}
     ${fld("À partir du loyer de", "depuis", depuis0, "month", "", "required")}
     ${fld("Loyer hors charges (€)", "loyerHC", pre.loyerHC ?? l0.hc, "number", "", "required")}${fld("Charges par mois (€)", "charges", pre.charges ?? l0.ch, "number", "", "required")}
     ${fld("Paiement le (jour du mois)", "jourPaiement", b.jourPaiement || 1, "number", "", 'min="1" max="28"')}
@@ -4134,6 +4251,7 @@ function pageBail(id) {
       <dt>Garant${cq("garant")}</dt><dd>${esc(b.garantNom || "—")}</dd><dt>Assurance jusqu'au</dt><dd>${b.assuranceFin ? fds(b.assuranceFin) : "—"}</dd>
     </dl>${b.notes ? `<p class="note">${nl2br(b.notes)}</p>` : ""}</div>
     ${(b.revisions || []).length ? `<h3 style="margin-top:14px">Révisions et avenants</h3><ul class="note">${b.revisions.map((r, i) => r.type === "avenant" ? `<li>${fm(r.depuis)} : avenant n° ${r.num}, ${eur(r.loyerHC)} + ${eur(r.charges)} de charges <button class="small ghost" onclick="docAvenantOpen('${b.id}',${i})">Avenant</button></li>` : `<li>${fm(r.depuis)} : ${eur(r.loyerHC)} HC (IRL ${esc(r.trimestre)} ${esc(r.irlNouveau)}) <button class="small ghost" onclick="docRevisionOpen('${b.id}',${i})">Courrier</button></li>`).join("")}</ul>` : ""}
+    ${b.sansTeom && b.typeBail !== "mobilite" ? `<p class="note">🗑️ Ordures ménagères : jamais demandées à ce locataire. <button class="small ghost" onclick="teomJamaisBail('${b.id}',false)">Les lui demander à nouveau</button></p>` : ""}
     ${b.teomMensuel ? `<p class="note">🗑️ Ordures ménagères comprises dans les charges : ${eur(b.teomMensuel.montant)} par mois depuis ${fm(b.teomMensuel.depuis)}.</p>` : ""}
   </div></details>
   ${historique(b)}</div>`;
@@ -5019,7 +5137,7 @@ ${estPerso() ? "" : (`  <section class="card"><h2>Part de chaque associé</h2>
   ${parts ? `<div class="table-wrap" style="border:0"><table><tbody>${S.sci.associes.map(a => `<tr><td>${esc(a.nom)}<div class="sub">${a.parts} parts · ${Math.round(a.parts / parts * 1000) / 10} %</div></td><td class="num"><b>${eur(tot.res * a.parts / parts)}</b></td></tr>`).join("")}</tbody></table></div><p class="note">${S.sci.regime === "IR" ? "SCI à l'impôt sur le revenu : chaque associé déclare sa part du résultat (revenus fonciers). Le calcul fiscal exact (2072) peut différer : amortissements, travaux d'amélioration, etc." : "SCI à l'IS : l'impôt est payé par la SCI. Les associés ne sont imposés que sur les dividendes distribués."}</p>` : `<p class="note">Renseignez les associés et leurs parts dans <a href="#reglages">Réglages</a>.</p>`}
   </section>`)}`,
     banque: () => annee ? `${sectionBanque()}${sectionTreso()}` : `<div class="empty">La banque et la trésorerie montrent l'année en cours. Reviens sur ${TODAY.getFullYear()} avec la flèche ›.</div>`,
-    depenses: () => `${carteFactures(y)}${sectionSorties(y)}
+    depenses: () => `${carteDoublonsDep()}${carteFactures(y)}${sectionSorties(y)}
   <section><h2 style="margin-bottom:10px">Dépenses ${y} <span class="count">${deps.length}</span></h2>
   ${deps.length ? `<ul class="lr-list">${(view.depTout ? deps : deps.slice(0, 12)).map(d => `<li class="lr"><div class="lr-main" onclick="editDepense('${d.id}')" role="button" tabindex="0"><span class="ico-cat" aria-hidden="true">${ICO_DEP(d.categorie)}</span><span class="tx"><b>${esc(libelleLisible(d.libelle) || d.categorie)}</b><small>${fds(d.date)} · ${esc(d.categorie)} · ${esc(d.bienId ? bienLabel(bien(d.bienId)) : "SCI")}${d.avancePar ? ` · payé par ${esc(d.avancePar)}${d.rembourseLe ? " (remboursé)" : ""}` : ""}${d.pretId ? " · ventilé" : ""}</small></span><span class="lr-r"><b>${eur(d.montant)}</b>${badgeFacture(d)}</span></div></li>`).join("")}</ul>${deps.length > 12 && !view.depTout ? `<button class="ghost small lr-plus" onclick="view.depTout=true;render()">Voir les ${deps.length - 12} autres dépenses</button>` : ""}` : `<div class="empty">Aucune dépense en ${y}.</div>`}
   </section>
@@ -5279,7 +5397,7 @@ function ventilerEcheances() {
     <ul class="todo full lot-q">${L.map((x, i) => `<li><label class="chk" style="display:flex;gap:10px;align-items:center;flex:1"><input type="checkbox" name="v${i}" checked><span class="tx"><b>${fds(x.d.date)} · ${eur(x.d.montant)}</b> · ${esc(x.p.banque || "prêt")}<small>${esc(libelleLisible(x.d.libelle) || x.d.categorie)}${x.d.categorie === "Intérêts d'emprunt" ? " · classée en intérêts mais c'est une échéance complète" : ""}<br>→ intérêts ${eur(x.e.interets)} · capital ${eur(x.e.capital)}${+x.e.assurance ? ` · assurance ${eur(x.e.assurance)}` : ""}${Math.abs(totalEch(x.e) - +x.d.montant) > 0.004 ? ` · écart d'arrondi ${eur(r2(+x.d.montant - totalEch(x.e)))} ajouté aux intérêts` : ""}</small></span></label></li>`).join("")}</ul>`,
     d => { const choix = L.filter((x, i) => d["v" + i]); if (!choix.length) { toast("Rien de coché."); return false; }
       choix.forEach(({ d: dep, p, e }) => {
-        const base = { date: dep.date, bienId: p.bienId || dep.bienId || "", libelle: dep.libelle || "Échéance " + (p.banque || "prêt"), recuperable: false, pretId: p.id, ventileDe: dep.id, banqueTx: dep.banqueTx };
+        const base = { date: dep.date, bienId: p.bienId || dep.bienId || "", libelle: dep.libelle || "Échéance " + (p.banque || "prêt"), recuperable: false, pretId: p.id, ventileDe: dep.id, banqueTx: dep.banqueTx, ...(dep.txAutre ? { txAutre: dep.txAutre } : {}) };
         const ecart = r2(+dep.montant - totalEch(e));
         S.depenses = S.depenses.filter(x => x !== dep);
         S.depenses.push({ id: dep.id + "-i", ...base, categorie: "Intérêts d'emprunt", montant: r2(e.interets + ecart) });
@@ -5844,19 +5962,21 @@ function editBail(id, bienId, pre) {
     ${fld("Garant (nom)", "garantNom", b.garantNom)}${fld("Garant (téléphone / e-mail)", "garantContact", b.garantContact)}
     ${fld("N° de visa Visale (si garantie Visale)", "visale", b.visale)}<p class="note" style="align-self:end"><a href="https://www.visale.fr" target="_blank" rel="noopener">Vérifier un visa sur visale.fr ↗</a></p>
     ${fld("Assurance du locataire valable jusqu'au", "assuranceFin", b.assuranceFin, "date")}${fld("État des lieux d'entrée fait le", "edlEntree", b.edlEntree, "date")}</fieldset>
+    <label class="fl chk full ch-sansteom" ${b.typeBail === "mobilite" ? "hidden" : ""}><input type="checkbox" name="sansTeom" ${b.sansTeom ? "checked" : ""}> Ne jamais lui demander la taxe d'ordures ménagères</label>
     <label class="fl chk full"><input type="checkbox" name="sansQuittance" ${b.sansQuittance ? "checked" : ""}> Il n'a pas besoin de quittance chaque mois (l'appli ne te le demandera plus)</label>
     ${SB ? fld("Nom sur ses virements, si différent (ex : FRAVELLE ; séparer par des virgules)", "motsBanque", b.motsBanque, "text", "full") : ""}
     ${area("Clauses particulières pour ce bail (reprises dans le bail)", "clauses", b.clauses)}
     ${area("Notes (pour vous, jamais dans le bail)", "notes", b.notes)}`,
     d => {
-      d.revisable = !!d.revisable; d.sansQuittance = !!d.sansQuittance; if (!estPro(d) && d.indice !== "IRL" && !(b.indice && b.indice !== "IRL")) delete d.indice; d.irlValeur = idxVal(indiceDe(d), qKey(d.irlTrimestre)) || b.irlValeur || "";
+      d.revisable = !!d.revisable; d.sansQuittance = !!d.sansQuittance; const sansTeom = !!d.sansTeom; delete d.sansTeom; if (!estPro(d) && d.indice !== "IRL" && !(b.indice && b.indice !== "IRL")) delete d.indice; d.irlValeur = idxVal(indiceDe(d), qKey(d.irlTrimestre)) || b.irlValeur || "";
       // locataire qui entre ce mois-ci (ou plus tard) : son 1er loyer (prorata) est suivi, même si la case est restée sur le mois prochain
       if (!id && d.dateEntree && d.suiviDepuis && d.dateEntree.slice(0, 7) >= CUR && d.suiviDepuis > d.dateEntree.slice(0, 7)) d.suiviDepuis = d.dateEntree.slice(0, 7);
-      if (id) { const vrai = bail(id); if (vrai && vrai !== b) Object.assign(vrai, d); Object.assign(b, d); } else { const nb = { id: uid(), revisions: [], ...d }; S.baux.push(nb); if (!surDemarrage()) setTimeout(() => go("bail-" + nb.id)); }
+      const fixeTeom = x => { if (sansTeom) x.sansTeom = x.sansTeom || iso(TODAY); else delete x.sansTeom; };
+      if (id) { const vrai = bail(id); if (vrai && vrai !== b) { Object.assign(vrai, d); fixeTeom(vrai); } Object.assign(b, d); fixeTeom(b); } else { const nb = { id: uid(), revisions: [], ...d }; fixeTeom(nb); S.baux.push(nb); if (!surDemarrage()) setTimeout(() => go("bail-" + nb.id)); }
       apresModifDrive();
     },
     Object.assign({ after: f => { let irlTouche = !!id; f.irlTrimestre.addEventListener("change", () => irlTouche = true); f.dateEntree.addEventListener("change", () => { if (!irlTouche && f.dateEntree.value) f.irlTrimestre.value = qLabel(idxEnVigueur(indiceDe({ typeBail: f.typeBail.value, indice: f.indice.value }), P(f.dateEntree.value))); });
-        f.typeBail.addEventListener("change", () => { const pro = estPro({ typeBail: f.typeBail.value }); f.indice.value = f.typeBail.value === "commercial" ? "ILC" : f.typeBail.value === "professionnel" ? "ILAT" : "IRL"; f.querySelector(".ch-indice").hidden = !pro; }); const chk = () => { const t = f.typeBail.value, dep = +f.depot.value, hc = +f.loyerHC.value, max = t === "commercial" || t === "professionnel" ? Infinity : t === "vide" ? hc : t === "mobilite" ? 0 : hc * 2; document.getElementById("depotWarn").textContent = dep > max + 0.001 ? `⚠ Dépôt trop élevé : maximum légal ${eur(max)} pour ce type de bail (${t === "vide" ? "1 mois de loyer HC" : t === "mobilite" ? "interdit en bail mobilité" : "2 mois de loyer HC"}).` : ""; }; f.addEventListener("input", chk); chk(); } },
+        f.typeBail.addEventListener("change", () => { const pro = estPro({ typeBail: f.typeBail.value }); f.indice.value = f.typeBail.value === "commercial" ? "ILC" : f.typeBail.value === "professionnel" ? "ILAT" : "IRL"; f.querySelector(".ch-indice").hidden = !pro; f.querySelector(".ch-sansteom").hidden = f.typeBail.value === "mobilite"; }); const chk = () => { const t = f.typeBail.value, dep = +f.depot.value, hc = +f.loyerHC.value, max = t === "commercial" || t === "professionnel" ? Infinity : t === "vide" ? hc : t === "mobilite" ? 0 : hc * 2; document.getElementById("depotWarn").textContent = dep > max + 0.001 ? `⚠ Dépôt trop élevé : maximum légal ${eur(max)} pour ce type de bail (${t === "vide" ? "1 mois de loyer HC" : t === "mobilite" ? "interdit en bail mobilité" : "2 mois de loyer HC"}).` : ""; }; f.addEventListener("input", chk); chk(); } },
       id ? { del: () => { S.baux = S.baux.filter(x => x.id !== id); S.paiements = S.paiements.filter(p => p.bailId !== id); location.hash = "locataires"; }, delMsg: "Supprimer ce locataire et tout son historique de paiements ? (Pour un départ normal, utilisez plutôt \"Départ du locataire\".)" } : {}));
 }
 
@@ -5875,7 +5995,7 @@ function recalculerTaxesDe(b) {
 }
 /* Au départ : sa part d'ordures ménagères de l'année (avis connu → lettre ; sinon estimation à garder sur le dépôt) */
 function teomDepart(b) {
-  if (!b.dateSortie) return null;
+  if (!b.dateSortie || teomJamais(b)) return null;
   const yy = P(b.dateSortie).getFullYear(), bi = bien(b.bienId), im = immeubleDe(bi), ids = [b.bienId, im && im.id].filter(Boolean);
   const t = (S.taxes || []).find(x => ids.includes(x.bienId) && +x.annee === yy), p = t && (partsTeomBien(t.bienId, yy, t.teom).parts.find(x => x.bailId === b.id) || t.parts.find(x => x.bailId === b.id)); // calcul à jour (départ noté après la taxe, ou par Claude)
   if (t && p) { const st = t.parts.find(x => x.bailId === b.id) || {}; return { connu: true, t, p: { ...p, payeLe: st.payeLe, renonce: st.renonce, demandeLe: st.demandeLe }, montant: p.montant }; }
@@ -5956,13 +6076,13 @@ function itemFacture(k) {
   if (!k) return null;
   if (k[0] === "d") { const d = S.depenses.find(x => "d" + x.id === k); return d ? itemDep(d) : null; }
   const o = BANQUE.ops.find(x => "o" + x.tx_id === k); if (!o) return null;
-  const ex = S.depenses.find(d => String(d.banqueTx) === String(o.tx_id)); if (ex) return itemDep(ex);
+  const ex = depDeOp(o); if (ex) return itemDep(ex);
   const c = classerSortie(o); return { k, op: o, montant: r2(-o.montant), date: o.date, libelle: o.libelle, cat: catDuLibelle(o.libelle, c.cat), bienId: c.bienId || "" };
 }
 // une sortie de la banque devient une dépense au moment où on lui donne sa facture (ou sa raison)
 function depenseDeItem(it) {
   if (it.dep) return it.dep;
-  const o = it.op, ex = S.depenses.find(d => String(d.banqueTx) === String(o.tx_id)); if (ex) return ex;
+  const o = it.op, ex = depDeOp(o); if (ex) return ex;
   const d = { id: "bq" + o.tx_id, date: o.date, montant: r2(-o.montant), categorie: it.cat || "Autre", bienId: it.bienId || "", libelle: (o.libelle || "").slice(0, 80), recuperable: false, banqueTx: o.tx_id };
   S.depenses.push(d); if (!it.cat) setTimeout(() => toastActions(`Rangée dans les dépenses en "Autre"`, [["Changer", `editDepense('${d.id}')`]]), 2600);
   return d;
@@ -8440,7 +8560,7 @@ function calculRegul(b, yy) {
     if (!e && b.suiviDepuis && m < b.suiviDepuis) { const d0 = new Date(yy, k - 1, 1), d1 = new Date(yy, k, 0), en = P(b.dateEntree), so = b.dateSortie ? P(b.dateSortie) : null;
       const a = en > d0 ? en : d0, z = so && so < d1 ? so : d1; if (a <= z) { prov += loyerAt(b, m).ch * ((daysBetween(a, z) + 1) / dim(m)); avantSuivi++; } } }
   const nbJ = daysBetween(new Date(yy, 0, 1), new Date(yy, 11, 31)) + 1, j = joursDansAnnee(b, yy), part = j / nbJ, lignes = [];
-  (S.taxes || []).filter(t => (t.bienId === b.bienId || t.bienId === (immeubleDe(bien(b.bienId)) || {}).id) && t.annee === yy).forEach(t => { const pt = t.parts.find(x => x.bailId === b.id); if (pt && pt.montant > 0 && (b.teomMensuel && yy >= +b.teomMensuel.depuis.slice(0, 4) || !pt.payeLe)) lignes.push({ l: `Taxe d'ordures ménagères ${yy}`, v: pt.montant }); });
+  (S.taxes || []).filter(t => (t.bienId === b.bienId || t.bienId === (immeubleDe(bien(b.bienId)) || {}).id) && t.annee === yy).forEach(t => { const pt = t.parts.find(x => x.bailId === b.id); if (pt && pt.montant > 0 && !teomJamais(b) && (b.teomMensuel && yy >= +b.teomMensuel.depuis.slice(0, 4) || !pt.payeLe && !pt.renonce)) lignes.push({ l: `Taxe d'ordures ménagères ${yy}`, v: pt.montant }); });
   S.depenses.filter(d => d.recuperable && d.bienId === b.bienId && (d.date || "").startsWith(String(yy))).forEach(d => lignes.push({ l: `${d.libelle || d.categorie} (${fds(d.date)})${part < 0.999 ? ` × ${j}/${nbJ} j` : ""}`, v: r2(+d.montant * part) }));
   return { prov: r2(prov), lignes, j, nbJ, avantSuivi };
 }

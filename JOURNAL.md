@@ -13,7 +13,6 @@ Règle pour chaque session :
 
 - [ ] **Ordures ménagères, suites (Claude)** : 1) prévenir quand on coche "jamais" sur un bail qui paie déjà la taxe chaque mois (sinon la régularisation la rend) ; 2) `regulTous` propose encore de régulariser un bail mobilité en "provision" (interdit, art. 25-18) ; 3) fiscal (expert compta-fiscal) : la 2044 et la 2072 retirent toute la TEOM de la taxe foncière, même la part jamais demandée → déduction peut-être perdue (SCI à l'IR, nom propre). Et les 3 petits défauts de la fusion des dépenses (voir Historique du 11/12).
 
-- [ ] **🚨 Mise en ligne bloquée (Théo, 2 min)** : le jeton Cloudflare est rangé en "secret réseau" ; l'environnement le met alors à la place de la clé temporaire que Cloudflare donne pour envoyer les fichiers → "Authorization failed" (vérifié le 07/12). Solution : dans les réglages de l'environnement "Logements-", supprimer le secret réseau api.cloudflare.com et remettre le même jeton en variable d'environnement `CLOUDFLARE_TOKEN` (lue par deploy.sh), puis nouvelle session. En attente de publication : mail d'avenant ordures ménagères (demande GTP du 07/12).
 
 La gestion de GTP INVEST (données, papiers, comptable) est suivie dans `docs/gtp.md` (canal SCI · GTP Invest). Ici : l'appli.
 
@@ -80,6 +79,11 @@ Repères : Indy SCI IS 24 à 32 € HT/mois, SCI AI 229 €/an (349 € avec val
 Payant, seulement si les demandes d'intégration le justifient : Bridge/Powens (devis), Youtrust (104 €/mois), GoCardless (~2 €/loyer), Stripe (vente de l'appli). Fiches détaillées : Historique du 14/11, Partie 2 B.
 
 ## Historique
+
+### 11/12/2026 — Canal SCI · Appli : mise en ligne débloquée
+- Théo a remplacé le secret réseau Cloudflare par la variable d'environnement `CLOUDFLARE_TOKEN` (nouveau jeton "Cloudflare Pages : Modifier", 1 an). `./deploy.sh` marche sans .env (build.py reprend la config publique en ligne).
+- Publié : version 25a1eb0 (mail d'avenant ordures ménagères, dépenses en double, ordures ménagères "jamais"/bail mobilité). Avant : test5, 29, 120, 121 OK sur la version finale. Vérifié en ligne : page chargée sans erreur JS, les 3 nouveautés présentes.
+- Quoi de neuf (sans --annoncer) : doublons-depenses, teom-jamais.
 
 ### 11/12/2026 — Canal SCI · Appli : ordures ménagères "jamais" et bail mobilité (demande GTP)
 - Expert loyers : `teomJamais(b)` (bail mobilité ou case `b.sansTeom`) ; plus de tâche, demande, mensualisation, étape de départ ni ligne de régularisation pour ces baux ; choix "Je ne la demande jamais" dans "Que faire ?" ; case dans le formulaire du bail ; rappel + "Les lui demander à nouveau" sur la fiche ; parts barrées dans la saisie de la taxe. Corrigé aussi : "pas cette année" partait en régularisation et se perdait à la ressaisie.
