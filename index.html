@@ -9952,7 +9952,7 @@ async function fecPourExport(y) {
 }
 /* Le HTML d'un document de l'appli (liasse, bilan…) sans l'afficher */
 function htmlDocument(f) { const vrai = showDoc; let out = null; showDoc = (html, o) => { out = { html, o: o || {} }; }; try { f(); } catch (e) { out = null; } finally { showDoc = vrai; } return out; }
-const pageArchive = (titre, html) => `<!doctype html><html lang="fr"><head><meta charset="utf-8"><title>${esc(titre)}</title><style>body{font-family:Arial,sans-serif;max-width:860px;margin:24px auto;padding:0 16px;color:#111}table{border-collapse:collapse;width:100%;margin:8px 0}td,th{border:1px solid #bbb;padding:4px 6px;font-size:14px}.right,.num{text-align:right}.sub,.small{font-size:12px;color:#555}</style></head><body>${html}</body></html>`;
+const pageArchive = (titre, html) => `<!doctype html><html lang="fr"><head><meta charset="utf-8"><title>${esc(titre)}</title><style>body{font-family:Arial,sans-serif;max-width:860px;margin:24px auto;padding:0 16px;color:#111}table{border-collapse:collapse;width:100%;margin:8px 0}td,th{border:1px solid #bbb;padding:4px 6px;font-size:14px}.right,.num{text-align:right}.sub,.small{font-size:12px;color:#555}</style></head><body>${html}<\/body></html>`;
 /* Archive annuelle d'un exercice clôturé : un .zip rangé dans les Documents (C. com. art. L123-22 : livres et pièces gardés 10 ans) */
 async function archiveExercice(y, apresCloture) {
   const fg = exoFige(y); if (!fg) { toast(`L'exercice ${y} n'est pas clôturé.`); return; }

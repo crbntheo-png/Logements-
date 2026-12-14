@@ -85,14 +85,15 @@ def main():
 <script>window.APP_SUPABASE = {json.dumps(config)}; window.APP_VERSION = {json.dumps(VERSION)};</script>
 """
     html = html.replace('<meta name="claude:viewport-fit-sides" content="cover">', '<meta name="claude:viewport-fit-sides" content="cover">\n' + tete, 1)
-    html = html.replace("</body>", """<script>if ("serviceWorker" in navigator) {
+    # la VRAIE fin de page (la dernière) : le code de l'appli peut contenir "</body>" dans un texte (ex. pages d'archive)
+    html = """<script>if ("serviceWorker" in navigator) {
   const avait = !!navigator.serviceWorker.controller; let maj = false;
   addEventListener("load", () => navigator.serviceWorker.register("sw.js").then(r => { setInterval(() => r.update().catch(() => {}), 3600000); document.addEventListener("visibilitychange", () => { if (document.visibilityState === "visible") r.update().catch(() => {}); }); }).catch(() => {}));
   // Nouvelle version installée : on recharge quand l'appli passe en arrière-plan (jamais pendant que tu tapes)
   // et on prévient l'appli tout de suite (bandeau "Nouvelle version prête")
   navigator.serviceWorker.addEventListener("controllerchange", () => { if (!avait || maj) return; maj = true; window.MAJ_PRETE = true; dispatchEvent(new Event("maj-prete")); const libre = () => { const o = document.getElementById("overlay"), f = document.getElementById("focus"); return (!o || o.hidden) && (!f || f.hidden); }; const go = () => { if (document.visibilityState === "hidden" && libre()) location.reload(); }; go(); document.addEventListener("visibilitychange", go); });
 }</script>
-</body>""", 1)
+</body>""".join(html.rsplit("</body>", 1))
     open(os.path.join(DIST, "index.html"), "w", encoding="utf-8").write(html)
     shutil.copy(os.path.join(ICI, "vendor", "supabase.js"), os.path.join(DIST, "supabase.js"))
     shutil.copy(os.path.join(ICI, "presentation.html"), os.path.join(DIST, "presentation.html"))
