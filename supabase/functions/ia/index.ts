@@ -16,7 +16,7 @@ const NB_JOUR = () => +(Deno.env.get("IA_JOUR") || 2), NB_MOIS = () => +(Deno.en
 const sansLimite = (email?: string) => (Deno.env.get("IA_SANS_LIMITE") || "").toLowerCase().split(",").map(x => x.trim()).filter(Boolean).includes(String(email || "").toLowerCase());
 async function credits(admin: any, u: any) {
   const { data: e } = await admin.rpc("ia_etat", { u: u.id }), illimite = sansLimite(u.email);
-  return { illimite, docs_restants: illimite ? 99 : Math.max(0, Math.min(DOC_JOUR() - e.jour_doc, DOC_MOIS() - e.mois_doc)), docs_par_mois: DOC_MOIS(), q_restantes: illimite ? 99 : Math.max(0, Math.min(Q_JOUR() - (e.jour_q || 0), Q_MOIS() - (e.mois_q || 0))), jour_restant: illimite ? 99 : Math.max(0, NB_JOUR() - e.jour), mois_restant: illimite ? 99 : Math.max(0, NB_MOIS() - e.mois), par_jour: NB_JOUR(), par_mois: NB_MOIS(), pause: !illimite && e.global_cout >= BUDGET() };
+  return { lit_bilan: true, illimite, docs_restants: illimite ? 99 : Math.max(0, Math.min(DOC_JOUR() - e.jour_doc, DOC_MOIS() - e.mois_doc)), docs_par_mois: DOC_MOIS(), q_restantes: illimite ? 99 : Math.max(0, Math.min(Q_JOUR() - (e.jour_q || 0), Q_MOIS() - (e.mois_q || 0))), jour_restant: illimite ? 99 : Math.max(0, NB_JOUR() - e.jour), mois_restant: illimite ? 99 : Math.max(0, NB_MOIS() - e.mois), par_jour: NB_JOUR(), par_mois: NB_MOIS(), pause: !illimite && e.global_cout >= BUDGET() };
 }
 const TYPES = ["Appartement", "Studio", "Maison", "Parking", "Local commercial", "Autre"];
 
@@ -112,6 +112,20 @@ const S_REL = {
 const CONSIGNE_REL = `Tu lis un relevé de compte bancaire français (photo ou scan) pour en recopier les opérations, sans rien inventer.
 - operations : chaque ligne d'opération, dans l'ordre. date au format AAAA-MM-JJ (date d'opération ; si l'année n'est pas écrite sur la ligne, prends celle du relevé). libelle : le texte complet de l'opération, lignes de détail comprises (nom de l'émetteur d'un virement, référence). montant : positif pour un crédit (argent reçu), négatif pour un débit (argent sorti).
 - Ignore les soldes (ancien solde, nouveau solde), les totaux, les en-têtes et les mentions légales.`;
+// Bilan d'un expert-comptable (liasse 2033-A/B ou bilan des comptes annuels) : chaque case, pour le bilan de départ de l'appli (vérifié par la personne)
+const CASES_BILAN = ["010", "012", "014", "016", "028", "030", "040", "042", "064", "068", "072", "080", "084", "092", "110", "112", "120", "124", "126", "130", "132", "134", "136", "137", "140", "142", "154", "156", "164", "166", "169", "172", "173", "175", "180", "306", "870"];
+const S_BILAN = {
+  type: "object", additionalProperties: false, required: ["annee", ...CASES_BILAN.map(c => "c" + c), "remarques"],
+  properties: { annee: { type: "number" }, ...Object.fromEntries(CASES_BILAN.map(c => ["c" + c, { type: "number" }])), remarques: { type: "string" } },
+};
+const CONSIGNE_BILAN = `Tu lis le bilan de fin d'année d'une société (souvent une SCI à l'impôt sur les sociétés) fait par son expert-comptable : liasse fiscale 2033-A-SD (bilan simplifié) et 2033-B-SD, ou bilan des comptes annuels.
+Recopie exactement les montants de l'exercice N (jamais la colonne N-1), en euros, sans rien inventer : 0 quand la case est vide ou absente.
+- annee : l'année de clôture de l'exercice N (ex : 2025 pour un exercice clos le 31/12/2025).
+- cXXX : le montant de la case XXX du formulaire 2033-A-SD (actif : colonne Brut pour 010, 014, 028, 040, 064, 068, 072, 080, 084, 092, 110 ; colonne Amortissements pour 012, 016, 030, 042, 112 ; passif : 120 capital, 124 écarts de réévaluation, 126 réserve légale, 130 réserves réglementées, 132 autres réserves, 134 report à nouveau (négatif si débiteur), 136 résultat (négatif si perte), 137 subventions, 140 provisions réglementées, 142 total I, 154 provisions, 156 emprunts et dettes assimilées, 164 avances reçues, 166 fournisseurs, 169 dettes fiscales et sociales, 172 comptes courants d'associés, 173 autres dettes, 175 produits constatés d'avance, 180 total général).
+- c306 : impôt sur les bénéfices (2033-B case 306). c870 : déficits restant à reporter (2033-B case 870).
+- Sans numéros de cases (bilan des comptes annuels) : mets chaque poste dans la case qui lui correspond.
+- remarques : 1 phrase sur ce qui est illisible ou incertain, sinon "".`;
+async function lireUnBilan(admin: any, u: any, c: any) { return lireDocument(admin, u, c, S_BILAN, CONSIGNE_BILAN, "Recopie les cases de ce bilan.", "bilan"); }
 async function lireUnReleve(admin: any, u: any, c: any) { return lireDocument(admin, u, c, S_REL, CONSIGNE_REL, "Recopie les opérations de ce relevé.", "releve"); }
 async function lireUnBail(admin: any, u: any, c: any) { return lireDocument(admin, u, c, S_BAIL, CONSIGNE_BAIL, "Remplis la fiche à partir de ce bail.", "bail"); }
 async function lireUnDoc(admin: any, u: any, c: any) { return lireDocument(admin, u, c, S_DOC, CONSIGNE_DOC, "Lis ce document" + (c.nom ? ` (fichier « ${court(c.nom, 200)} »)` : "") + " et dis où le ranger.", "doc"); }
@@ -208,6 +222,7 @@ Deno.serve(async (req) => {
     if (c.action === "tableur") return await lireUnTableur(admin, u.user, c);
     if (c.action === "question") return await repondreQuestion(admin, u.user, c);
     if (c.action === "releve") return await lireUnReleve(admin, u.user, c);
+    if (c.action === "bilan") return await lireUnBilan(admin, u.user, c);
     const illimite = sansLimite(u.user.email);
     const { data: ok } = await admin.rpc("ia_reserver", { u: u.user.id, max_jour: illimite ? 100000 : NB_JOUR(), max_mois: illimite ? 100000 : NB_MOIS(), budget: illimite ? 1e15 : BUDGET() });
     if (ok !== "ok") return rep({ erreur: ok === "jour" ? `Tu as utilisé tes ${NB_JOUR()} analyses d'aujourd'hui. Reviens demain.` : ok === "mois" ? `Tu as utilisé tes ${NB_MOIS()} analyses de ce mois-ci. Elles reviennent le 1er du mois.` : "L'IA est en pause pour tout le monde jusqu'au 1er du mois (budget de l'appli atteint).", raison: ok, credits: await credits(admin, u.user) }, 429);

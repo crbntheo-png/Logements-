@@ -5421,7 +5421,7 @@ function echeancePour(d, pris) {
   for (const p of S.prets.filter(p => parNum ? p.num === k : !(k && p.num))) {
     let best = null;
     tableauPret(p).forEach(x => { if (pris.has(p.id + x.date) || x.differe === "total") return;
-      if (t === "int" && x.capital > 0.004) return; if (t === "cap" && !(x.capital > 0)) return;
+      if (parNum && t === "int" && x.capital > 0.004) return; if (parNum && t === "cap" && !(x.capital > 0)) return; // sans numéro : le montant suffit à trancher
       const j = Math.abs(daysBetween(P(x.date), P(d.date))), ec = Math.abs(totalEch(x) - +d.montant);
       if (j > (parNum ? 20 : 12) || ec > (parNum ? Math.max(1, totalEch(x) * 0.5) : 1)) return;
       if (!best || j + ec < best.s) best = { x, s: j + ec }; });
@@ -9825,19 +9825,20 @@ const montantBilan = t => { t = String(t).trim(); if (!/^[-(]?\d{1,3}(?:[\s  
 function lireBilanLignes(lignes) {
   const cases = {}, codes = new Set(CODES_BILAN); let an = 0;
   lignes.forEach(L => {
-    const T = L.flatMap(x => { const m = /^(\d{3})\s+(.+)$/.exec(String(x).trim()); return m && codes.has(m[1]) && montantBilan(m[2]) !== null ? [m[1], m[2]] : [String(x).trim()]; }).filter(Boolean);
+    const T = L.flatMap(x => { const m = /^(\d{3})\s+(.+)$/.exec(String(x).trim()); return m && codes.has(m[1]) && montantBilan(m[2]) !== null && !/^\d{3}\s\d{3}(,\d{1,2})?$/.test(String(x).trim()) ? [m[1], m[2]] : [String(x).trim()]; }).filter(Boolean);
     const brut = T.join(" "), m = /clos le\s*:?\s*(\d{2})[\/.](\d{2})[\/.](\d{4})/i.exec(brut) || /au\s+(31)[\/.](12)[\/.](\d{4})/i.exec(brut); if (m && !an) an = +m[3];
     let vuCode = false;
     T.forEach((t, i) => { if (!codes.has(t) || cases[t] !== undefined) return; const suiv = T[i + 1], apres = T[i + 2];
       if (suiv === undefined) return; if (codes.has(suiv) && apres !== undefined && montantBilan(apres) !== null) return; /* case vide : le code suivant a son montant */
       const v = montantBilan(suiv); if (v !== null) { cases[t] = v; vuCode = true; } });
-    if (vuCode) return;
+    if (vuCode || codes.has(T.find(t => montantBilan(t) !== null) || "")) return; /* ligne à numéros de cases : pas de lecture au libellé */
     /* bilan des comptes annuels sans numéros de cases : le libellé, puis les montants (actif : brut, amortissements, net ; passif : exercice N d'abord) */
     const txt = sansAccent(T.filter(t => montantBilan(t) === null).join(" ")).toLowerCase().replace(/\s+/g, " ").trim(), nums = T.map(montantBilan).filter(v => v !== null);
     if (!txt || !nums.length || /total/.test(txt)) return;
     const r = LIBELLES_BILAN.find(([re]) => re.test(txt)); if (!r || cases[r[1]] !== undefined) return;
-    if (r[1] === "028") { cases["028"] = nums[0]; if (nums.length >= 3) cases["030"] = nums[1]; }
-    else if (["068", "072", "092", "084"].includes(r[1]) && nums.length >= 3) cases[r[1]] = nums[2];
+    const bAN = nums.length >= 3 && Math.abs(nums[0] - nums[1] - nums[2]) < 1; /* brut − amortissements = net */
+    if (r[1] === "028") { cases["028"] = nums[0]; if (bAN) cases["030"] = nums[1]; }
+    else if (["068", "072", "092", "084"].includes(r[1]) && bAN) cases[r[1]] = nums[2];
     else cases[r[1]] = nums[0];
   });
   return { cases, an };
@@ -9877,6 +9878,7 @@ async function lireBilanComptable() {
   const cles = ["120", "134", "136", "156", "084", "028", "172", "142", "180", "110"], assez = cles.filter(k => r.cases[k] !== undefined).length >= 3;
   if (!assez) {
     /* pas de texte lisible (scan, photo) : l'IA, si le serveur sait lire un bilan (nouvelle version de la fonction "ia") */
+    if (SB && estProprio() && !IA.credits) { try { IA.credits = await fnIA({ action: "credits" }); } catch (e) {} }
     if (SB && estProprio() && IA.credits && IA.credits.lit_bilan && !iaSansCredit()) {
       try { toast("🤖 L'IA lit le bilan… (30 secondes environ)"); const c = await corpsLectureIA(fi, fi.type || "application/pdf", fi.name); c.action = "bilan";
         const j = await fnIA(c), b = j.bilan || {}; r = { cases: {}, an: +b.annee || 0 }; CODES_BILAN.forEach(k => { if (+b["c" + k]) r.cases[k] = +b["c" + k]; }); }
@@ -9977,6 +9979,24 @@ function dividendesAnnee(y) {
   modal(`Dividendes versés en ${y}`, `<p class="full note">Ce que l'assemblée générale a décidé de distribuer aux associés en ${y} (sur les bénéfices d'avant). 0 si rien.</p>${fld("Montant (€)", "v", (S.sci.dividendes || {})[y] || 0, "number", "full")}`,
     d => { S.sci.dividendes = Object.assign({}, S.sci.dividendes, { [y]: r2(+d.v || 0) }); toast("✓ Enregistré"); });
 }
+/* Assemblée annuelle à la date des statuts (C. civ. art. 1856 : au moins une fois par an) ; 30 juin par défaut */
+function dateAG(y) { const m = /^(\d{2})-(\d{2})$/.exec(S.sci.agAvant || ""); return m ? new Date(y, +m[1] - 1, +m[2]) : new Date(y, 5, 30); }
+function dateAGStatuts() {
+  const d = dateAG(TODAY.getFullYear());
+  modal("📅 Assemblée annuelle", `<p class="full note">La date limite écrite dans tes statuts pour approuver les comptes (souvent "dans les 6 mois après la clôture").</p>${fld("Au plus tard le (cette année)", "d", iso(d), "date", "full", "required")}`,
+    v => { const x = P(v.d); if (!x || isNaN(x)) { toast("Date pas valable."); return false; } S.sci.agAvant = `${String(x.getMonth() + 1).padStart(2, "0")}-${String(x.getDate()).padStart(2, "0")}`; toast(`✓ Assemblée chaque année avant le ${fds(iso(x)).slice(0, 5)}`); });
+}
+/* CFE : pas pour la location nue de logements ; oui pour le meublé ; location nue d'autres locaux seulement à partir de 100 000 € de recettes (service-public F23547) */
+function cfeConcernee() {
+  if (S.sci.cfe === false) return false; if (S.sci.cfe === true) return true;
+  const y = TODAY.getFullYear(), actifs = S.baux.filter(b => !b.dateSortie || b.dateSortie >= `${y}-01-01`);
+  if (actifs.some(b => ["meuble", "etudiant", "mobilite"].includes(b.typeBail))) return true;
+  return actifs.some(estPro) && r2(S.baux.filter(estPro).reduce((s, b) => s + 12 * (+b.loyerHC || 0), 0)) >= 100000;
+}
+function cfePasConcernee() { S.sci.cfe = false; save(); render(); toast("✓ Noté : pas de CFE pour la SCI"); }
+/* Bénéficiaires effectifs : la liste des associés et du gérant telle que déclarée */
+const sigAssocies = () => String((S.sci.associes || []).filter(a => a.nom).map(a => sansAccent(a.nom).replace(/\W+/g, "") + (+a.parts || 0)).sort().join("-") + "-" + sansAccent(S.sci.gerant || "").replace(/\W+/g, "")).slice(0, 80);
+function beFait() { S.sci.beSig = sigAssocies(); save(); render(); toast("✓ Noté : bénéficiaires effectifs à jour"); }
 function tauxReduitIS() {
   modal("Taux réduit de 15 %", `<p class="full note">Le taux de 15 % (jusqu'à 42 500 € de bénéfice) vaut si : recettes de moins de 10 millions d'euros, capital entièrement versé, et au moins 75 % des parts détenues par des personnes (pas des sociétés). Sinon : 25 % sur tout.</p>
     <label class="fl chk full"><input type="checkbox" name="ok" ${S.sci.tauxReduitIS !== false ? "checked" : ""}> La SCI remplit ces conditions</label>`,
