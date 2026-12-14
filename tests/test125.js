@@ -97,11 +97,19 @@ function lire(texte) {
   r = await p.evaluate(() => { S.depenses.push({ id: 'gaz', date: '2027-01-20', montant: 45, categorie: 'Eau / électricité / gaz', bienId: 'b1', libelle: 'EDF FACTURE DECEMBRE 2026' }); MEMO = null; const v = regulAVoir(2026), res = compteResultat(2026).avantIS; return { v, res }; });
   ok(`nouvelle facture de décembre 2026 payée en janvier : "1 écriture à vérifier", comptes inchangés tant que pas revu (${r.v}, ${r.res})`, r.v === 1 && r.res === 6115.48);
   await p.evaluate(() => { S.depenses = S.depenses.filter(d => d.id !== 'gaz'); save(); });
+  // remarques de l'expert banque : intérêts d'un tableau de prêt avant le bilan de départ, petit reliquat de prêt pris pour un déblocage
+  r = await p.evaluate(() => { S.prets = [{ id: 'px', banque: 'CA', bienId: 'b1', montant: 10000, taux: 3, duree: 120, premiere: '2025-03-05', assurance: 0, differe: 0, differeType: 'partiel' }]; MEMO = null;
+    const a = { i25: compteResultat(2025).detail["Intérêts d'emprunt (tableaux de prêt)"] || 0, i26: compteResultat(2026).detail["Intérêts d'emprunt (tableaux de prêt)"] || 0 };
+    const vrai = BANQUE.ops; BANQUE.ops = [{ tx_id: 'r1', date: '2026-03-02', montant: 168.69, libelle: 'VIR CREDIT AGRICOLE PRET 01 RELIQUAT', source: 'pennylane' }, { tx_id: 'r2', date: '2026-10-21', montant: 48000, libelle: 'DEBLOCAGE PRET 0470', source: 'pennylane' }];
+    a.debl = deblocagesBanque(2026).map(o => o.tx_id).join(','); BANQUE.ops = vrai; S.prets = []; MEMO = null; return a; });
+  ok(`intérêts du tableau de prêt : rien en 2025 (année du comptable), comptés en 2026 (${r.i25}, ${r.i26})`, r.i25 === 0 && r.i26 > 0);
+  ok(`banque : un reliquat de 168,69 € n'est pas un déblocage de prêt ; "DEBLOCAGE PRET" oui (${r.debl})`, r.debl === 'r2');
   // ---------- 3. Clôture et archive annuelle ----------
   etat = await p.evaluate(() => JSON.stringify(S)); await p.close();
   p = await page(2027, 7, 1);
-  r = await p.evaluate(() => { S.sci.cloture = '2026-12'; save(); return peutCloturerExo(2026); }); if (!r || !r.ok) console.log('   peutCloturerExo :', JSON.stringify(r));
-  await p.evaluate(() => { view.comptaAnnee = 2026; view.comptaOnglet = 'comptable'; location.hash = 'compta'; render(); cloturerExercice(2026); }); await p.waitForTimeout(200); console.log('   écran :', txt(await p.evaluate(() => document.body.innerText.slice(-400))));
+  await p.evaluate(() => { S.sci.cloture = '2026-12'; save(); });
+  await p.evaluate(() => { view.comptaAnnee = 2026; view.comptaOnglet = 'comptable'; location.hash = 'compta'; render(); }); await p.waitForTimeout(300);
+  await p.evaluate(() => cloturerExercice(2026)); await p.waitForTimeout(200);
   await p.click('#cyes'); await p.waitForTimeout(2500);
   r = await p.evaluate(() => { const x = S.sci.exercices[2026]; return { reg: x && x.cr.regul, net: x && x.imp.net }; });
   ok(`clôture : la fin d'année est figée avec les comptes (${JSON.stringify(r.reg && { cca: r.reg.cca, cap: r.reg.cap })})`, r.reg && r.reg.cca === 1045.48 && r.reg.cap === 80 && r.net === 5498.48);
@@ -117,7 +125,7 @@ function lire(texte) {
   // ---------- 4. Rappels ----------
   p = await page(2027, 5, 10);
   r = await p.evaluate(() => { const T = taches(); return { ag: T.find(x => x.key === 'fisc-ag-2027'), be: T.find(x => /^be-/.test(x.key)), cfe: T.some(x => x.key === 'fisc-cfe-2027') }; });
-  ok(`AG : 30 juin par défaut, bouton "Date de mes statuts" (${r.ag && fds(r.ag.date)})`.replace('fds(', '('), r.ag && r.ag.acts.some(a => a[1] === 'dateAGStatuts()') && new Date(r.ag.date).getMonth() === 5);
+  ok(`AG : 30 juin par défaut, bouton "Date de mes statuts" (${r.ag && r.ag.date})`, r.ag && r.ag.acts.some(a => a[1] === 'dateAGStatuts()') && new Date(r.ag.date).getMonth() === 5);
   r = await p.evaluate(() => { S.sci.agAvant = '09-30'; const T = taches(); return { avant: T.some(x => x.key === 'fisc-ag-2027'), d: T.find(x => /^be-/.test(x.key)) }; });
   ok('AG à la date des statuts (30/09) : pas encore de rappel le 10/05', !r.avant);
   ok(`bénéficiaires effectifs : "déclarés ?" avec "C'est fait" et le guichet unique (${r.d && r.d.t})`, r.d && /Bénéficiaires effectifs/.test(r.d.t) && r.d.acts[0][1] === 'beFait()' && /procedures\.inpi\.fr/.test(r.d.acts[1][1]));
@@ -125,7 +133,8 @@ function lire(texte) {
   ok(`"C'est fait" : plus de rappel ; un associé de plus : "mettre à jour les bénéficiaires effectifs" dans les 30 jours (${r.c && r.c.t})`, !r.a && r.c && /Associés changés/.test(r.c.t) && /30 jours/.test(r.c.d) && r.c.prio === 'soon');
   r = await p.evaluate(() => { const v = taches().some(x => x.key === 'fisc-cfe-2027'); return v; });
   ok('CFE : pas de rappel pour une location nue de logements', !r);
-  r = await p.evaluate(() => { const vrai = TODAY; S.baux[0].typeBail = 'meuble'; TODAY = new Date(2027, 10, 20); const T = taches().find(x => x.key === 'fisc-cfe-2027'); cfePasConcernee(); const apres = taches().some(x => x.key === 'fisc-cfe-2027'); TODAY = vrai; S.baux[0].typeBail = 'vide'; delete S.sci.cfe; return { T, apres }; });
+  { const e0 = await p.evaluate(() => JSON.stringify(S)), q = await (async () => { const sv = etat; etat = e0; const x = await page(2027, 11, 20); etat = sv; return x; })();
+    r = await q.evaluate(() => { S.baux[0].typeBail = 'meuble'; const T = taches().find(x => x.key === 'fisc-cfe-2027'); cfePasConcernee(); const apres = taches().some(x => x.key === 'fisc-cfe-2027'); return { T, apres }; }); await q.close(); }
   ok(`CFE en meublé (20/11) : rappel avec l'espace professionnel et "Pas concernée", qui l'enlève (${r.T && r.T.t})`, r.T && r.T.acts[0][1].includes('cfspro') && r.T.acts[1][1] === 'cfePasConcernee()' && !r.apres);
   r = await p.evaluate(() => { S.faits = Object.assign({}, S.faits, { 'fisc-ag-2027': '2027-05-10' }); return taches().find(x => x.key === 'registre-2027'); });
   ok(`après l'AG : "mettre le PV dans le registre des décisions" avec "Ranger le PV signé" (${r && r.t})`, r && /registre des décisions/.test(r.t) && /ajouterDocument/.test(r.acts[0][1]));

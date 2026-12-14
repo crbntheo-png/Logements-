@@ -11,8 +11,8 @@ Règle pour chaque session :
 
 ## À faire (priorités)
 
-- [ ] **GTP (Théo)** : fusionner les 35 doublons (Compta › Dépenses) ; saisir les 2 prêts (bouton "+ Prêt") et le bilan 2025 du comptable ; ventiler les échéances (12 326 € classés en intérêts = sans doute capital compris) ; classer les entrées de 13 500 € et 6 000 € d'octobre ; créer et partager le dossier Drive "Factures à trier".
-- [ ] **Compta, suites (Claude)** : blocage côté serveur des exercices clôturés ; charges à payer / payées d'avance ; option frais d'achat en charges ; annexes 2033-D à G et cases 2065 p.1 ; archive annuelle (10 ans) ; rappels bénéficiaires effectifs et registre ; packComptable sur le FEC figé ; effacer le texte des factures "rien" après 75 jours. Voir docs/compta.md.
+- [ ] **GTP (Théo)** : fusionner les 35 doublons (Compta › Dépenses) ; saisir les 2 prêts (bouton "+ Prêt") et le bilan 2025 du comptable ; ventiler les échéances (les 12 326 € d'intérêts 2026 sont bien 100 % intérêts : prêt 01 en différé, intérêts seuls, vérifié par l'expert banque le 14/12) ; classer les entrées de 13 500 € et 6 000 € d'octobre ; créer et partager le dossier Drive "Factures à trier".
+- [ ] **Compta, suites (Claude)** : appliquer `supabase/exercices_figes.sql` (prêt, relu ?) ; déployer la lecture IA d'un bilan (`supabase/functions/ia`, action "bilan", prête) ; CRL (contribution sur les revenus locatifs, IS, locaux de plus de 15 ans) ; option frais d'achat en charges ; annexes 2033-D à G et cases 2065 p.1 ; effacer le texte des factures "rien" après 75 jours. Voir le VERDICT en tête de docs/compta.md.
 
 - [ ] **Ordures ménagères, suites (Claude)** : 1) prévenir quand on coche "jamais" sur un bail qui paie déjà la taxe chaque mois (sinon la régularisation la rend) ; 2) `regulTous` propose encore de régulariser un bail mobilité en "provision" (interdit, art. 25-18) ; 3) fiscal (expert compta-fiscal) : la 2044 et la 2072 retirent toute la TEOM de la taxe foncière, même la part jamais demandée → déduction peut-être perdue (SCI à l'IR, nom propre). Et les 3 petits défauts de la fusion des dépenses (voir Historique du 11/12).
 

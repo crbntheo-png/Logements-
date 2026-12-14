@@ -9565,6 +9565,8 @@ const TAUX_IS = { reduit: 0.15, normal: 0.25, plafond: 42500, acompteSeuil: 3000
 const CAT_IS = "Impôt sur les sociétés", CAT_DIV = "Dividendes versés aux associés", CAT_CCA = "Remboursement à un associé (compte courant)";
 const ouvertureIS = () => S.sci.ouverture && +S.sci.ouverture.an ? S.sci.ouverture : null;
 const fin31 = y => new Date(y, 11, 31, 23, 59);
+/* Dernière année faite par le comptable : celle du bilan de départ, sinon celle du tableau d'amortissements repris, sinon l'année avant le 1er loyer noté dans l'appli */
+const anDepartComptes = () => ouvertureIS() ? +ouvertureIS().an : +S.sci.repriseAmort || (Math.min(TODAY.getFullYear(), ...S.paiements.map(p => +String(p.date || "").slice(0, 4)).filter(n => n > 1990)) - 1);
 /* Ce que les locataires (et la CAF) doivent au 31/12, et ce qu'ils ont payé d'avance */
 function creancesAu(y) {
   const finS = `${y}-12-31`; let creances = 0, avances = 0;
@@ -9665,7 +9667,7 @@ function deblocagesBanque(y) {
   const ys = String(y), vus = S.banqueVus || {}, lies = new Set(S.paiements.flatMap(p => [p.tx, p.txAutre]).filter(Boolean).map(String)), loyers = new Set(recettesBanque(y).map(x => x.o.tx_id));
   const prets = (S.prets || []).map(pr => { const T0 = tableauPret(pr)[0]; return { m: r2(+pr.montant || (T0 ? T0.crd + T0.capital : 0)), d: deblocagePret(pr) }; });
   return BANQUE.ops.filter(op => op.montant > 0 && String(op.date || "").startsWith(ys) && !lies.has(String(op.tx_id)) && !loyers.has(op.tx_id) && (vus[op.tx_id] ? vus[op.tx_id].e === "Déblocage de prêt"
-    : classerEntree(op).cat === "Déblocage de prêt" || prets.some(x => Math.abs(x.m - op.montant) < 1 && x.d && Math.abs(daysBetween(P(op.date), P(x.d))) <= 60)));
+    : (classerEntree(op).cat === "Déblocage de prêt" && /DEBLOC/i.test(op.libelle || "")) || prets.some(x => Math.abs(x.m - op.montant) < 1 && x.d && Math.abs(daysBetween(P(op.date), P(x.d))) <= 60)));
 }
 /* Date de déblocage d'un prêt : celle notée, sinon un mois avant la 1re échéance */
 
@@ -9690,7 +9692,8 @@ function compteResultat(y) {
     const bouge = (cat, v) => { const k = ligne2033(cat); L[k] = r2(L[k] + v); detail[cat] = r2((detail[cat] || 0) + v); if (!detail[cat]) delete detail[cat]; };
     rg.lignes.forEach(l => bouge(l.cat, l.type === "cca" ? -l.montant : l.montant));
     if (rg0.depart) bouge("Autre", r2(rg0.cca - rg0.cap)); else rg0.lignes.forEach(l => bouge(l.cat, l.type === "cca" ? l.montant : -l.montant));
-    const it = r2([...S.biens.map(b => b.id), ""].reduce((s, id) => s + interetsTableaux(y, id), 0)); L[294] = r2(L[294] + it); if (it) detail["Intérêts d'emprunt (tableaux de prêt)"] = it;
+    /* intérêts des tableaux de prêt : seulement pour les années tenues par l'appli (après le bilan du comptable) */
+    const it = y > anDepartComptes() ? r2([...S.biens.map(b => b.id), ""].reduce((s, id) => s + interetsTableaux(y, id), 0)) : 0; L[294] = r2(L[294] + it); if (it) detail["Intérêts d'emprunt (tableaux de prêt)"] = it;
     const dot = dotationsAnnee(y), chExpl = r2(L[242] + L[244] + L[252] + dot), expl = r2(produits - chExpl), avantIS = r2(expl - L[294]);
     const nonVentilees = S.depenses.filter(d => String(d.date || "").startsWith(String(y)) && d.categorie === "Échéance de prêt (capital + intérêts, à ventiler)" && !couv.has(d.id)).length;
     return { y, enc, creances: c1.creances, creances0: c0.creances, avances: c1.avances, avances0: c0.avances, produits, L, dot, chExpl, expl, avantIS, detail, nonVentilees,
@@ -9801,7 +9804,11 @@ function ouvertureComptes(lu) {
         immoBrut: n("immoBrut"), immoAmort: n("immoAmort"), clients: n("clients"), chargesAvance: n("chargesAvance"), fournisseurs: n("fournisseurs"), pca: n("pca"), ...(typeof lu === "object" && lu ? { luPdf: iso(TODAY) } : {}) };
       if (!(+S.sci.capital > 0) && n("capital")) S.sci.capital = n("capital");
       setTimeout(() => toastActions(`✓ Bilan ${an} repris : les comptes ${an + 1} partent de là`, immos().length ? [["Voir les comptes", `view.comptaAnnee=${an + 1};view.comptaOnglet='comptable';render()`]] : [["Reprendre les amortissements", "ouvrirAmort()"]]), 60); },
-    { after: fm => { fm.querySelectorAll("[data-lu]").forEach(el => el.classList.add("auto")); const maj = () => { const eq = equilibreOuverture(Object.fromEntries(new FormData(fm).entries())), z = fm.querySelector("#eqOuv"); if (z) z.innerHTML = Math.abs(eq.ecart) < 1 ? `<p class="pill ok">✅ Équilibré : actif = passif = ${eur(eq.actif)}${eq.depots ? ` (dont ${eur(eq.depots)} de dépôts de garantie, d'après les baux)` : ""}</p>` : `<p class="bad-txt">⚠️ Actif ${eur(eq.actif)} · passif ${eur(eq.passif)}${eq.depots ? ` (dont ${eur(eq.depots)} de dépôts de garantie)` : ""} : écart de <b>${eur(eq.ecart)}</b>. Une case est mal lue ou oubliée.</p>`; }; fm.addEventListener("input", maj); maj(); } });
+    { after: fm => { fm.querySelectorAll("[data-lu]").forEach(el => el.classList.add("auto"));
+      /* année changée : les valeurs proposées par l'appli (pas lues, pas tapées) suivent l'année */
+      fm.addEventListener("input", ev => { const el = ev.target; if (el.name !== "an") { el.dataset.touche = "1"; return; } const a = Math.round(+el.value); if (!(a > 1990)) return; const D = defautsOuverture(a);
+        Object.keys(D).forEach(k => { const x = fm.elements[k]; if (x && !x.dataset.touche && !x.dataset.lu && (S.sci.ouverture || {})[k] === undefined) x.value = D[k]; }); });
+      const maj = () => { const eq = equilibreOuverture(Object.fromEntries(new FormData(fm).entries())), z = fm.querySelector("#eqOuv"); if (z) z.innerHTML = Math.abs(eq.ecart) < 1 ? `<p class="pill ok">✅ Équilibré : actif = passif = ${eur(eq.actif)}${eq.depots ? ` (dont ${eur(eq.depots)} de dépôts de garantie, d'après les baux)` : ""}</p>` : `<p class="bad-txt">⚠️ Actif ${eur(eq.actif)} · passif ${eur(eq.passif)}${eq.depots ? ` (dont ${eur(eq.depots)} de dépôts de garantie)` : ""} : écart de <b>${eur(eq.ecart)}</b>. Une case est mal lue ou oubliée.</p>`; }; fm.addEventListener("input", maj); maj(); } });
 }
 /* Valeurs proposées quand le bilan de départ ne les donne pas : ce que l'appli sait déjà (amortissements, loyers dus au 31/12) */
 function defautsOuverture(an) {
@@ -9995,7 +10002,7 @@ function cfeConcernee() {
 }
 function cfePasConcernee() { S.sci.cfe = false; save(); render(); toast("✓ Noté : pas de CFE pour la SCI"); }
 /* Bénéficiaires effectifs : la liste des associés et du gérant telle que déclarée */
-const sigAssocies = () => String((S.sci.associes || []).filter(a => a.nom).map(a => sansAccent(a.nom).replace(/\W+/g, "") + (+a.parts || 0)).sort().join("-") + "-" + sansAccent(S.sci.gerant || "").replace(/\W+/g, "")).slice(0, 80);
+const sigAssocies = () => { const t = (S.sci.associes || []).filter(a => a.nom).map(a => sansAccent(a.nom).replace(/\W+/g, "") + (+a.parts || 0)).sort().join("-") + "-" + sansAccent(S.sci.gerant || "").replace(/\W+/g, ""); let h = 5381; for (let i = 0; i < t.length; i++) h = (h * 33 + t.charCodeAt(i)) >>> 0; return h.toString(36); }; /* empreinte courte : pas de noms dans la clé */
 function beFait() { S.sci.beSig = sigAssocies(); save(); render(); toast("✓ Noté : bénéficiaires effectifs à jour"); }
 function tauxReduitIS() {
   modal("Taux réduit de 15 %", `<p class="full note">Le taux de 15 % (jusqu'à 42 500 € de bénéfice) vaut si : recettes de moins de 10 millions d'euros, capital entièrement versé, et au moins 75 % des parts détenues par des personnes (pas des sociétés). Sinon : 25 % sur tout.</p>
@@ -10142,7 +10149,7 @@ function construireFEC(y) {
   if (is) {
     immos().filter(l => !l.depId && (l.date || "").startsWith(ys) && (!o || y > +o.an)).forEach(l => { const nt = NATURES_IMMO[l.nature] || NATURES_IMMO.autre; ecr(OD, l.date, `Mise en service : ${l.libelle}`, "I" + l.id, [[nt.c, LIB_COMPTE[nt.c] || nt.t, +l.valeur, 0], ["213", "Constructions (prix payé, à répartir)", 0, +l.valeur]]); });
     immos().forEach(l => { const dt = dotImmo(l, y), nt = NATURES_IMMO[l.nature] || NATURES_IMMO.autre; if (dt > 0 && nt.a) ecr(OD, fin, `Dotation amortissement ${l.libelle}`, "A" + l.id, [["6811", "Dotations aux amortissements", dt, 0], [nt.a, LIB_COMPTE[nt.a] || "Amortissements", 0, dt]]); });
-    const couv = depensesCouvertes(), tab = r2([...S.biens.map(b => b.id), ""].reduce((s, id) => s + interetsTableaux(y, id), 0)), vu = r2(S.depenses.filter(d => (d.date || "").startsWith(ys) && couv.has(d.id)).reduce((s, d) => s + +d.montant, 0)), adj = r2(tab - vu);
+    const couv = depensesCouvertes(), tab = y > anDepartComptes() ? r2([...S.biens.map(b => b.id), ""].reduce((s, id) => s + interetsTableaux(y, id), 0)) : 0, vu = r2(S.depenses.filter(d => (d.date || "").startsWith(ys) && couv.has(d.id)).reduce((s, d) => s + +d.montant, 0)), adj = r2(tab - vu);
     if (adj) ecr(OD, fin, "Intérêts d'emprunt d'après les tableaux de prêt (part comprise dans les échéances)", "PRET" + y, [sensFEC("6611", "Intérêts des emprunts", adj), sensFEC("164", "Emprunts", -adj)]);
     const c1 = creancesAu(y);
     ecr(OD, fin, `Loyers dus et pas encore payés au 31/12/${y}`, "PAR" + y, [["4181", "Locataires, produits à recevoir", c1.creances, 0], ["706", "Loyers", 0, c1.creances]]);
