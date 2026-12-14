@@ -69,11 +69,16 @@ const OUT = __dirname + '/shots124'; fs.mkdirSync(OUT, { recursive: true });
   ok(`comptes : "${r.m}"`, r.m === '3 prêts trouvés dans ta banque : à créer');
   ok(`carte dans Emprunts : ${r.ban.replace(/\n/g, ' ')}`, /3 prêts trouvés dans ta banque/.test(r.ban) && /Créer les prêts/.test(r.ban));
   await p.evaluate(() => creerPretsBanque()); await p.waitForTimeout(200);
-  await p.fill('input[name=pv1]', '3,55 %'); await p.fill('input[name=pv2]', '200'); await p.waitForTimeout(100);
-  r = await p.evaluate(() => ({ c: [0, 1, 2].map(i => document.getElementById('pbc' + i).textContent), w: document.documentElement.scrollWidth, ok: document.querySelector('#mform button.primary').textContent }));
+  await p.fill('input[name=pv1]', '3,55 %'); await p.fill('input[name=pv2]', '20 ans'); await p.waitForTimeout(100);
+  r = await p.evaluate(() => ({ c: [0, 1, 2].map(i => document.getElementById('pbc' + i).textContent), w: document.documentElement.scrollWidth, ok: document.querySelector('#mform button.primary').textContent,
+    bloque: (() => { const x = pretsATrouver()[2], v = { duree: 240 }, pr = pretDeBanque(x, v); return !!controlePret(x, v, pr) && !controlePret(x, { duree: 240, assurance: 0 }, pr); })() }));
   ok(`calcul en direct : 01 "${r.c[0]}"`, /Il manque le montant ou le taux/.test(r.c[0]));
   ok(`03 "${r.c[1]}"`, /3,5\d* % sur 16 ans/.test(r.c[1]));
-  ok(`04 "${r.c[2]}"`, /3,611 % sur 16 ans 8 mois/.test(r.c[2]));
+  ok(`04 avec "20 ans" : le taux (5,113 %) ne colle pas avec la 1re échéance, l'assurance est proposée : "${r.c[2]}"`, /5,113 % ne colle pas/.test(r.c[2]) && /Oui, 4\d,\d\d\s€ d'assurance/.test(r.c[2]));
+  ok('sans réponse sur l\'assurance, ce prêt ne serait pas créé ; "0" force', r.bloque);
+  await p.click('#pbc2 button'); await p.waitForTimeout(100);
+  r.c[2] = await p.evaluate(() => document.getElementById('pbc2').textContent);
+  ok(`04 après "Oui" : "${r.c[2]}"`, /3,55\d? % sur 20 ans · assurance 4\d,\d\d\s€ par mois/.test(r.c[2]));
   ok(`bouton "${r.ok}", pas de débordement (${r.w}px)`, r.ok === 'Créer les 3 prêts' && r.w <= 390);
   await p.screenshot({ path: OUT + '/creer.png' });
   // sans le 01 : 2 prêts créés, le 01 attend
@@ -140,6 +145,58 @@ const OUT = __dirname + '/shots124'; fs.mkdirSync(OUT, { recursive: true });
   r = await p.evaluate(() => { const f = document.createElement('form'); f.innerHTML = `<input name="ok_v1" value="on"><input name="cat_v1" value="${PAS_DEP}"><input name="bien_v1" value="">`; document.body.appendChild(f); const n0 = S.depenses.length; validerSorties(f); f.remove();
     return { vu: S.banqueVus.v1, n: S.depenses.length - n0, regle: Object.values(S.sci.reglesBanque || {}).some(x => x.cat === PAS_DEP) }; });
   ok(`"Pas une dépense" choisi dans la liste : mis de côté (${r.vu}), aucune dépense créée (${r.n}), pas de règle apprise (${r.regle})`, r.vu === 'ignore' && r.n === 0 && !r.regle);
+
+
+  // ---------- 9. Années pas calculées par l'appli (SCI à l'IR, année déjà déclarée) : rien ne bouge ; morceaux supprimés : pas recréés ----------
+  r = await p.evaluate(() => {
+    S.sci.regime = 'IR'; S.sci.repriseAmort = 2027; const pr = S.prets.find(x => x.num === '58853203'), e = tableauPret(pr).find(x => x.date.startsWith('2027-01'));
+    S.depenses.push({ id: 'm1', date: '2027-01-05', montant: totalEch(e), categorie: A_VENTILER, bienId: '', libelle: 'ECH PRET CAP+IN 04700 588532 03', recuperable: false });
+    const n0 = S.depenses.length, k0 = ventilerPretsAuto(), m0 = S.depenses.find(d => d.id === 'm1').categorie;
+    delete S.sci.repriseAmort; const k1 = ventilerPretsAuto(), m1 = S.depenses.filter(d => d.ventileDe === 'm1').length;
+    S.depenses = S.depenses.filter(d => d.ventileDe !== 'm1'); S.depenses.push({ id: 'm1', date: '2027-01-05', montant: totalEch(e), categorie: A_VENTILER, bienId: '', libelle: 'ECH PRET CAP+IN 04700 588532 03', recuperable: false });
+    const k2 = ventilerPretsAuto();
+    return { k0, m0, n: S.depenses.length - n0, k1, m1, k2 };
+  });
+  ok(`année déjà déclarée : rien découpé (${r.k0}, ${r.m0})`, r.k0 === 0 && r.m0 === 'Échéance de prêt (capital + intérêts, à ventiler)');
+  ok(`année calculée : découpée (${r.k1}, ${r.m1} morceaux)`, r.k1 === 1 && r.m1 >= 2);
+  ok(`morceaux supprimés puis remise "à ventiler" : pas recréée toute seule (${r.k2})`, r.k2 === 0);
+  r = await p.evaluate(() => { // Annuler avec un morceau dans un mois clôturé : le lot reste
+    S.sci.regime = 'IS'; const lot = S.sci.pretLots[0], n = lot.L.length; S.sci.cloture = '2026-11'; save();
+    const avant = moisClos('2026-11-06'); return { avant, n };
+  });
+  if (r.avant) {
+    r = await p.evaluate(() => { const lot = S.sci.pretLots.find(l => l.L.some(x => S.depenses.some(d => x.ids.includes(d.id) && moisClos(d.date)))); if (!lot) return null; const n = lot.L.length; annulerPretsAuto(lot.id); const l2 = S.sci.pretLots.find(l => l.id === lot.id); return { n, reste: l2 ? l2.L.length : 0 }; });
+    ok(`Annuler avec un mois clôturé : le lot garde ce qui n'a pas été touché (${JSON.stringify(r)})`, r && r.reste > 0 && r.reste <= r.n);
+  } else console.log('  (mois clôturé pas simulable ici : vérification sautée)');
+
+  // ---------- 10. Lecture des PDF par la vraie fonction (pdf.js simulé) : tableau importé, papiers de prêt lus ----------
+  r = await p.evaluate(async () => {
+    // pdf.js simulé : chaque ligne = des morceaux de texte à la même hauteur
+    const lignes = ["Crédit Mutuel - Tableau d'amortissement", 'Prêt n° 04700 588532 03', 'Date Echéance Intérêts Capital amorti Assurance Capital restant dû'];
+    let crd = 48000; for (let k = 0; k < 14; k++) { const it = r2(crd * 0.0355 / 12), cap = r2(319.78 - 9.6 - it); crd = r2(crd - cap); const m = (10 + k) % 12 + 1, y = 2026 + Math.floor((10 + k) / 12);
+      lignes.push([`05/${String(m).padStart(2, '0')}/${y}`, '319,78', it.toFixed(2).replace('.', ','), cap.toFixed(2).replace('.', ','), '9,60', crd.toLocaleString('fr-FR', { minimumFractionDigits: 2 })].join('|')); }
+    const items = []; lignes.forEach((l, n) => l.split('|').forEach((str, j) => items.push({ str, transform: [1, 0, 0, 1, 40 + j * 80, 800 - n * 14] })));
+    libPdf = async () => ({ getDocument: () => ({ promise: Promise.resolve({ numPages: 1, getPage: async () => ({ getTextContent: async () => ({ items }) }) }) }) });
+    blobFichier = async () => ({ bl: new Blob(['%PDF-1.4']), type: 'application/pdf' });
+    S.sci.cloture = ''; S.prets = S.prets.filter(x => x.num === '58853201'); S.sci.pretsIgnores = {};
+    S.depenses.push({ id: 'm2', date: '2027-01-05', montant: 319.78, categorie: A_VENTILER, bienId: '', libelle: 'ECH PRET CAP+IN 04700 588532 03', recuperable: false }); S.fichiers = (S.fichiers || []).concat([{ id: 'fp1', nom: "Tableau d'amortissement prêt 03", chemin: 'e/compta/t.pdf', type: 'application/pdf' }]);
+    save();
+    const brut = await lignesPdfTexte(new Blob(['x'])), T = tableauDepuisLignes(brut);
+    creerPretsBanque(); await new Promise(r => setTimeout(r, 100)); const n = await lirePapiersPret(); await new Promise(r => setTimeout(r, 50));
+    const L = pretsATrouver(), i = L.findIndex(x => x.key === '58853203');
+    if (i < 0 || !document.getElementById('pb-papiers')) return { nT: T.length, t0: JSON.stringify(T[0]), dbg: JSON.stringify(L.map(x => x.key)) + JSON.stringify(pretsDansBanque().map(x=>x.key)) + JSON.stringify(S.sci.pretsIgnores) + (BANQUE.lien && BANQUE.ops.length) + ' ' + !!document.getElementById('mform') };
+    const res = { nT: T.length, t0: T[0] && [T[0].date, T[0].assurance].join('|'), n, msg: document.getElementById('pb-papiers').textContent, calc: document.getElementById('pbc' + i).textContent };
+    closeOverlay(); return res;
+  });
+  ok(`lignesPdfTexte + tableauDepuisLignes : ${r.nT} échéances (1re ${r.t0})`, r.nT === 14 && r.t0 === '2026-11-05|9.6');
+  ok(`"Lire mes papiers de prêt" : ${r.msg} / ${r.calc}`, r.n === 1 && /1 prêt complété/.test(r.msg) && /tableau de la banque lu/.test(r.calc));
+  await p.evaluate(() => importerTableauPret()); await p.waitForTimeout(150);
+  await p.setInputFiles('#pret_csv', { name: 'tableau.pdf', mimeType: 'application/pdf', buffer: Buffer.from('%PDF-1.4') }); await p.waitForTimeout(300);
+  r = await p.evaluate(() => ({ ap: document.getElementById('pret_apercu').textContent, txt: document.getElementById('pret_txt').value.split('\n').length, sel: (document.querySelector('#mform select[name=pretBq]') || {}).value }));
+  ok(`importer le tableau (PDF) : ${r.ap} (${r.txt} lignes, prêt ${r.sel})`, /14 échéances reconnues/.test(r.ap) && r.txt === 15 && r.sel === '58853203');
+  await p.click('#mform button.primary'); await p.waitForTimeout(300);
+  r = await p.evaluate(() => { const x = S.prets.find(q => q.num === '58853203'); return x && { n: x.tableau.length, ass: x.assurance, ech: S.depenses.filter(d => d.pretId === x.id && d.ventileDe === 'm2' && d.categorie === 'Assurance emprunteur').length }; });
+  ok(`prêt 03 repris du tableau, assurance séparée dans les échéances (${JSON.stringify(r)})`, r && r.n === 14 && r.ass === 9.6 && r.ech >= 1);
 
   ok(`aucune erreur (${errs.join(' | ')})`, !errs.length);
   await b.close();

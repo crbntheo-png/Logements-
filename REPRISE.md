@@ -139,6 +139,8 @@ Publier une fonction serveur : `sh tests/deploy_fn.sh envoyer-gmail` (ou `drive`
 | `tests/test121.js` | Ordures ménagères : "jamais à ce locataire", bail mobilité |
 | `tests/test122.js` | Factures reliées toutes seules (dossier à trier), factures annuelles qui couvrent plusieurs prélèvements |
 | `tests/test123.js` | FEC conforme (18 zones, nom, numéros continus, à-nouveaux, équilibre, résultat = liasse), clôture définitive d'un exercice IS (figé, empreinte, pas de réouverture), acomptes d'IS |
+| `tests/test124.js` | Prêts trouvés dans la banque (vrais libellés GTP) : un seul champ, assurance comprise proposée, échéances ventilées seules + Annuler, intérêts seuls (différé), années pas calculées laissées, PDF lus (pdf.js simulé), apports et virements entre comptes |
+| `tests/test125.js` | Clôture sans comptable (SCI à l'IS) : bilan de départ lu dans le PDF du comptable, charges payées d'avance / à payer, archive annuelle, rappels (AG, CFE, registre, bénéficiaires effectifs) |
 
 Les tests « vraie base » utilisent deux comptes de test (`test-a@gestion-test.fr`, `test-b@gestion-test.fr`) et suppriment leurs espaces à la fin.
 Après chaque changement : `node tests/test5.js` au minimum, puis `./deploy.sh`.

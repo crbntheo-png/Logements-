@@ -1554,7 +1554,7 @@ function virementInterne(o) {
   const l = " " + normTxt(o.libelle).replace(/[^A-Z0-9]+/g, " ") + " ";
   if (typeOpPret(o) || / (LOYER|LOYERS|CAF) /.test(l)) return false;
   if (/ (VIREMENT INTERNE|VIR INTERNE|DE COMPTE A COMPTE|ENTRE COMPTES|ENTRE MES COMPTES|LIVRET|COMPTE EPARGNE|VERS EPARGNE|COMPTE A TERME) /.test(l)) return true;
-  if (estPerso()) return false;
+  if (estPerso() || !/ (VIR|VIREMENT) /.test(l) || / (PRLV|PRELEVEMENT|CB|CARTE|FACT|FACTURE) /.test(l)) return false; // un prélèvement au nom de la SCI n'est pas un virement entre ses comptes
   const M = normTxt(S.sci.nom).replace(/[^A-Z0-9]+/g, " ").split(" ").filter(m => m.length >= 3 && !["SCI", "SOCIETE", "CIVILE", "IMMOBILIERE", "LES", "DES"].includes(m));
   return M.length >= 2 && M.every(m => l.includes(" " + m + " "));
 }
@@ -5408,7 +5408,7 @@ function importerTableauPret(id) {
       document.getElementById("pret_txt").addEventListener("input", ap);
       document.getElementById("pret_csv").addEventListener("change", async ev => { const fi = ev.target.files[0]; if (!fi) return;
         if (/pdf/i.test(fi.type) || /\.pdf$/i.test(fi.name)) { const el = document.getElementById("pret_apercu"); el.textContent = "Lecture du PDF…";
-          try { const Tb = tableauDepuisLignes(await lignesPdf(fi)); if (Tb.length) { document.getElementById("pret_txt").value = csvTableau(Tb); ap(); } else el.textContent = "⚠️ Pas de tableau reconnu dans ce PDF (scanné ?). Demande le PDF ou le CSV à ta banque."; }
+          try { const Tb = tableauDepuisLignes(await lignesPdfTexte(fi)); if (Tb.length) { document.getElementById("pret_txt").value = csvTableau(Tb); ap(); } else el.textContent = "⚠️ Pas de tableau reconnu dans ce PDF (scanné ?). Demande le PDF ou le CSV à ta banque."; }
           catch (e) { el.textContent = "⚠️ Ce PDF ne s'ouvre pas."; } return; }
         const r = new FileReader(); r.onload = () => { document.getElementById("pret_txt").value = r.result; ap(); }; r.readAsText(fi); }); } });
 }
@@ -5527,48 +5527,65 @@ function lireChampPret(s, quoi) {
 function pretDeBanque(x, v) {
   v = v || {}; if (v.tableau && v.tableau.length) { const L = v.tableau; return { id: uid(), banque: "Prêt n° " + x.num, num: x.key, bienId: v.bienId || "", tableau: L, montant: r2(L[0].crd + L[0].capital) || x.montant, premiere: L[0].date, duree: L.length, assurance: L[0].assurance || 0, deblocage: x.deblocage || "", auto: "banque" }; }
   let C = x.montant || +v.montant || 0, t = x.taux || +v.taux || 0, nAm = v.duree ? Math.max(0, +v.duree - x.differe) : x.duree ? x.duree - x.differe : 0, devinee = false;
+  const ass = x.mensualite && +v.assurance > 0 ? r2(+v.assurance) : 0, A = r2(x.mensualite - ass); // assurance comprise dans l'échéance : pas du capital ni des intérêts
+  if (x.mensualite && !(A > 0)) return null;
   if (!C && t && x.interetsSeuls) C = r2(x.interetsSeuls * 1200 / t);
   if (C && !t && x.interetsSeuls) t = x.interetsSeuls * 1200 / C;
   if (!C) return null;
   if (x.mensualite) {
-    if (nAm && !t) { const i = tauxDe(C, x.mensualite, nAm); if (i === null) return null; t = i * 1200; }
-    else if (t && !nAm) { const n = dureeDe(C, x.mensualite, t / 1200); if (!n || n < 6 || n > 600) return null; nAm = Math.round(n); t = (tauxDe(C, x.mensualite, nAm) || t / 1200) * 1200; }
+    if (nAm && !t) { const i = tauxDe(C, A, nAm); if (i === null) return null; t = i * 1200; }
+    else if (t && !nAm) { const n = dureeDe(C, A, t / 1200); if (!n || n < 6 || n > 600) return null; nAm = Math.round(n); t = (tauxDe(C, A, nAm) || t / 1200) * 1200; }
   }
   if (!t) return null;
   if (!nAm) { nAm = 240; devinee = true; } // différé en cours : la durée ne change rien aux intérêts tant qu'on ne rembourse que les intérêts
-  return { id: uid(), banque: "Prêt n° " + x.num, num: x.key, bienId: v.bienId || "", montant: C, taux: r3(t), duree: x.differe + nAm, premiere: x.premiere, deblocage: x.deblocage || "", assurance: 0,
+  return { id: uid(), banque: "Prêt n° " + x.num, num: x.key, bienId: v.bienId || "", montant: C, taux: r3(t), duree: x.differe + nAm, premiere: x.premiere, deblocage: x.deblocage || "", assurance: ass,
     differe: x.differe, differeType: "partiel", ...(x.differeEnCours ? { differeAuto: true } : {}), ...(devinee ? { dureeDevinee: true } : {}), auto: "banque" };
+}
+/* Contrôle : la 1re échéance raccourcie donne une idée du taux (indice, l'assurance s'y annule). Si le taux calculé s'en écarte de plus d'un
+   demi-point, l'échéance comprend sans doute de l'assurance : proposée (mensualité − mensualité au taux indice), jamais prise sans toi.
+   Tant que tu n'as rien dit de l'assurance (un montant, ou 0), le prêt n'est pas créé : jamais de tableau incohérent enregistré. */
+function controlePret(x, v, p) {
+  if (!p || p.tableau || !x.indice || !x.mensualite || v.assurance !== undefined) return null;
+  if (Math.abs(p.taux - x.indice) <= 0.5) return null;
+  const nAm = p.duree - (p.differe || 0), i = x.indice / 1200, a = r2(x.mensualite - p.montant * i / (1 - Math.pow(1 + i, -nAm)));
+  return { a: v.duree && a > 0 && a < x.mensualite * 0.25 ? a : 0 };
 }
 const dureeTxt = n => { const a = Math.floor(n / 12), m = n % 12; return (a ? a + " an" + (a > 1 ? "s" : "") : "") + (a && m ? " " : "") + (m ? m + " mois" : ""); };
 let PRETS_LUS = {}; // ce que les papiers de prêt ont donné, par numéro de prêt (le temps de la fenêtre)
-function resumePret(x, v) {
+const lireAssurance = s => { const t = String(s || "").trim(); if (!t) return {}; const n = +t.replace(/[^0-9,.]/g, "").replace(",", "."); return t.replace(/[^0-9]/g, "") && isFinite(n) && n >= 0 ? { assurance: n } : {}; };
+const valeursPret = (d, i, x) => Object.assign(lireChampPret(d["pv" + i], x.manque), d["pm" + i] ? lireChampPret(d["pm" + i], "m") : {}, lireAssurance(d["pa" + i]), PRETS_LUS[x.key] || {});
+function resumePret(x, v, i) {
   const p = pretDeBanque(x, v);
-  if (!p) return x.manque === "dt" ? `Il manque la durée ou le taux.${x.indice ? ` La 1re échéance laisse penser à environ ${String(x.indice).replace(".", ",")} % (à vérifier).` : ""}` : x.manque === "mt" ? "Il manque le montant ou le taux." : "Il manque le montant, puis la durée ou le taux.";
+  if (!p) return esc(x.manque === "dt" ? `Il manque la durée ou le taux.${x.indice ? ` La 1re échéance laisse penser à environ ${String(x.indice).replace(".", ",")} % (à vérifier).` : ""}` : x.manque === "mt" ? "Il manque le montant ou le taux." : "Il manque le montant, puis la durée ou le taux.");
+  const c = controlePret(x, v, p), tx = String(p.taux).replace(".", ",");
+  if (c) return c.a ? `⚠️ ${tx} % ne colle pas avec la 1re échéance (≈ ${String(x.indice).replace(".", ",")} %). Dont ${eur(c.a)} d'assurance par mois ? <button type="button" class="small" onclick="const e=this.form.elements['pa${i}'];e.value='${String(c.a).replace(".", ",")}';e.dispatchEvent(new Event('input',{bubbles:true}))">Oui, ${eur(c.a)} d'assurance</button>`
+    : `⚠️ ${tx} % ne colle pas avec la 1re échéance (≈ ${String(x.indice).replace(".", ",")} %) : vérifie, ou indique l'assurance (0 s'il n'y en a pas).`;
   const it = interetsPretAnnee(p, TODAY.getFullYear());
-  return `→ ${p.tableau ? "tableau de la banque lu" : `${String(p.taux).replace(".", ",")} % sur ${dureeTxt(p.duree)}${p.dureeDevinee ? " (durée à confirmer)" : ""}`}${p.montant && !x.montant ? ` · ${eur(p.montant)} empruntés` : ""} · intérêts ${TODAY.getFullYear()} : ${eur(it)}`;
+  return esc(`→ ${p.tableau ? "tableau de la banque lu" : `${tx} % sur ${dureeTxt(p.duree)}${p.dureeDevinee ? " (durée à confirmer)" : ""}`}${p.assurance ? ` · assurance ${eur(p.assurance)} par mois` : ""}${p.montant && !x.montant ? ` · ${eur(p.montant)} empruntés` : ""} · intérêts ${TODAY.getFullYear()} : ${eur(it)}`);
 }
 function creerPretsBanque() {
   const L = pretsATrouver(); PRETS_LUS = {};
   if (!L.length) { toastActions("Aucun nouveau prêt dans ta banque.", [["+ Prêt à la main", "editPret()"]]); return; }
   const pap = papiersPret(), n = L.length;
-  const champ = (x, i) => x.manque === "dt" ? `<label class="fl">Durée ou taux<input name="pv${i}" inputmode="decimal" autocomplete="off" placeholder="ex. 15 ans ou 3,5 %"></label>`
+  const champ = (x, i) => (x.manque === "dt" ? `<label class="fl">Durée ou taux<input name="pv${i}" inputmode="decimal" autocomplete="off" placeholder="ex. 15 ans ou 3,5 %"></label>`
     : x.manque === "mt" ? `<label class="fl">Montant emprunté ou taux<input name="pv${i}" inputmode="decimal" autocomplete="off" placeholder="ex. 480 000 ou 3,85 %"></label>`
-    : x.manque === "m+dt" ? `<label class="fl">Montant emprunté<input name="pm${i}" inputmode="decimal" autocomplete="off" placeholder="ex. 150 000"></label><label class="fl">Durée ou taux<input name="pv${i}" inputmode="decimal" autocomplete="off" placeholder="ex. 15 ans ou 3,5 %"></label>` : "";
+    : x.manque === "m+dt" ? `<label class="fl">Montant emprunté<input name="pm${i}" inputmode="decimal" autocomplete="off" placeholder="ex. 150 000"></label><label class="fl">Durée ou taux<input name="pv${i}" inputmode="decimal" autocomplete="off" placeholder="ex. 15 ans ou 3,5 %"></label>` : "")
+    + (x.mensualite ? `<label class="fl">Assurance dans l'échéance (€ par mois, si tu sais)<input name="pa${i}" inputmode="decimal" autocomplete="off" placeholder="ex. 9,60 (0 si aucune)"></label>` : "");
   modal(`🏦 ${n > 1 ? n + " prêts trouvés" : "1 prêt trouvé"} dans ta banque`, `
     <ul class="todo full pb-l">${L.map((x, i) => `<li><label class="chk"><input type="checkbox" name="pb${i}" checked aria-label="Créer ce prêt"></label><div class="tx"><b>Prêt n° ${esc(x.num)}</b>
       <small>${x.montant ? `${eur(x.montant)} reçus le ${fds(x.deblocage)}` : "montant pas dans la banque"} · ${x.mensualite ? `${eur(x.mensualite)} par mois` : ""}${x.mensualite && x.interetsSeuls ? " · " : ""}${x.interetsSeuls ? `${eur(x.interetsSeuls)} d'intérêts seuls par mois${x.differeEnCours ? " (différé en cours)" : ""}` : ""}</small>
       ${champ(x, i)}<small class="pb-calc" id="pbc${i}"></small></div><button type="button" class="small ghost" onclick="closeOverlay();ignorerPretBanque('${x.key}')">Pas un prêt</button></li>`).join("")}</ul>
     <p class="full note small" id="pb-papiers"></p>
     <div class="full row">${pap.length ? `<button type="button" class="small" id="pb-lire" onclick="lirePapiersPret()">📄 Lire mes papiers de prêt (${pap.length})</button>` : ""}<button type="button" class="small ghost" onclick="closeOverlay();importerTableauPret()">📄 Donner le tableau de la banque</button></div>
-    <details class="pq full"><summary>Pourquoi ?</summary><p class="note small">L'appli a regroupé les opérations de ta banque par numéro de prêt (déblocage, échéances). Avec le prêt, chaque échéance est séparée toute seule en intérêts (déductibles) et capital (pas déductible). "ECH PRET INT" = tu ne paies que les intérêts (différé). La durée ou le taux sont écrits sur ton contrat ou ton tableau d'amortissement.</p></details>`,
-    d => { let cree = 0, manque = 0;
-      L.forEach((x, i) => { if (!d["pb" + i]) return; const v = Object.assign(lireChampPret(d["pv" + i], x.manque), d["pm" + i] ? lireChampPret(d["pm" + i], "m") : {}, PRETS_LUS[x.key] || {});
-        const p = pretDeBanque(x, v); if (!p) { manque++; return; } S.prets = S.prets || []; S.prets.push(p); cree++; });
-      if (!cree) { toast(manque ? "Tape la durée ou le taux (sur ton contrat de prêt)." : "Coche au moins un prêt."); return false; }
-      view.pretsOuverts = true; PRETS_LUS = {};
-      setTimeout(() => { const k = ventilerPretsAuto(`✓ ${cree > 1 ? cree + " prêts créés" : "Prêt créé"}`); if (!k) toastActions(`✓ ${cree > 1 ? cree + " prêts créés" : "Prêt créé"}${manque ? ` · ${manque} attend${manque > 1 ? "ent" : ""} sa durée ou son taux` : ""}`, manque ? [["Compléter", "creerPretsBanque()"]] : [["Voir", "voirEmprunts()"]]); }, 60); },
+    <details class="pq full"><summary>Pourquoi ?</summary><p class="note small">L'appli a regroupé les opérations de ta banque par numéro de prêt (déblocage, échéances). Avec le prêt, chaque échéance est séparée toute seule en intérêts (déductibles), assurance (déductible) et capital (pas déductible). "ECH PRET INT" = tu ne paies que les intérêts (différé). La durée, le taux et l'assurance sont écrits sur ton contrat ou ton tableau d'amortissement.</p></details>`,
+    d => { let cree = 0, manque = 0, incoh = 0;
+      L.forEach((x, i) => { if (!d["pb" + i]) return; const v = valeursPret(d, i, x), p = pretDeBanque(x, v);
+        if (!p) { manque++; return; } if (controlePret(x, v, p)) { incoh++; return; } S.prets = S.prets || []; S.prets.push(p); cree++; });
+      if (!cree) { toast(incoh ? "Le taux ne colle pas avec la 1re échéance : indique l'assurance (0 s'il n'y en a pas)." : manque ? "Tape la durée ou le taux (sur ton contrat de prêt)." : "Coche au moins un prêt."); return false; }
+      view.pretsOuverts = true; PRETS_LUS = {}; const att = manque + incoh;
+      setTimeout(() => { const k = ventilerPretsAuto(`✓ ${cree > 1 ? cree + " prêts créés" : "Prêt créé"}`); if (!k) toastActions(`✓ ${cree > 1 ? cree + " prêts créés" : "Prêt créé"}${att ? ` · ${att} à compléter` : ""}`, att ? [["Compléter", "creerPretsBanque()"]] : [["Voir", "voirEmprunts()"]]); }, 60); },
     { ok: `Créer ${n > 1 ? "les " + n + " prêts" : "le prêt"}`, after: f => { const maj = () => { const d = Object.fromEntries(new FormData(f).entries());
-      L.forEach((x, i) => { const el = document.getElementById("pbc" + i); if (el) el.textContent = resumePret(x, Object.assign(lireChampPret(d["pv" + i], x.manque), d["pm" + i] ? lireChampPret(d["pm" + i], "m") : {}, PRETS_LUS[x.key] || {})); }); };
+      L.forEach((x, i) => { const el = document.getElementById("pbc" + i); if (el) el.innerHTML = resumePret(x, valeursPret(d, i, x), i); }); };
       f.addEventListener("input", maj); f._majPrets = maj; maj(); } });
 }
 function voirEmprunts() { view.comptaOnglet = "comptable"; view.pretsOuverts = true; location.hash = "compta"; render(); setTimeout(() => { const e = document.getElementById("prets"); if (e) e.scrollIntoView({ block: "start" }); }, 80); }
@@ -5576,7 +5593,7 @@ function ignorerPretBanque(k) { avecAnnuler(() => { S.sci.pretsIgnores = Object.
 /* Papiers de prêt déjà rangés (contrat, offre, tableau d'amortissement) */
 const papiersPret = () => (S.fichiers || []).filter(f => /tableau d.?amortissement|contrat de pr[eê]t|offre de pr[eê]t|amortissement/i.test((f.nom || "") + " " + (f.titreDrive || "")) && (f.chemin || f.url));
 /* Lignes d'un PDF (les morceaux de texte regroupés par hauteur sur la page) : pour lire un tableau */
-async function lignesPdf(blob, pages = 25) {
+async function lignesPdfTexte(blob, pages = 40) { // 40 pages : un tableau de 25 ans tient dedans
   const L = await libPdf(), doc = await L.getDocument({ data: await blob.arrayBuffer() }).promise, out = [];
   for (let i = 1; i <= Math.min(doc.numPages, pages); i++) { const c = await (await doc.getPage(i)).getTextContent(), R = {};
     c.items.forEach(it => { if (!String(it.str).trim()) return; const y = Math.round(it.transform[5] / 3); (R[y] = R[y] || []).push(it); });
@@ -5622,7 +5639,7 @@ async function lirePapiersPret() {
   if (b) { b.disabled = true; b.textContent = "Lecture…"; }
   const lus = [];
   for (const f of pap) { try { const { bl, type } = await blobFichier(f); if (!/pdf/.test(type || "")) { lus.push({ f, scan: true }); continue; }
-    const lignes = await lignesPdf(bl), tab = tableauDepuisLignes(lignes), c = contratPretTexte(lignes.join(" "));
+    const lignes = await lignesPdfTexte(bl), tab = tableauDepuisLignes(lignes), c = contratPretTexte(lignes.join(" "));
     lus.push({ f, tab, c, vide: lignes.join("").replace(/\s/g, "").length < 100, dig: lignes.join(" ").replace(/\D/g, "") }); } catch (e) { lus.push({ f, err: true }); } }
   let n = 0;
   const pour = (x, r) => { if (r.tab && r.tab.length) return { tableau: r.tab, bienId: r.f.bienId || "" }; const v = {}; if (r.c.taux) v.taux = r.c.taux; if (r.c.duree) v.duree = r.c.duree; if (!x.montant && r.c.montant) v.montant = r.c.montant; if (r.f.bienId) v.bienId = r.f.bienId; return v.taux || v.duree ? v : null; };
@@ -5652,26 +5669,30 @@ function suivreDifferes() {
     const last = ints.reduce((m, o) => o.date > m ? o.date : m, ""), caps = mine.filter(o => typeOpPret(o) === "cap" && o.date > last).sort((a, b) => a.date.localeCompare(b.date)), k = nbMois(p.premiere, last) + 1;
     if (k > (+p.differe || 0)) { p.duree = (+p.duree || 0) + k - (+p.differe || 0); p.differe = k; n++; }
     if (caps.length) { p.differeAuto = false; n++;
-      if (p.dureeDevinee) { const A = modeMontant(caps.length > 1 ? caps.slice(1) : caps), m = dureeDe(+p.montant, A, (+p.taux || 0) / 1200); if (m && m >= 12 && m <= 480) { p.duree = p.differe + Math.round(m); delete p.dureeDevinee; } } }
+      if (p.dureeDevinee) { const A = modeMontant(caps.length > 1 ? caps.slice(1) : caps), m = dureeDe(+p.montant, A - (+p.assurance || 0), (+p.taux || 0) / 1200); if (m && m >= 12 && m <= 480) { p.duree = p.differe + Math.round(m); delete p.dureeDevinee; } } }
   });
   return n;
 }
 function ventilerPretsAuto(entete) {
   if (MCP || LECTURE || !estProprio() || !(S.prets || []).length || S.sci.pretsAuto === false) return 0;
-  const dif = suivreDifferes(), pas = S.sci.pretPasAuto || {}, lot = { id: uid(), le: iso(TODAY), L: [] }, pris = new Set();
+  const dif = suivreDifferes(), pas = S.sci.pretPasAuto || {}, vus0 = S.sci.pretVus || {}, lot = { id: uid(), le: iso(TODAY), L: [] }, pris = new Set();
+  // seulement les années que l'appli calcule (après le bilan de départ / l'année déjà déclarée), jamais un exercice figé ni un mois clôturé
+  const ouvert = dt => { const y = +String(dt || "").slice(0, 4); return y > anDepartComptes() && !exoFige(y) && !moisClos(dt); };
   const autres = new Set(); try { doublonsDepenses().forEach(x => x.autre.deps.forEach(d => autres.add(d.id))); } catch (e) {} // en double banque/Pennylane : on découpe seulement celle qu'on garde
-  S.depenses.filter(d => (d.categorie === A_VENTILER || (d.categorie === "Intérêts d'emprunt" && !d.pretId)) && !d.ventileDe && !pas[d.id] && !autres.has(d.id) && !moisClos(d.date)).sort((a, b) => String(a.date).localeCompare(String(b.date))).forEach(d => {
+  S.depenses.filter(d => (d.categorie === A_VENTILER || (d.categorie === "Intérêts d'emprunt" && !d.pretId)) && !d.ventileDe && !pas[d.id] && !vus0[d.id] && !autres.has(d.id) && ouvert(d.date)).sort((a, b) => String(a.date).localeCompare(String(b.date))).forEach(d => {
     const r = echeancePour(d, pris); if (!r) return; const orig = JSON.parse(JSON.stringify(d)); lot.L.push({ orig, ids: ventiler1(d, r.p, r.e, true) }); });
   if (BANQUE.lien && (BANQUE.ops || []).length) {
     const nums = new Set(S.prets.map(p => p.num).filter(Boolean)), deja = depensesParOp(), vus = S.banqueVus || {};
     const ans = new Set([String(TODAY.getFullYear()), ...S.depenses.filter(d => d.banqueTx).map(d => String(d.date || "").slice(0, 4))]); // jamais une année pas commencée dans l'appli
-    opsHistorique().filter(o => o.montant < 0 && ans.has(String(o.date).slice(0, 4)) && /^(int|cap)$/.test(typeOpPret(o)) && nums.has(numPret(o.libelle)) && !deja.has(String(o.tx_id)) && vus[o.tx_id] !== "ignore" && !pas["bq" + o.tx_id] && !moisClos(o.date) && !S.depenses.some(d => d.ventileDe === "bq" + o.tx_id))
+    opsHistorique().filter(o => o.montant < 0 && ans.has(String(o.date).slice(0, 4)) && /^(int|cap)$/.test(typeOpPret(o)) && nums.has(numPret(o.libelle)) && !deja.has(String(o.tx_id)) && vus[o.tx_id] !== "ignore" && !pas["bq" + o.tx_id] && !vus0["bq" + o.tx_id] && ouvert(o.date) && !S.depenses.some(d => d.ventileDe === "bq" + o.tx_id))
       .sort((a, b) => a.date.localeCompare(b.date)).forEach(o => {
         const dep = { id: "bq" + o.tx_id, date: o.date, montant: r2(-o.montant), libelle: (o.libelle || "").slice(0, 80), banqueTx: o.tx_id }, r = echeancePour(dep, pris);
         if (!r || (r.p.deblocage && o.date < iso(addDays(P(r.p.deblocage), -5)))) return; lot.L.push({ orig: null, ids: ventiler1(dep, r.p, r.e, true) }); });
   }
   if (!lot.L.length && !dif) return 0;
-  if (lot.L.length) S.sci.pretLots = [lot, ...(S.sci.pretLots || [])].slice(0, 10);
+  if (lot.L.length) { S.sci.pretLots = [lot, ...(S.sci.pretLots || [])].slice(0, 10);
+    // déjà découpée une fois par l'appli : si tu en supprimes les morceaux, elle n'est jamais recréée
+    S.sci.pretVus = Object.assign({}, vus0, Object.fromEntries(lot.L.map(x => [x.orig ? x.orig.id : String(x.ids[0]).replace(/-[ica]$/, ""), lot.le]))); }
   saveAuto(); render();
   const k = lot.L.length, nouv = lot.L.filter(x => !x.orig).length;
   if (k) toastActions(`${entete ? entete + " · " : ""}🤖 ${k} échéance${k > 1 ? "s" : ""} de prêt séparée${k > 1 ? "s" : ""} en intérêts et capital${nouv ? ` (dont ${nouv} rangée${nouv > 1 ? "s" : ""} depuis la banque)` : ""}`, [["Voir", "voirEmprunts()"], ["Annuler", `annulerPretsAuto('${lot.id}')`]]);
@@ -5680,12 +5701,12 @@ function ventilerPretsAuto(entete) {
 function annulerPretsAuto(id) {
   const lots = S.sci.pretLots || [], lot = lots.find(l => l.id === id); if (!lot) { render(); return; }
   avecAnnuler(() => {
-    const pas = Object.assign({}, S.sci.pretPasAuto); let n = 0;
+    const pas = Object.assign({}, S.sci.pretPasAuto), garde = []; let n = 0;
     lot.L.forEach(x => { const src = x.orig ? x.orig.id : String(x.ids[0]).replace(/-[ica]$/, ""), morceaux = S.depenses.filter(d => x.ids.includes(d.id));
-      if (morceaux.some(d => moisClos(d.date))) return; // mois clôturé : on n'y touche plus
+      if (morceaux.some(d => moisClos(d.date) || exoFige(+String(d.date).slice(0, 4)))) { garde.push(x); return; } // mois clôturé : on n'y touche plus, il reste dans le lot
       S.depenses = S.depenses.filter(d => !x.ids.includes(d.id)); if (x.orig && !S.depenses.some(d => d.id === x.orig.id)) S.depenses.push(x.orig); pas[src] = iso(TODAY); n++; });
-    S.sci.pretPasAuto = pas; S.sci.pretLots = lots.filter(l => l !== lot); save(); render();
-    toast(`Annulé : ${n} échéance${n > 1 ? "s" : ""} remise${n > 1 ? "s" : ""} comme avant · l'appli ne les découpera plus seule`);
+    S.sci.pretPasAuto = pas; S.sci.pretLots = garde.length ? lots.map(l => l === lot ? { ...l, L: garde } : l) : lots.filter(l => l !== lot); save(); render();
+    toast(`Annulé : ${n} échéance${n > 1 ? "s" : ""} remise${n > 1 ? "s" : ""} comme avant · l'appli ne les découpera plus seule${garde.length ? ` · ${garde.length} dans un mois clôturé, pas touchée${garde.length > 1 ? "s" : ""}` : ""}`);
   });
 }
 /* ================= Rentabilité nette et cash-flow d'un logement ================= */
