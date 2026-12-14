@@ -34,7 +34,7 @@ language sql stable security definer set search_path = public as $$
   where d.espace_id = p_espace and d.coll = 'meta' and d.doc_id = 'main'
     and jsonb_typeof(d.data->'sci'->'exercices') = 'object' and k ~ '^\d{4}$'
 $$;
-revoke all on function public.annees_figees(uuid) from public, anon;
+revoke all on function public.annees_figees(uuid) from public, anon, authenticated; -- appelée seulement par le déclencheur et cloturer() (security definer)
 
 create or replace function public.docs_exercice_fige() returns trigger
 language plpgsql security definer set search_path = public as $$
