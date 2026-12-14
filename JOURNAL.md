@@ -11,6 +11,9 @@ Règle pour chaque session :
 
 ## À faire (priorités)
 
+- [ ] **CRL (Claude, avant mai 2027)** : contribution sur les revenus locatifs (CGI 234 nonies) due par les SCI à l'IS pour les locaux de plus de 15 ans (loyer > 1 830 €/an) : Agon et Beauchamps sans doute concernés ; taux et formulaire à vérifier, puis à coder.
+- [ ] **Serveur (Claude)** : appliquer supabase/exercices_figes.sql (essai d'abord avec un compte de test) ; déployer la fonction ia (action "bilan") si besoin.
+
 - [ ] **GTP (Théo)** : fusionner les 35 doublons (Compta › Dépenses) ; saisir les 2 prêts (bouton "+ Prêt") et le bilan 2025 du comptable ; ventiler les échéances (les 12 326 € d'intérêts 2026 sont bien 100 % intérêts : prêt 01 en différé, intérêts seuls, vérifié par l'expert banque le 14/12) ; classer les entrées de 13 500 € et 6 000 € d'octobre ; créer et partager le dossier Drive "Factures à trier".
 - [ ] **Compta, suites (Claude)** : appliquer `supabase/exercices_figes.sql` (prêt, relu ?) ; déployer la lecture IA d'un bilan (`supabase/functions/ia`, action "bilan", prête) ; CRL (contribution sur les revenus locatifs, IS, locaux de plus de 15 ans) ; option frais d'achat en charges ; annexes 2033-D à G et cases 2065 p.1 ; effacer le texte des factures "rien" après 75 jours. Voir le VERDICT en tête de docs/compta.md.
 
@@ -82,6 +85,13 @@ Repères : Indy SCI IS 24 à 32 € HT/mois, SCI AI 229 €/an (349 € avec val
 Payant, seulement si les demandes d'intégration le justifient : Bridge/Powens (devis), Youtrust (104 €/mois), GoCardless (~2 €/loyer), Stripe (vente de l'appli). Fiches détaillées : Historique du 14/11, Partie 2 B.
 
 ## Historique
+
+### 14/12/2026 — Canal SCI · Appli : prêts automatiques + clôture autonome (en ligne c24a050) ; incident de mise en ligne
+- Expert banque : "N prêts trouvés dans ta banque" (déblocages + séries d'échéances), "Créer les prêts" pré-rempli, un champ durée/taux, assurance comprise détectée ("Dont X € d'assurance ?"), lecture du tableau en PDF (lignesPdfTexte) ; ventilation automatique (saveAuto, "🤖", Annuler, jamais avant anDepartComptes ni sur exercice figé) ; "ECH PRET INT" = 100 % intérêts (différé). GTP : 3 prêts (01 intérêts seuls 1 540,81 €/mois ; 03 et 04 de 48 000 €). Les 12 326 € d'intérêts 2026 sont bien des intérêts (pas de capital) : déficit sous-estimé, pas gonflé.
+- Expert compta : bilan de départ lu dans le PDF du comptable (texte ; IA "bilan" préparée dans supabase/functions/ia, NON déployée), charges payées d'avance / à payer (486/408) validées par "C'est bon", archive annuelle .zip, packComptable sur le FEC figé, rappels (AG, registre, bénéficiaires effectifs, CFE). Verdict en tête de docs/compta.md : pas encore pour 2026, probablement pour 2027 (bilan 2025 repris, liasse comparée en mai 2027, CRL à coder).
+- Relecteur : 2 refus corrigés, puis OK. Tests 124, 125 (nouveaux), 123, 122, 120, 121, 119, 42, 29, 5.
+- INCIDENT : la 1re mise en ligne (814510d) ne démarrait pas (~3 min) : build.py insérait le script du service worker au 1er "</body>", or le nouveau code contenait "</body>" dans un texte (pageArchive). Version précédente remise en ligne aussitôt, puis corrigé : build.py vise la dernière "</body>", le texte utilise "<\/body>", et deploy.sh lance tests/dist_ok.js (la version fabriquée doit démarrer) avant toute publication — vérifié qu'il aurait bloqué la version cassée. Aucune erreur remontée par les utilisateurs.
+- PAS appliqué : supabase/exercices_figes.sql (blocage serveur des exercices clôturés, relu OK ; à appliquer dans une session dédiée avec essai sur compte de test). Fonction ia "bilan" pas déployée.
 
 ### 11/12/2026 — Canal SCI · Appli : factures automatiques + compta conforme (en ligne b988bd2)
 - Expert banque : factures du dossier Drive "Factures à trier" (et boîte, photo, papiers rangés) lues (texte du PDF, IA seulement pour les scans : 2/passage, 5/mois en automatique, 5 laissées à l'utilisateur) et reliées seules quand c'est sûr (créancier écrit sur la facture, montant au centime, contrat identique) avec saveAuto ; sinon "à confirmer". Factures annuelles/échéanciers qui couvrent une série de prélèvements (SAUR, EDF, contrats d'assurance). Liste durable "🤖 Relié par l'appli" avec Annuler/Retirer ; facture refusée jamais re-reliée seule ; "Pas une dépense" respecté. Pennylane : impossible de savoir si une facture y est attachée sans autre appel (règle lecture seule) → rien codé.
