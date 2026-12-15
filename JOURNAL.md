@@ -10,7 +10,6 @@ Règle pour chaque session :
 5. Ne jamais mettre de clé dans Git : elles vont dans `.env` (ignoré par Git).
 
 ## À faire (priorités)
-- [ ] **Budget IA (Théo)** : 3 $/mois pour toute l'appli ; avec 15 scans auto par personne, proposer 10 $ (`IA_BUDGET_MOIS`) si Théo valide.
 
 - [ ] **CRL (Claude, avant mai 2027)** : contribution sur les revenus locatifs (CGI 234 nonies) due par les SCI à l'IS pour les locaux de plus de 15 ans (loyer > 1 830 €/an) : Agon et Beauchamps sans doute concernés ; taux et formulaire à vérifier, puis à coder.
 - [ ] **Serveur (Claude)** : appliquer supabase/exercices_figes.sql (essai d'abord avec un compte de test) ; déployer la fonction ia (action "bilan") si besoin.
@@ -90,6 +89,7 @@ Payant, seulement si les demandes d'intégration le justifient : Bridge/Powens (
 ### 15/12/2026 : factures scannées, 15 lectures automatiques par mois (en ligne)
 - Lecture IA automatique des factures photo/scan : 5 → 15 par mois (`IA_AUTO_MOIS`), 5 toujours gardées pour l'utilisateur. Serveur : secret Supabase `IA_DOCS_MOIS=20` posé (fonction ia PAS redéployée : l'action "bilan" n'est pas validée). test122 adapté, test5 OK, avant_apres : aucune différence, relecteur OK. Version en ligne vérifiée, 0 erreur remontée.
 - Coût réel mesuré : environ 0,03 $ par scan lu (pas 1 centime comme dit à Théo d'abord). Budget IA commun `IA_BUDGET_MOIS` = 3 $/mois : peut être atteint plus tôt (alors questions et analyses s'arrêtent aussi pour tous).
+- Budget IA de toute l'appli monté à 10 $/mois (secret `IA_BUDGET_MOIS=10`, validé par Théo le 15/12).
 - Pas vérifié : que la fonction ia en ligne renvoie bien `docs_par_mois` = 20 (à voir avec un compte de test).
 
 ### 14/12/2026 — Canal SCI · Appli : prêts automatiques + clôture autonome (en ligne c24a050) ; incident de mise en ligne
