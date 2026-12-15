@@ -6798,7 +6798,7 @@ function traiterFacturesLues(lues, source) {
 }
 /* Lire une facture : texte du PDF (gratuit) ; IA seulement pour un scan ou une photo, s'il reste des crédits.
    ia : "non" (jamais), "plus-tard" (pas ce passage : le fichier sera repris), "oui". Rend aussi .ia = true si l'IA a vraiment lu. */
-const IA_AUTO_MOIS = 5, IA_RESERVE = 5; // l'automatique lit au plus 5 scans par mois et laisse toujours 5 lectures pour toi
+const IA_AUTO_MOIS = 15, IA_RESERVE = 5; // l'automatique lit au plus 15 scans par mois et laisse toujours 5 lectures pour toi (le serveur en donne 20 par mois)
 const iaAutoFaites = () => (S.sci.factIA && S.sci.factIA.mois === CUR ? S.sci.factIA.n : 0);
 const iaAutoPossible = () => iaAutoFaites() < IA_AUTO_MOIS && !!IA.credits && (IA.credits.illimite || (!docsBloques(IA.credits) && (IA.credits.docs_restants || 0) > IA_RESERVE));
 async function lireUneFacture(bl, type, nom, ia) {

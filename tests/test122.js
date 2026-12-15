@@ -224,7 +224,7 @@ Votre nouvel échéancier : 12 prélèvements de 25,00 € à partir du 05/12/20
     const etat = () => Object.values(S.sci.factLues).map(v => v.r).sort().join(',');
     await relierFacturesAuto('p1'); const p1 = { ia: window.__ia, lus: Object.keys(S.sci.factLues).length };
     await relierFacturesAuto('p2'); const p2 = { ia: window.__ia, lus: Object.keys(S.sci.factLues).length };
-    await relierFacturesAuto('p3'); const p3 = { ia: window.__ia, lus: Object.keys(S.sci.factLues).length, etat: etat(), compte: S.sci.factIA };
+    S.sci.factIA = { mois: CUR, n: 14 }; window.__ia = 4; await relierFacturesAuto('p3'); const p3 = { ia: window.__ia, lus: Object.keys(S.sci.factLues).length, etat: etat(), compte: S.sci.factIA };
     await relierFacturesAuto('p4'); const p4 = { ia: window.__ia };
     // une autre fois, il ne reste que 6 lectures pour le mois : la réserve de l'utilisateur (5) n'est pas touchée
     S.sci.factLues = {}; S.sci.factIA = null; window.__ia = 0; IA.credits = { docs_restants: 6 }; await relierFacturesAuto('p5'); const p5 = { ia: window.__ia, reste: IA.credits.docs_restants };
@@ -232,7 +232,7 @@ Votre nouvel échéancier : 12 prélèvements de 25,00 € à partir du 05/12/20
   });
   ok(`1er passage : 2 scans lus par l'IA, les autres pas marqués (${JSON.stringify(r.p1)})`, r.p1.ia === 2 && r.p1.lus === 2);
   ok(`2e passage : les 2 suivants (${JSON.stringify(r.p2)})`, r.p2.ia === 4 && r.p2.lus === 4);
-  ok(`3e passage : plafond de 5 lectures automatiques par mois, les autres attendent le mois prochain (${JSON.stringify(r.p3)})`, r.p3.ia === 5 && r.p3.compte.n === 5 && /attente/.test(r.p3.etat));
+  ok(`3e passage (14 déjà lues ce mois) : plafond de 15 lectures automatiques par mois, les autres attendent le mois prochain (${JSON.stringify(r.p3)})`, r.p3.ia === 5 && r.p3.compte.n === 15 && /attente/.test(r.p3.etat));
   ok(`4e passage : plus aucune lecture ce mois-ci, rien relu (${JSON.stringify(r.p4)})`, r.p4.ia === 5);
   ok(`réserve : avec 6 lectures restantes, l'automatique n'en prend qu'une et en laisse 5 (${JSON.stringify(r.p5)})`, r.p5.ia === 1 && r.p5.reste === 5);
 

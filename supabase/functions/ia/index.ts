@@ -10,7 +10,7 @@ import Anthropic from "npm:@anthropic-ai/sdk@1.4.0";
 const CORS = { "Access-Control-Allow-Origin": "*", "Access-Control-Allow-Headers": "authorization, x-client-info, apikey, content-type", "Access-Control-Allow-Methods": "POST, OPTIONS" };
 const rep = (corps: unknown, statut = 200) => new Response(JSON.stringify(corps), { status: statut, headers: { ...CORS, "Content-Type": "application/json" } });
 const court = (s: unknown, n = 120) => String(s ?? "").replace(/\s+/g, " ").trim().slice(0, n);
-const DOC_JOUR = () => +(Deno.env.get("IA_DOCS_JOUR") || 10), DOC_MOIS = () => +(Deno.env.get("IA_DOCS_MOIS") || 15);
+const DOC_JOUR = () => +(Deno.env.get("IA_DOCS_JOUR") || 10), DOC_MOIS = () => +(Deno.env.get("IA_DOCS_MOIS") || 20);
 const Q_JOUR = () => +(Deno.env.get("IA_Q_JOUR") || 5), Q_MOIS = () => +(Deno.env.get("IA_Q_MOIS") || 30);
 const NB_JOUR = () => +(Deno.env.get("IA_JOUR") || 2), NB_MOIS = () => +(Deno.env.get("IA_MOIS") || 5), BUDGET = () => Math.round(+(Deno.env.get("IA_BUDGET_MOIS") || 3) * 1e6);
 const sansLimite = (email?: string) => (Deno.env.get("IA_SANS_LIMITE") || "").toLowerCase().split(",").map(x => x.trim()).filter(Boolean).includes(String(email || "").toLowerCase());
