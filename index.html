@@ -1308,10 +1308,81 @@ function garderPaiement(cle, garder) {
 function pasUnDoublon(cle) { S.sci.pasDoublons = Object.assign({}, S.sci.pasDoublons, { [cle]: iso(TODAY) }); save(); render(); toast("Noté : ce sont deux paiements différents"); }
 /* Relie seulement (jamais de suppression) : un paiement relié à l'autre source suit le virement de la source de référence */
 function dedoublonnerPaiements() { return false; }
+/* ---------- Part d'ordures ménagères payée avec un virement ----------
+   Ex. GTP : virement de 598 € d'Antoine le 03/12 = loyer 500 € + sa part 2026 (98 €). La part garde le virement (p.banqueTx, et p.txAutre =
+   la même opération vue par l'autre source). Un virement relié à une part compte comme relié partout ; la part reste comptée une seule fois
+   en recette (708, d'après payeLe). Jamais de paiement supprimé tout seul : un écart est signalé, l'utilisateur choisit. */
+const tolTeom = p => Math.max(2, +p.montant * 0.05); // le locataire arrondit souvent (98 € payés pour 97 € calculés)
+const partsTeomReliees = () => (S.taxes || []).flatMap(t => (t.parts || []).filter(p => p.banqueTx).map(p => ({ t, p })));
+function txTeom() { const s = new Set(); partsTeomReliees().forEach(({ p }) => { s.add(String(p.banqueTx)); if (p.txAutre) s.add(String(p.txAutre)); }); return s; }
+const memeTx = (x, tx) => String(x) === String(tx);
+const partsDuVirement = tx => partsTeomReliees().filter(({ p }) => memeTx(p.banqueTx, tx) || (p.txAutre && memeTx(p.txAutre, tx)));
+const paiementsDuVirement = tx => S.paiements.filter(p => (p.tx && memeTx(p.tx, tx)) || (p.txAutre && memeTx(p.txAutre, tx)));
+/* La même opération vue par l'autre source (banque en direct / Pennylane) : un seul candidat, sinon rien */
+function jumelleOp(op) {
+  const L = (BANQUE.opsTous || []).filter(o => o.source && o.source !== op.source && Math.abs(o.montant - op.montant) < 0.005 && Math.abs(daysBetween(P(o.date), P(op.date))) <= 1 && procheLib(o.libelle, op.libelle));
+  return L.length === 1 ? String(L[0].tx_id) : "";
+}
+function lierPartTeom(p, op) { p.banqueTx = String(op.tx_id); const j = jumelleOp(op); if (j) p.txAutre = j; else delete p.txAutre; }
+/* Part marquée payée : le virement du locataire (12 jours près) qui la contient, seul ou avec les loyers déjà reliés à ce virement */
+function virementPourPart(p) {
+  const b = bail(p.bailId); if (!b || !p.payeLe || p.banqueTx || !(+p.montant > 0) || !(BANQUE.ops || []).length) return null;
+  const pris = txTeom(), tol = tolTeom(p);
+  const C = BANQUE.ops.filter(o => o.montant > 0 && !pris.has(String(o.tx_id)) && o.date && Math.abs(daysBetween(P(o.date), P(p.payeLe))) <= 12 && bailDuVirement(o) === b).map(o => {
+    const libre = r2(o.montant - paiementsDuVirement(o.tx_id).reduce((s, x) => s + +x.montant, 0)); return { o, libre, ecart: Math.abs(r2(libre - p.montant)) }; })
+    .filter(x => x.ecart <= tol && x.libre >= p.montant / 2).sort((a, b) => a.ecart - b.ecart);
+  return C.length === 1 || (C.length > 1 && C[1].ecart - C[0].ecart >= 0.01) ? C[0].o : null; // deux virements aussi probables : rien
+}
+function relierPartPayee(p) { const o = virementPourPart(p); if (o) lierPartTeom(p, o); return o; }
+/* Ce qui reste à mettre en loyers, une fois la part ôtée : des loyers dus (dans l'ordre d'imputation) ou rien. null = ça ne colle pas */
+function loyersPourReste(b, op, reste, tol) {
+  if (Math.abs(reste) <= tol) return 0;
+  let s = 0; for (const x of ordreImputation(b, op.date.slice(0, 7), addM(op.date.slice(0, 7), 1))) { if (!(x.reste > 0)) continue; s = r2(s + x.reste); if (Math.abs(reste - s) <= tol) return s; if (s > reste + tol) break; }
+  return null;
+}
+/* Virement relié à rien : une part payée (12 jours près) du même locataire, pas encore reliée, qui en explique une partie (le reste = des loyers dus) */
+function partPourVirement(b, op) {
+  const C = [];
+  (S.taxes || []).forEach(t => (t.parts || []).forEach(p => { if (p.bailId !== b.id || !p.payeLe || p.banqueTx || !(+p.montant > 0) || +p.montant > op.montant + tolTeom(p)) return;
+    if (Math.abs(daysBetween(P(p.payeLe), P(op.date))) > 12) return; const v = loyersPourReste(b, op, r2(op.montant - p.montant), tolTeom(p)); if (v !== null) C.push({ t, p }); }));
+  return C.length === 1 ? C[0] : null;
+}
+function relierPartsPayees() { // données déjà là (ex. GTP) : parts payées pas reliées, virement sans ambiguïté
+  let n = 0; (S.taxes || []).forEach(t => (t.parts || []).forEach(p => { if (p.payeLe && !p.banqueTx && !moisClos(p.payeLe) && relierPartPayee(p)) n++; })); return n;
+}
+/* Virements dont la somme reliée (loyers + ordures ménagères) ne fait pas le montant reçu, à 0,50 € près */
+function ecartsVirements() {
+  const out = [], vus = new Set();
+  partsTeomReliees().forEach(({ p }) => {
+    const op = (BANQUE.ops || []).find(o => memeTx(o.tx_id, p.banqueTx) || (p.txAutre && memeTx(o.tx_id, p.txAutre))); if (!op || vus.has(op.tx_id)) return; vus.add(op.tx_id);
+    const parts = partsDuVirement(op.tx_id), pai = paiementsDuVirement(op.tx_id), loyer = r2(pai.reduce((s, x) => s + +x.montant, 0)), teom = r2(parts.reduce((s, x) => s + +x.p.montant, 0)), ecart = r2(op.montant - loyer - teom);
+    if (Math.abs(ecart) > 0.5) out.push({ op, bailId: p.bailId, ecart, loyer, teom, cle: "ecartvir-" + op.tx_id + "-" + Math.round(ecart * 100) });
+  });
+  return out;
+}
+/* Part marquée payée par l'utilisateur, mais le virement a déjà été mis en avance de loyer par l'appli : on lui propose de corriger (jamais tout seul) */
+function avancePourPart(p) {
+  const b = bail(p.bailId); if (!b || !p.payeLe || p.banqueTx) return null;
+  for (const o of BANQUE.ops || []) { if (!(o.montant > 0) || !o.date || Math.abs(daysBetween(P(o.date), P(p.payeLe))) > 12 || bailDuVirement(o) !== b || txTeom().has(String(o.tx_id))) continue;
+    const pai = paiementsDuVirement(o.tx_id), av = pai.filter(x => x.mois > o.date.slice(0, 7)), s = r2(av.reduce((a, x) => a + +x.montant, 0));
+    if (av.length && Math.abs(r2(o.montant - pai.reduce((a, x) => a + +x.montant, 0))) < 0.01 && Math.abs(s - p.montant) <= tolTeom(p)) return { o, av, s }; }
+  return null;
+}
+function partAuLieuAvance(taxeId, bailId) {
+  const t = S.taxes.find(x => x.id === taxeId), p = t && t.parts.find(x => x.bailId === bailId), x = p && avancePourPart(p); if (!x) { toast("Déjà corrigé"); return; }
+  avecAnnuler(() => { S.paiements = S.paiements.filter(q => !x.av.includes(q)); lierPartTeom(p, x.o); save(); render(); toast(`✓ ${eur(x.s)} d'avance retirés : c'était sa part d'ordures ménagères`); });
+}
+/* Après "Il a payé" : relie la part au virement, ou propose de corriger l'avance (toast) */
+function apresPartPayee(t, p) {
+  const o = relierPartPayee(p); if (o) return ` · virement du ${fds(o.date).slice(0, 5)}`;
+  const x = avancePourPart(p); if (x) setTimeout(() => toastActions(`Le virement du ${fds(x.o.date).slice(0, 5)} a mis ${eur(x.s)} d'avance de loyer : c'est sa part ?`, [["Oui, c'est sa part", `partAuLieuAvance('${t.id}','${p.bailId}')`]]), 1200);
+  return "";
+}
 /* Enregistre les virements des locataires comme paiements (sans doublon avec ce qui a été saisi à la main) */
 function rapprocherBanque() {
   let n = 0, modif = dedoublonnerPaiements(); const soldes = [];
   try { if (relierDepensesAutreSource()) modif = true; } catch (e) {} // dépense déjà rangée sous le numéro de l'autre source : on la relie, on ne la recrée pas
+  try { if (relierPartsPayees()) modif = true; } catch (e) {} // parts d'ordures ménagères payées : reliées à leur virement (sans ambiguïté)
   const ids = new Set(BANQUE.ops.map(o => String(o.tx_id)));
   const lies = new Set(S.paiements.filter(p => p.tx).map(p => String(p.tx)));
   for (const op of BANQUE.ops.slice().sort((a, b) => a.date.localeCompare(b.date))) {
@@ -1320,12 +1391,18 @@ function rapprocherBanque() {
     if (bc) { if (imputerCAF(bc, op, ids, soldes)) { lies.add(op.tx_id); n++; } continue; }
     const b = bailDuVirement(op); if (!b) continue;
     const debut = b.suiviDepuis || mk(P(b.dateEntree)); if (op.date.slice(0, 7) < debut || P(op.date) < P(b.dateEntree)) continue;
+    // parts d'ordures ménagères dans ce virement : reliées, ou trouvées maintenant (payée à 12 jours près, le reste = des loyers dus)
+    let parts = partsDuVirement(op.tx_id);
+    if (!parts.length) { const x = partPourVirement(b, op); if (x) { lierPartTeom(x.p, op); parts = [x]; modif = true; } }
+    const tolT = parts.length ? Math.max(...parts.map(x => tolTeom(x.p))) : 0.009, enLoyer = r2(op.montant - parts.reduce((s, x) => s + +x.p.montant, 0));
+    if (parts.length && enLoyer <= tolT) { lies.add(op.tx_id); continue; } // seulement la part (un petit écart est signalé, pas mis en loyer)
     // déjà saisi à la main ? même montant, à 12 jours près, pas encore relié à un virement
     // déjà saisi à la main, ou déjà relié au même virement vu par l'autre source (Pennylane / banque directe) : on relie, on ne recompte pas
     const lot = {}; S.paiements.filter(p => p.bailId === b.id && (!p.tx || !ids.has(String(p.tx))) && Math.abs(daysBetween(P(p.date), P(op.date))) <= 12).forEach(p => { const k = p.lot || p.id; (lot[k] = lot[k] || []).push(p); });
-    const manuel = Object.values(lot).find(ps => Math.abs(ps.reduce((s, p) => s + +p.montant, 0) - op.montant) < 0.01);
+    const manuel = Object.values(lot).find(ps => Math.abs(ps.reduce((s, p) => s + +p.montant, 0) - enLoyer) < (parts.length ? tolT : 0.01));
     if (manuel) { manuel.forEach(p => { if (p.tx && String(p.tx) !== String(op.tx_id)) p.txAutre = p.tx; p.tx = op.tx_id; }); lies.add(op.tx_id); modif = true; continue; }
-    let reste = r2(op.montant);
+    let reste = enLoyer;
+    if (parts.length) { const v = loyersPourReste(b, op, enLoyer, tolT); if (v !== null) reste = v; } // 501 € pour 500 € dus : 500 € en loyer, l'euro en trop est signalé (pas d'avance)
     for (const x of ordreImputation(b, op.date.slice(0, 7), addM(op.date.slice(0, 7), 1))) {
       if (reste <= 0) break; if (x.reste <= 0) continue;
       const part = r2(Math.min(reste, x.reste)); reste = r2(reste - part);
@@ -1559,7 +1636,7 @@ function virementInterne(o) {
   return M.length >= 2 && M.every(m => l.includes(" " + m + " "));
 }
 function entreesAClasser(y) {
-  const lies = new Set(S.paiements.flatMap(p => [p.tx, p.txAutre]).filter(Boolean).map(String)), vus = S.banqueVus || {};
+  const lies = new Set([...S.paiements.flatMap(p => [p.tx, p.txAutre]).filter(Boolean).map(String), ...txTeom()]), vus = S.banqueVus || {}; // reliée à un loyer ou à une part d'ordures ménagères
   return BANQUE.ops.filter(o => o.montant > 0 && o.date.startsWith(String(y)) && !lies.has(String(o.tx_id)) && !vus[o.tx_id]);
 }
 function sectionEntrees(y) {
@@ -1638,7 +1715,7 @@ function sectionBanque() {
   const lies = new Map(S.paiements.filter(p => p.tx).map(p => [String(p.tx), p]));
   return `<section class="card banque"><div class="bq-head"><div><h2>🏦 Compte bancaire</h2><p class="note">${BANQUE.comptes.map(c => esc(c.nom)).join(" · ")} · mis à jour ${ilYa(BANQUE.lien.derniere_synchro || BANQUE.comptes[0]?.maj_le || Date.now())}${BANQUE.lien.erreur ? ` · ⚠️ ${esc(BANQUE.lien.erreur)}` : ""}</p></div><b class="bq-solde">${eur(solde)}</b></div>
     <div class="seg bq-filtre" role="group" aria-label="Quelles opérations">${filtreBtn("tout", "Tout")}${filtreBtn("entrees", "Entrées")}${filtreBtn("sorties", "Sorties")}</div>
-    <ul class="ops">${ops.map(o => { const p = lies.get(o.tx_id), b = p && bail(p.bailId); return `<li><span class="op-d">${fds(o.date).slice(0, 5)}</span><span class="tx"><span class="lb">${esc((o.libelle || "").replace(/^(VIR INST|VIR SEPA|VIR|PRLV SEPA|PRLV)\s+/i, ""))}</span>${b ? `<small class="lien">✓ Loyer ${esc(nomCourt(b.nom))}</small>` : ""}</span><b class="${o.montant > 0 ? "pos" : "neg"}">${o.montant > 0 ? "+" : "−"}${eur(Math.abs(o.montant))}</b></li>`; }).join("")}</ul>
+    <ul class="ops">${ops.map(o => { const p = lies.get(o.tx_id), pt = o.montant > 0 && partsDuVirement(o.tx_id)[0], b = (p && bail(p.bailId)) || (pt && bail(pt.p.bailId)); return `<li><span class="op-d">${fds(o.date).slice(0, 5)}</span><span class="tx"><span class="lb">${esc((o.libelle || "").replace(/^(VIR INST|VIR SEPA|VIR|PRLV SEPA|PRLV)\s+/i, ""))}</span>${b ? `<small class="lien">✓ ${p ? "Loyer" : ""}${p && pt ? " + o" : pt ? "O" : ""}${pt ? "rdures ménagères" : ""} ${esc(nomCourt(b.nom))}</small>` : ""}</span><b class="${o.montant > 0 ? "pos" : "neg"}">${o.montant > 0 ? "+" : "−"}${eur(Math.abs(o.montant))}</b></li>`; }).join("")}</ul>
     ${nbPages > 1 ? `<div class="pager" role="navigation" aria-label="Pages des opérations"><button type="button" class="small" ${page ? "" : "disabled"} onclick="view.banquePage=${page - 1};render()" aria-label="Page précédente">‹</button><span><b>Page ${page + 1} sur ${nbPages}</b><small>${tous.length} opération${tous.length > 1 ? "s" : ""}</small></span><button type="button" class="small" ${page < nbPages - 1 ? "" : "disabled"} onclick="view.banquePage=${page + 1};render()" aria-label="Page suivante">›</button></div>` : ""}
     <div class="row"><button class="small" onclick="actualiserBanque(this)">↻ Actualiser</button><button class="small ghost" onclick="debrancherBanque()">Débrancher</button></div></section>`;
 }
@@ -2496,6 +2573,9 @@ function taches() {
   doublonsPaiements().forEach(x => { const b = bail(x.A.b) || {}; const mA = x.A.mois.map(fm).join(", "), mB = x.B.mois.map(fm).join(", ");
     add({ bailId: x.A.b, key: "dbl-" + x.cle, prio: "urgent", date: TODAY, t: `⚠️ Paiement peut-être compté deux fois : ${esc(nomCourt(b.nom || ""))} ${eur(x.A.tot)}`, d: `Le même virement semble enregistré pour ${mA} et pour ${mB}. Garde le bon mois : l'autre ira dans l'historique (restaurable).`,
       acts: [[`Garder ${mA}`, `garderPaiement('${x.cle}','A')`, "primary"], [`Garder ${mB}`, `garderPaiement('${x.cle}','B')`], ["Ce sont 2 paiements", `pasUnDoublon('${x.cle}')`]] }); });
+  if (BANQUE.lien && (BANQUE.ops || []).length) { let L = []; try { L = ecartsVirements(); } catch (e) {} L.forEach(x => { const b = bail(x.bailId); if (!b || fait(x.cle)) return;
+    add({ bailId: b.id, key: x.cle, prio: "info", date: P(x.op.date), done: true, t: `Écart de ${eur(Math.abs(x.ecart))} sur le virement du ${fds(x.op.date).slice(0, 5)}`,
+      d: `${esc(nomCourt(b.nom))} a versé ${eur(x.op.montant)} : ${x.loyer ? `loyer ${eur(x.loyer)} + ` : ""}ordures ménagères ${eur(x.teom)}.`, acts: [["Ouvrir", `go('bail-${b.id}')`, "primary"]] }); }); }
   if (!LECTURE) { const L = doublonsDepenses(); if (L.length) { const n = L.length, s = n > 1 ? "s" : "", tot = r2(L.reduce((t, x) => t + x.autre.montant, 0));
     add({ key: "dbl-dep-" + n + "-" + tot, prio: "urgent", date: TODAY, t: `⚠️ ${n} dépense${s} comptée${s} 2 fois (${eur(tot)} en trop)`, d: "La banque et Pennylane montrent le même paiement : ta compta compte la dépense deux fois.",
       acts: [[n > 1 ? `Tout fusionner (${n})` : "Fusionner", "fusionnerTousDep()", "primary"], ["Voir", "view.comptaOnglet='depenses';location.hash='compta';render();allerA('doublons-dep')"]] }); } }
@@ -2706,7 +2786,7 @@ function enregistrerTaxe(bienId, an, total, teom) {
   if (estImm(bien(bienId))) { // la taxe de l'immeuble remplace celles saisies lot par lot la même année (sinon elle serait comptée plusieurs fois)
     const lots = new Set(lotsDe(bienId).map(l => l.id)), anc = (S.taxes || []).filter(t => lots.has(t.bienId) && +t.annee === +an);
     if (anc.length) { const ids = new Set(anc.map(t => t.id)); S.taxes = S.taxes.filter(t => !ids.has(t.id)); S.depenses = S.depenses.filter(d => !ids.has(d.taxeId)); setTimeout(() => toast(`${plur(anc.length, "taxe")} saisie${anc.length > 1 ? "s" : ""} lot par lot remplacée${anc.length > 1 ? "s" : ""} par celle de l'immeuble`), 900); } }
-  const parts = c.parts.map(p => { const o = old && old.parts.find(x => x.bailId === p.bailId); return o ? { ...p, demandeLe: o.demandeLe, payeLe: o.payeLe, ...(o.renonce ? { renonce: o.renonce } : {}) } : p; });
+  const parts = c.parts.map(p => { const o = old && old.parts.find(x => x.bailId === p.bailId); return o ? { ...p, demandeLe: o.demandeLe, payeLe: o.payeLe, ...(o.renonce ? { renonce: o.renonce } : {}), ...(o.banqueTx ? { banqueTx: o.banqueTx } : {}), ...(o.txAutre ? { txAutre: o.txAutre } : {}) } : p; });
   S.taxes = S.taxes || [];
   const id = old ? old.id : uid();
   S.taxes = S.taxes.filter(t => t.id !== id).concat([{ id, bienId, annee: an, total: +total, teom: +teom, parts, partSci: c.partSci }]);
@@ -2765,7 +2845,7 @@ function docTeom(taxeId, bailId) {
     email: { objet: `Taxe d'ordures ménagères ${t.annee}`, corps: `Bonjour,\n\nVous trouverez ci-joint le calcul de votre part de la taxe d'ordures ménagères ${t.annee} : ${eur(p.montant)} (${p.jours} jours dans le logement).\n\nMerci et bonne journée,\n${S.sci.gerant || ""}` },
     onSent: () => { p.demandeLe = iso(TODAY); }, sentLabel: "Déjà demandée autrement" });
 }
-function teomPaye(taxeId, bailId) { avecAnnuler(() => { confettis(); const t = S.taxes.find(x => x.id === taxeId), p = t.parts.find(x => x.bailId === bailId); p.payeLe = iso(TODAY); save(); render(); toast(`${eur(p.montant)} reçus`); }); }
+function teomPaye(taxeId, bailId) { avecAnnuler(() => { confettis(); const t = S.taxes.find(x => x.id === taxeId), p = t.parts.find(x => x.bailId === bailId); p.payeLe = iso(TODAY); const v = apresPartPayee(t, p); save(); render(); toast(`${eur(p.montant)} reçus${v}`); }); }
 /* Ordures ménagères jamais demandées à ce locataire : bail mobilité (charges au forfait, loi du 6/07/1989 art. 25-18) ou choix du propriétaire (b.sansTeom = date du choix).
    Calculé à partir du bail à chaque fois : décocher la case fait revenir les parts non payées. */
 const teomJamais = b => !!b && (b.typeBail === "mobilite" || !!b.sansTeom);
@@ -2790,7 +2870,7 @@ function teomChoix(taxeId, bailId) {
     <div class="full choix-plus" id="tqMens" hidden>${fld("À partir du loyer de", "depuis", an1 + "-01", "month")}${fld("En plus chaque mois (€)", "mensuel", mensuel, "number")}<p class="full note" id="tqCalc"></p></div>`,
     d => {
       const t = S.taxes.find(x => x.id === taxeId), p = t.parts.find(x => x.bailId === bailId), b = bail(bailId);
-      if (d.choix === "paye") { p.payeLe = d.payeLe || iso(TODAY); delete p.renonce; toast(`${eur(p.montant)} reçus`); }
+      if (d.choix === "paye") { if (p.payeLe !== (d.payeLe || iso(TODAY))) { delete p.banqueTx; delete p.txAutre; } p.payeLe = d.payeLe || iso(TODAY); delete p.renonce; const v = apresPartPayee(t, p); toast(`${eur(p.montant)} reçus${v}`); }
       else if (d.choix === "renonce") { p.renonce = iso(TODAY); toast("C'est noté : tu ne la demandes pas"); }
       else if (d.choix === "jamais") { b.sansTeom = b.sansTeom || iso(TODAY); toast("C'est noté : plus jamais demandée à " + nomCourt(b.nom)); return; }
       if (d.choix !== "jamais") delete b.sansTeom;
@@ -4486,8 +4566,8 @@ const CATS = ["Taxe foncière", "Charges de copropriété", "Assurance propriét
 /* Entrées de la banque comptées comme loyers sans paiement noté (loyers d'avant le suivi, locations saisonnières) : { o, k = bienId } */
 function recettesBanque(year) {
   if (!(SB && BANQUE.ops.length)) return [];
-  const lies = new Set(S.paiements.filter(p => p.tx).map(p => String(p.tx))), L = [];
-  BANQUE.ops.filter(o => o.montant > 0 && o.date.startsWith(String(year)) && !lies.has(o.tx_id)).forEach(o => {
+  const lies = new Set([...S.paiements.filter(p => p.tx).map(p => String(p.tx)), ...txTeom()]), L = []; // une part d'ordures ménagères reliée compte déjà en 708 : pas en loyer
+  BANQUE.ops.filter(o => o.montant > 0 && o.date.startsWith(String(year)) && !lies.has(String(o.tx_id))).forEach(o => {
     const b = bailDuVirement(o); let k = null;
     if (b) { const debut = b.suiviDepuis || mk(P(b.dateEntree)); if (o.date.slice(0, 7) < debut) k = b.bienId; }
     else if (/AIRBNB|ABRITEL|BOOKING|GITES/.test(normTxt(o.libelle))) k = "";
@@ -5109,7 +5189,7 @@ function sectionCloture() {
 function resteAVerifier(m) {
   const L = [];
   if (BANQUE.lien) { const n = sortiesAClasser(+m.slice(0, 4)).filter(o => (o.date || "") <= m + "-31").length; if (n) L.push(`${n} dépense${n > 1 ? "s" : ""} de la banque pas encore rangée${n > 1 ? "s" : ""} jusqu'à ${fm(m)}`); }
-  if (BANQUE.lien && BANQUE.ops) { const n = BANQUE.ops.filter(o => o.montant > 0 && (o.date || "") <= m + "-31" && (o.date || "").slice(0, 4) === m.slice(0, 4) && !S.paiements.some(p => String(p.tx) === String(o.tx_id) || String(p.txAutre) === String(o.tx_id))).length; if (n) L.push(`${n} entrée${n > 1 ? "s" : ""} d'argent pas reliée${n > 1 ? "s" : ""} à un loyer`); }
+  if (BANQUE.lien && BANQUE.ops) { const teomL = txTeom(), n = BANQUE.ops.filter(o => o.montant > 0 && (o.date || "") <= m + "-31" && (o.date || "").slice(0, 4) === m.slice(0, 4) && !S.paiements.some(p => String(p.tx) === String(o.tx_id) || String(p.txAutre) === String(o.tx_id)) && !teomL.has(String(o.tx_id))).length; if (n) L.push(`${n} entrée${n > 1 ? "s" : ""} d'argent pas reliée${n > 1 ? "s" : ""} à un loyer`); }
   return L;
 }
 function cloturerMois(m) {
@@ -9685,7 +9765,7 @@ function soldeBanqueAu(y) {
    ou même montant qu'un prêt saisi à 60 jours près de son déblocage). Jamais une entrée classée autrement ni reliée à un loyer. */
 function deblocagesBanque(y) {
   if (!(BANQUE && BANQUE.ops && BANQUE.ops.length)) return [];
-  const ys = String(y), vus = S.banqueVus || {}, lies = new Set(S.paiements.flatMap(p => [p.tx, p.txAutre]).filter(Boolean).map(String)), loyers = new Set(recettesBanque(y).map(x => x.o.tx_id));
+  const ys = String(y), vus = S.banqueVus || {}, lies = new Set([...S.paiements.flatMap(p => [p.tx, p.txAutre]).filter(Boolean).map(String), ...txTeom()]), loyers = new Set(recettesBanque(y).map(x => x.o.tx_id));
   const prets = (S.prets || []).map(pr => { const T0 = tableauPret(pr)[0]; return { m: r2(+pr.montant || (T0 ? T0.crd + T0.capital : 0)), d: deblocagePret(pr) }; });
   return BANQUE.ops.filter(op => op.montant > 0 && String(op.date || "").startsWith(ys) && !lies.has(String(op.tx_id)) && !loyers.has(op.tx_id) && (vus[op.tx_id] ? vus[op.tx_id].e === "Déblocage de prêt"
     : (classerEntree(op).cat === "Déblocage de prêt" && /DEBLOC/i.test(op.libelle || "")) || prets.some(x => Math.abs(x.m - op.montant) < 1 && x.d && Math.abs(daysBetween(P(op.date), P(x.d))) <= 60)));
