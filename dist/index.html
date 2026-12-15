@@ -28,7 +28,7 @@
 <link rel="apple-touch-startup-image" media="(device-width: 810px) and (device-height: 1080px) and (-webkit-device-pixel-ratio: 2) and (orientation: portrait)" href="demarrage-1620x2160.png">
 <link rel="icon" type="image/png" sizes="192x192" href="icon-192.png">
 <script src="supabase.js"></script>
-<script>window.APP_SUPABASE = {"url": "https://bcfcrqmpeyaoovluvhhn.supabase.co", "cle": "sb_publishable_23UtXl16W2EQ61M3In4R8A_wIEDNHDm", "vapid": "", "dropbox": ""}; window.APP_VERSION = {"id": "c24a050", "date": "2026-12-14T08:39"};</script>
+<script>window.APP_SUPABASE = {"url": "https://bcfcrqmpeyaoovluvhhn.supabase.co", "cle": "sb_publishable_23UtXl16W2EQ61M3In4R8A_wIEDNHDm", "vapid": "", "dropbox": ""}; window.APP_VERSION = {"id": "c0aa0f3", "date": "2026-12-15T15:12"};</script>
 
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
@@ -6823,7 +6823,7 @@ function traiterFacturesLues(lues, source) {
 }
 /* Lire une facture : texte du PDF (gratuit) ; IA seulement pour un scan ou une photo, s'il reste des crédits.
    ia : "non" (jamais), "plus-tard" (pas ce passage : le fichier sera repris), "oui". Rend aussi .ia = true si l'IA a vraiment lu. */
-const IA_AUTO_MOIS = 5, IA_RESERVE = 5; // l'automatique lit au plus 5 scans par mois et laisse toujours 5 lectures pour toi
+const IA_AUTO_MOIS = 15, IA_RESERVE = 5; // l'automatique lit au plus 15 scans par mois et laisse toujours 5 lectures pour toi (le serveur en donne 20 par mois)
 const iaAutoFaites = () => (S.sci.factIA && S.sci.factIA.mois === CUR ? S.sci.factIA.n : 0);
 const iaAutoPossible = () => iaAutoFaites() < IA_AUTO_MOIS && !!IA.credits && (IA.credits.illimite || (!docsBloques(IA.credits) && (IA.credits.docs_restants || 0) > IA_RESERVE));
 async function lireUneFacture(bl, type, nom, ia) {
