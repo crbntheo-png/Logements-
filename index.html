@@ -1330,7 +1330,7 @@ function virementPourPart(p) {
   const pris = txTeom(), tol = tolTeom(p);
   const C = BANQUE.ops.filter(o => o.montant > 0 && !pris.has(String(o.tx_id)) && o.date && Math.abs(daysBetween(P(o.date), P(p.payeLe))) <= 12 && bailDuVirement(o) === b).map(o => {
     const libre = r2(o.montant - paiementsDuVirement(o.tx_id).reduce((s, x) => s + +x.montant, 0)); return { o, libre, ecart: Math.abs(r2(libre - p.montant)) }; })
-    .filter(x => x.ecart <= tol && x.libre >= p.montant / 2).sort((a, b) => a.ecart - b.ecart);
+    .filter(x => x.ecart <= tol && x.libre >= p.montant / 2 && !(paiementsDuVirement(x.o.tx_id).length === 0 && loyersPourReste(b, x.o, x.o.montant, 0.01) !== null)).sort((a, b) => a.ecart - b.ecart); // virement relié à rien qui paie pile un loyer dû : c'est le loyer, pas la part
   return C.length === 1 || (C.length > 1 && C[1].ecart - C[0].ecart >= 0.01) ? C[0].o : null; // deux virements aussi probables : rien
 }
 function relierPartPayee(p) { const o = virementPourPart(p); if (o) lierPartTeom(p, o); return o; }
@@ -1342,7 +1342,7 @@ function loyersPourReste(b, op, reste, tol) {
 }
 /* Virement relié à rien : une part payée (12 jours près) du même locataire, pas encore reliée, qui en explique une partie (le reste = des loyers dus) */
 function partPourVirement(b, op) {
-  const C = [];
+  const C = []; if (loyersPourReste(b, op, op.montant, 0.01) !== null) return null; // le virement paie pile des loyers dus : ce sont des loyers
   (S.taxes || []).forEach(t => (t.parts || []).forEach(p => { if (p.bailId !== b.id || !p.payeLe || p.banqueTx || !(+p.montant > 0) || +p.montant > op.montant + tolTeom(p)) return;
     if (Math.abs(daysBetween(P(p.payeLe), P(op.date))) > 12) return; const v = loyersPourReste(b, op, r2(op.montant - p.montant), tolTeom(p)); if (v !== null) C.push({ t, p }); }));
   return C.length === 1 ? C[0] : null;

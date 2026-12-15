@@ -84,6 +84,10 @@ const OUT = __dirname + '/shots126'; fs.mkdirSync(OUT, { recursive: true });
   r = await p.evaluate(() => { prep({ payeLe: '2026-12-08', lie500: true, ops: [['e9', '2026-12-08', 97, 'VIR INST M. DURAND ANTOINE TEOM', 'enablebanking']] }); BANQUE.opsTous = BANQUE.opsTous.filter(o => o.tx_id !== 'e1' && o.tx_id !== 'p1'); BANQUE.ops = BANQUE.ops.filter(o => o.tx_id !== 'e1');
     S.paiements = S.paiements.filter(x => x.tx !== 'e1'); S.paiements.push({ id: 'pdec', bailId: 'antoine', mois: '2026-12', montant: 500, date: '2026-12-03', mode: 'virement' }); rapprocherBanque(); return etat(); });
   ok(`virement de 97 € seul : relié à la part, pas mis en loyer (${r.banqueTx} · ${r.pai})`, r.banqueTx === 'e9' && r.pai.join(',') === '2026-12:500' && r.ecarts.length === 0);
+  // faux positif (relecteur) : part de 490 € payée en espèces, puis le loyer de 500 € arrive : c'est le loyer, pas la part
+  r = await p.evaluate(() => { prep({ part: 490, payeLe: '2026-12-05', ops: [['e6', '2026-12-08', 500, 'VIR INST M. DURAND ANTOINE', 'enablebanking']] }); BANQUE.opsTous = BANQUE.opsTous.filter(o => o.tx_id !== 'e1' && o.tx_id !== 'p1'); BANQUE.ops = BANQUE.ops.filter(o => o.tx_id !== 'e1');
+    rapprocherBanque(); return etat(); });
+  ok(`loyer de 500 € à 3 jours d'une part de 490 € payée : mis en loyer, pas pris pour la part (${r.banqueTx} · ${r.pai})`, !r.banqueTx && r.pai.join(',') === '2026-12:500');
   // deux virements possibles : rien relié
   r = await p.evaluate(() => { prep({ payeLe: '2026-12-05', ops: [['e8', '2026-12-07', 97, 'VIR INST M. DURAND ANTOINE', 'enablebanking'], ['e7', '2026-12-02', 97, 'VIR INST M. DURAND ANTOINE', 'enablebanking']], lie500: true }); relierPartsPayees(); return etat(); });
   ok(`deux virements de 97 € possibles : rien relié (${r.banqueTx})`, !r.banqueTx);
