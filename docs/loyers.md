@@ -1,6 +1,6 @@
 # Loyers et locataires (mémoire de l'expert `loyers`)
 
-Tests : test121 (ordures ménagères jamais demandées, bail mobilité), test118 (CAF et tutelle), test29, test38, test53, test58, test15, test17, test22, test25, test55, test70, test71 (loyers, étalement, quittances, relances), test111.
+Tests : test128 (papiers attendus du locataire, espace locataire), test77 (dépôt réel), test121 (ordures ménagères jamais demandées, bail mobilité), test118 (CAF et tutelle), test29, test38, test53, test58, test15, test17, test22, test25, test55, test70, test71 (loyers, étalement, quittances, relances), test111.
 
 ## Le calcul central : `echeance(b, m)`
 - Un bail `b`, un mois `m` ("AAAA-MM") → `{ du, paye, reste, statut, dueDate, retardJ, pays, … }`. Prorata d'entrée et de sortie, révisions et avenants (`loyerAt`), suppléments du mois (`b.extras`).
@@ -35,3 +35,13 @@ Tests : test121 (ordures ménagères jamais demandées, bail mobilité), test118
 - Compta : seules les parts payées (`payeLe`) sont des recettes (708 / export) ; rien "à recevoir". `partSci` stocké = part du logement vide seulement (inchangé). Pas changé : l'aide 2072/2044 retire toute la TEOM de la taxe foncière (question pour `compta-fiscal` : une TEOM jamais demandée est-elle déductible ?).
 - Règle légale : bail mobilité, charges forcément au forfait, sans complément ni régularisation (loi du 6 juillet 1989, art. 25-18, vérifié sur Légifrance LEGIARTI000037649100 et service-public.fr F34759, 11/12/2026).
 - Cas réel GTP 2026 : Emma (bail mobilité) ne paie pas ; Sofiane (meublé) jamais par choix de Théo → case à cocher sur son bail (donnée, canal GTP) ; Antoine paie (98 €, reçu le 03/12 → "Il a payé").
+
+## Papiers attendus du locataire (espace locataire)
+- Une seule règle : `papiersAttendus(b)` → `[{ papier: "assurance"|"chauffage", key, titre, fin }]`. Elle fait la tâche "Attestation d'assurance" (clé `ass-`) et le bouton de la tâche "entretien du chauffage" (`leg-chaud-<bien>-<année>`, septembre à décembre, chaudière gaz/fioul/bois), et elle est publiée dans la "photo" de l'espace (`donneesPortail(b).attendus`).
+- Espace locataire : chaque papier attendu est la 1re carte de la page, gros bouton "📷 Envoyer mon attestation" (photo réduite ou PDF ≤ 6 Mo) → `envoyerPapierLocataire` → fonction serveur `locataire` action "deposer" (déjà en ligne). Après l'envoi : "✅ Envoyée… Merci !". Ancienne photo sans `attendus` : déduit de la date de fin d'assurance.
+- Le chauffage passe par le type "autre" du serveur, reconnu par son nom ("Attestation d'entretien du chauffage (…)") : `papierDepot(d)`, `papierFichier(f)` (`f.depotPapier`). Pas besoin de changer la table ni la fonction `locataire`.
+- Côté propriétaire : `rangerDepot(d)` range le papier sur le bail (catégorie "Locataire (pièces, garant…)", date d'envoi) ; tant qu'il n'est pas vu, la demande disparaît (de "À faire" et de l'espace) et devient "X a envoyé…" (reçue, à vérifier : Voir / C'est bon ; IA pour l'assurance). "C'est bon" chauffage = noté pour l'année ; assurance = date de fin à saisir.
+- Bail mobilité : pas de demande d'assurance (comme avant). Aucun e-mail envoyé par l'appli : "📲 Lui demander" ouvre le partage du téléphone avec le message à relire.
+- Règles vérifiées (16/12/2026) : loi du 6 juillet 1989, art. 7 g (Légifrance LEGIARTI000038834730) : attestation à la remise des clés puis chaque année à la demande du bailleur ; mise en demeure puis 1 mois → le bailleur peut assurer pour le compte du locataire. Chaudière 4 à 400 kW : entretien annuel (code de l'environnement, art. R224-41-4 et suivants, Légifrance LEGISCTA000020726540) ; attestation gardée 2 ans (ecologie.gouv.fr).
+- Pas fait : l'assurance "pour compte du locataire" après mise en demeure ; autres papiers (ramonage seul, détecteur de fumée) non demandés.
+- Cas réel GTP (16/12/2026) : Steve Godefroy et Margottet – Fravelle sans date de fin d'assurance → la demande s'affichera en haut de leur espace dès la mise en ligne. Avant : l'encadré existait plus bas, avec un petit champ fichier, que Théo n'a pas vu comme une demande.

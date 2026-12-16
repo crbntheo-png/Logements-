@@ -142,6 +142,7 @@ Publier une fonction serveur : `sh tests/deploy_fn.sh envoyer-gmail` (ou `drive`
 | `tests/test124.js` | Prêts trouvés dans la banque (vrais libellés GTP) : un seul champ, assurance comprise proposée, échéances ventilées seules + Annuler, intérêts seuls (différé), années pas calculées laissées, PDF lus (pdf.js simulé), apports et virements entre comptes |
 | `tests/test125.js` | Clôture sans comptable (SCI à l'IS) : bilan de départ lu dans le PDF du comptable, charges payées d'avance / à payer, archive annuelle, rappels (AG, CFE, registre, bénéficiaires effectifs) |
 | `tests/test126.js` | Virement relié à une part d'ordures ménagères (cas GTP 598 € = loyer 500 € + part) : liaison à "payée", virement pas reproposé, paiement de 500 € supprimé → 500 € de loyer seulement, compta sans double comptage, "Écart de X € sur le virement", avance déjà créée proposée (jamais retirée seule), 390 px |
+| `tests/test128.js` | Mode local, 390 px : papiers attendus du locataire (attestation d'assurance, entretien du chauffage) en haut de son espace avec "📷 Envoyer mon attestation", rangés sur le bon bail, tâche "reçue, à vérifier", autre locataire inchangé, ancienne photo de l'espace comprise |
 
 Les tests « vraie base » utilisent deux comptes de test (`test-a@gestion-test.fr`, `test-b@gestion-test.fr`) et suppriment leurs espaces à la fin.
 Après chaque changement : `node tests/test5.js` au minimum, puis `./deploy.sh`.

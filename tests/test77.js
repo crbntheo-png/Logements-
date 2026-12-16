@@ -29,10 +29,10 @@ const OUT = __dirname + '/shots73';
   const L = await nouvelle();
   await L.goto('http://localhost:8099/#locataire=' + jeton); await L.waitForTimeout(3500);
   let lt = await L.locator('#app').innerText();
-  t(/Mon assurance habitation/.test(lt) && /pas encore votre attestation/.test(lt), 'locataire : "🛡️ Mon assurance habitation", attestation demandée');
-  await L.setInputFiles('#loc_ass', OUT + '/bulletins.pdf'); await L.screenshot({ path: OUT + '/assurance-locataire.png' });
-  await L.click('#loc_ass_btn'); await L.waitForFunction(() => /Attestation envoyée/.test(document.getElementById('app').innerText), null, { timeout: 15000 }).catch(() => {});
-  t(/Attestation envoyée/.test(await L.locator('#app').innerText()), 'locataire : "✅ Attestation envoyée… Merci !"');
+  t(await L.evaluate(() => document.querySelector('.loc-page').children[0].id === 'att_assurance') && /Envoyer mon attestation/.test(lt), 'locataire : la demande d\'attestation est tout en haut, bouton "📷 Envoyer mon attestation"');
+  await L.screenshot({ path: OUT + '/assurance-locataire.png' });
+  await L.setInputFiles('#loc_att_assurance input', OUT + '/bulletins.pdf'); await L.waitForFunction(() => /Envoyée .*Merci/.test((document.getElementById('att_assurance') || {}).innerText || ''), null, { timeout: 15000 }).catch(() => {});
+  t(/Envoyée .*Merci/.test(await L.locator('#app').innerText()), 'locataire : "✅ Envoyée… Merci !"');
   const anon = await L.evaluate(async () => { const u = window.APP_SUPABASE.url, k = window.APP_SUPABASE.cle; const r = await (await fetch(u + '/rest/v1/depots_locataire?select=*', { headers: { apikey: k, Authorization: 'Bearer ' + k } })).json(); return Array.isArray(r) ? r.length : -1; });
   t(anon === 0, 'sécurité : rien de lisible sans compte');
   // le propriétaire
