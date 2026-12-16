@@ -28,7 +28,7 @@
 <link rel="apple-touch-startup-image" media="(device-width: 810px) and (device-height: 1080px) and (-webkit-device-pixel-ratio: 2) and (orientation: portrait)" href="demarrage-1620x2160.png">
 <link rel="icon" type="image/png" sizes="192x192" href="icon-192.png">
 <script src="supabase.js"></script>
-<script>window.APP_SUPABASE = {"url": "https://bcfcrqmpeyaoovluvhhn.supabase.co", "cle": "sb_publishable_23UtXl16W2EQ61M3In4R8A_wIEDNHDm", "vapid": "", "dropbox": ""}; window.APP_VERSION = {"id": "b36abdc", "date": "2026-12-16T09:00"};</script>
+<script>window.APP_SUPABASE = {"url": "https://bcfcrqmpeyaoovluvhhn.supabase.co", "cle": "sb_publishable_23UtXl16W2EQ61M3In4R8A_wIEDNHDm", "vapid": "", "dropbox": ""}; window.APP_VERSION = {"id": "dd9bf35", "date": "2026-12-16T09:06"};</script>
 
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
@@ -10039,7 +10039,7 @@ function ouvertureComptes(lu) {
     ${fld("Bilan au 31/12 de l'année", "an", an, "number", "full", 'step="1" required')}
     <h3 class="full">Actif</h3>${f("Biens : valeur d'achat (case 028)", "immoBrut")}${f("Amortissements cumulés (case 030)", "immoAmort")}${f("Loyers dus par les locataires (case 068)", "clients")}${f("Autres créances (case 072)", "creances")}${f("Charges payées d'avance (case 092)", "chargesAvance")}${f("Disponibilités : banque au 31/12 (case 084)", "dispo")}
     <h3 class="full">Passif</h3>${f("Capital (case 120)", "capital")}${f("Réserves (cases 124 à 140)", "reserves")}${f("Report à nouveau (case 134)", "report")}${f("Résultat de l'exercice (case 136)", "resultat")}
-    ${f("Emprunts restant dus (case 156, sans les dépôts de garantie)", "emprunts")}${f("Fournisseurs : factures à payer (case 166)", "fournisseurs")}${f("Dettes fiscales (case 169 : solde d'impôt à payer)", "dettesFisc")}${f("Comptes courants d'associés (case 172)", "cca")}${f("Autres dettes (case 173, sans les dépôts de garantie)", "dettes")}${f("Loyers payés d'avance (case 175)", "pca")}
+    ${f("Emprunts restant dus (case 156, sans les dépôts de garantie)", "emprunts")}${f("Fournisseurs : factures à payer (case 166)", "fournisseurs")}${f("Dettes fiscales et sociales (case 172 : solde d'impôt à payer ; pas la case 169)", "dettesFisc")}${f("Comptes courants d'associés (case 173)", "cca")}${f("Autres dettes (case 175, sans les dépôts de garantie)", "dettes")}${f("Loyers payés d'avance (case 174)", "pca")}
     <div class="full" id="eqOuv"></div>
     <h3 class="full">Impôt</h3>${f("Déficits restant à reporter (2033-B, case 870)", "deficits")}${f("Impôt sur les sociétés de cette année-là (€)", "is", 'placeholder="sert aux acomptes"')}
     <details class="pli-mini full"><summary>Pourquoi ?</summary><p class="note">Les comptes d'une année partent de la fin de l'année d'avant. Avec ces chiffres, l'appli enchaîne les années suivantes toute seule. Le bilan doit s'équilibrer (actif = passif) : sinon une case est mal lue ou oubliée. Les dépôts de garantie sont comptés à part, d'après les baux. Le tableau des amortissements se reprend à part (carte Amortissements).</p></details>`,
@@ -10069,9 +10069,9 @@ function equilibreOuverture(d) {
 }
 /* Lecture du bilan du comptable (liasse 2033-A ou bilan des comptes annuels) : le texte du PDF d'abord (gratuit, sur le téléphone),
    l'IA seulement s'il n'y a pas de texte lisible (scan) et si le serveur sait lire un bilan. Rien n'est enregistré sans l'écran de vérification. */
-const CODES_BILAN = ["010", "012", "014", "016", "028", "030", "040", "042", "064", "068", "072", "080", "084", "092", "110", "112", "120", "124", "126", "130", "132", "134", "136", "137", "140", "142", "154", "156", "164", "166", "169", "172", "173", "174", "175", "180", "306", "870"];
-const LIBELLES_BILAN = [[/^capital( social| individuel)?\b/, "120"], [/report a nouveau/, "134"], [/^resultat de l.?exercice/, "136"], [/reserve legale/, "126"], [/autres reserves/, "132"], [/emprunts et dettes/, "156"], [/fournisseurs/, "166"], [/dettes fiscales/, "169"],
-  [/comptes? courants? d.?associes|associes.{0,15}comptes? courants?/, "172"], [/^autres dettes/, "173"], [/produits constates d.?avance/, "175"], [/charges constatees d.?avance/, "092"], [/^disponibilites/, "084"], [/^autres creances|^autres\b/, "072"], [/^clients/, "068"], [/immobilisations corporelles/, "028"]];
+const CODES_BILAN = ["010", "012", "014", "016", "028", "030", "040", "042", "064", "068", "072", "080", "084", "092", "110", "112", "120", "124", "126", "130", "132", "134", "136", "137", "140", "142", "154", "156", "164", "166", "169", "172", "173", "174", "175", "176", "180", "306", "870"];
+const LIBELLES_BILAN = [[/^capital( social| individuel)?\b/, "120"], [/report a nouveau/, "134"], [/^resultat de l.?exercice/, "136"], [/reserve legale/, "126"], [/autres reserves/, "132"], [/emprunts et dettes/, "156"], [/fournisseurs/, "166"], [/dettes fiscales/, "172"],
+  [/^autres dettes/, "175"], [/comptes? courants? d.?associes|associes.{0,15}comptes? courants?/, "173"], [/produits constates d.?avance/, "174"], [/charges constatees d.?avance/, "092"], [/^disponibilites/, "084"], [/^autres creances|^autres\b/, "072"], [/^clients/, "068"], [/immobilisations corporelles/, "028"]];
 const montantBilan = t => { t = String(t).trim(); if (!/^[-(]?\d{1,3}(?:[\s  .]\d{3})*(?:,\d{1,2})?\)?$|^[-(]?\d+(?:[.,]\d{1,2})?\)?$/.test(t)) return null; const neg = /^[-(]/.test(t), v = nombreTxt(t.replace(/[()-]/g, "")); return isFinite(v) ? (neg ? -v : v) : null; };
 /* lignes : tableau de lignes, chaque ligne = les morceaux de texte de gauche à droite. Rend { cases: { "120": 1000, … }, an } */
 function lireBilanLignes(lignes, codesSeuls) {
@@ -10079,16 +10079,19 @@ function lireBilanLignes(lignes, codesSeuls) {
   lignes.forEach(L => {
     const T = L.flatMap(x => { const m = /^(\d{3})\s+(.+)$/.exec(String(x).trim()); return m && codes.has(m[1]) && montantBilan(m[2]) !== null && !/^\d{3}\s\d{3}(,\d{1,2})?$/.test(String(x).trim()) ? [m[1], m[2]] : [String(x).trim()]; }).filter(Boolean);
     const brut = T.join(" "), m = /clos le\s*:?\s*(\d{2})[\/.](\d{2})[\/.](\d{4})/i.exec(brut) || /au\s+(31)[\/.](12)[\/.](\d{4})/i.exec(brut); if (m && !an) an = +m[3];
-    let vuCode = false; const ici = [];
-    T.forEach((t, i) => { if (!codes.has(t) || cases[t] !== undefined || fixes.has(t)) return; const suiv = T[i + 1], apres = T[i + 2];
+    let vuCode = false; const ici = [], vals = {}; /* montants lus sur cette ligne (un numéro déjà rangé sur une autre ligne n'empêche pas de lire celle-ci) */
+    T.forEach((t, i) => { if (!codes.has(t) || vals[t] !== undefined) return; const suiv = T[i + 1], apres = T[i + 2];
       if (suiv === undefined) return; if (codes.has(suiv) && apres !== undefined && montantBilan(apres) !== null) return; /* case vide : le code suivant a son montant */
-      const v = montantBilan(suiv); if (v !== null) { cases[t] = v; vuCode = true; ici.push(t); } });
-    /* Dettes : les numéros ont changé selon les millésimes (2033-A 2026 de certains logiciels : 172 dettes fiscales, 173 comptes courants,
-       175 autres dettes, 174 produits constatés d'avance). Le libellé de la ligne décide : 169 fiscales, 172 comptes courants, 173 autres dettes, 175 d'avance. */
+      const v = montantBilan(suiv); if (v !== null) { vals[t] = v; vuCode = true; ici.push(t); } });
+    /* Dettes (2033-A-SD 2026, N° 15948*08) : 172 dettes fiscales et sociales (169 = "dont TVA", jamais additionné), 173 comptes courants d'associés,
+       175 autres dettes, 174 produits constatés d'avance. Les anciens millésimes numérotaient autrement (172 autres dettes "dont comptes courants 169") :
+       le libellé de la ligne décide, et le montant est celui de la case principale de la ligne (jamais celui du "dont" 169). */
     const det = ici.filter(k => ["169", "172", "173", "174", "175"].includes(k));
-    if (det.length) { const lab = sansAccent(T.filter(t => !codes.has(t) && montantBilan(t) === null).join(" "));
-      const canon = /dettes fiscales/.test(lab) ? "169" : /comptes? courants?/.test(lab) ? "172" : /^\s*autres dettes/.test(lab) ? "173" : /produits constates/.test(lab) ? "175" : "";
-      if (canon) { const v = cases[det[det.length - 1]]; det.forEach(k => { if (!fixes.has(k)) delete cases[k]; }); cases[canon] = v; fixes.add(canon); } }
+    if (det.length) { const lab = sansAccent(T.filter(t => !codes.has(t) && montantBilan(t) === null).join(" ")).replace(/\s+/g, " ").trim();
+      const canon = /dettes fiscales/.test(lab) ? "172" : /\bautres dettes\b/.test(lab) ? "175" : /comptes? courants?/.test(lab) ? "173" : /produits constates/.test(lab) ? "174" : "";
+      const princ = det.filter(k => k !== "169"), src = princ.length ? princ : det; /* 169 seul sur la ligne : c'est la case principale (ancien millésime) */
+      if (canon) { if (!fixes.has(canon)) { cases[canon] = vals[src[src.length - 1]]; fixes.add(canon); } ici.splice(0, ici.length, ...ici.filter(k => !det.includes(k))); } }
+    ici.forEach(k => { if (cases[k] === undefined && !fixes.has(k)) cases[k] = vals[k]; });
     if (codesSeuls || vuCode || codes.has(T.find(t => montantBilan(t) !== null) || "")) return; /* ligne à numéros de cases : pas de lecture au libellé */
     /* bilan des comptes annuels sans numéros de cases : le libellé, puis les montants (actif : brut, amortissements, net ; passif : exercice N d'abord) */
     const txt = sansAccent(T.filter(t => montantBilan(t) === null).join(" ")).toLowerCase().replace(/\s+/g, " ").trim(), nums = T.map(montantBilan).filter(v => v !== null);
@@ -10101,17 +10104,18 @@ function lireBilanLignes(lignes, codesSeuls) {
   });
   return { cases, an };
 }
-/* Des cases du bilan aux champs de l'appli ; les dépôts de garantie sont retirés de la case où le comptable les a mis (173 ou 156) */
+/* Des cases du bilan aux champs de l'appli (2033-A-SD 2026 : 172 dettes fiscales et sociales, 173 comptes courants, 175 autres dettes, 174 produits constatés d'avance ;
+   169 = "dont TVA", jamais additionné) ; les dépôts de garantie sont retirés de la case où le comptable les a mis (175 ou 156) */
 function champsDepuisCases(c, an) {
   const v = k => r2(+c[k] || 0), depots = depotsAu(an), R = {}, notes = [];
   const pose = (k, x) => { if (x) R[k] = r2(x); };
   pose("immoBrut", v("028") + v("010") + v("014") + v("040")); pose("immoAmort", v("030") + v("012") + v("016") + v("042"));
   pose("clients", v("068")); pose("creances", v("072") + v("064")); pose("chargesAvance", v("092")); pose("dispo", v("084") + v("080"));
   pose("capital", v("120")); pose("reserves", v("124") + v("126") + v("130") + v("132") + v("137") + v("140")); pose("report", v("134")); pose("resultat", v("136"));
-  let emp = v("156"), det = v("173") + v("154") + v("164");
+  let emp = v("156"), det = v("175") + v("154") + v("164");
   if (depots > 0 && det >= depots - 0.5) { det = r2(det - depots); notes.push(`Dépôts de garantie (${eur(depots)}) retirés des autres dettes : l'appli les compte à part.`); }
   else if (depots > 0 && emp >= depots - 0.5) { emp = r2(emp - depots); notes.push(`Dépôts de garantie (${eur(depots)}) retirés des emprunts : l'appli les compte à part.`); }
-  pose("emprunts", emp); pose("dettes", det); pose("fournisseurs", v("166")); pose("dettesFisc", v("169")); pose("cca", v("172")); pose("pca", v("175"));
+  pose("emprunts", emp); pose("dettes", det); pose("fournisseurs", v("166")); pose("dettesFisc", v("172")); pose("cca", v("173")); pose("pca", v("174"));
   pose("deficits", v("870")); pose("is", v("306"));
   if (Object.keys(R).length) R.an = an;
   if (notes.length) R._note = notes.join(" ");
@@ -10134,7 +10138,7 @@ function lignesParHauteur(it) {
 /* Le bilan dans un PDF : d'abord la liasse (numéros de cases, n'importe quelle page : dans les comptes annuels elle est souvent vers la page 18),
    sinon le bilan des comptes annuels lu au libellé (6 premières pages) */
 async function lireBilanBlob(bl) {
-  const assez = r => ["120", "134", "136", "156", "084", "028", "172", "142", "180", "110"].filter(k => r.cases[k] !== undefined).length >= 3;
+  const assez = r => ["120", "134", "136", "156", "084", "028", "173", "142", "180", "110"].filter(k => r.cases[k] !== undefined).length >= 3;
   const L = await lignesPdf(bl, 40), rc = lireBilanLignes(L, true); if (assez(rc)) return rc;
   const r = lireBilanLignes(L.length > 400 ? await lignesPdf(bl, 6) : L); return assez(r) ? r : { cases: {}, an: r.an || rc.an };
 }
@@ -10176,7 +10180,7 @@ async function lireBilanComptable(main) {
   toast("📄 Lecture du bilan…");
   let r = { cases: {}, an: 0 };
   try { if (/pdf/.test(fi.type || "") || /\.pdf$/i.test(fi.name)) r = await lireBilanBlob(fi); } catch (e) { r = { cases: {}, an: 0 }; }
-  const cles = ["120", "134", "136", "156", "084", "028", "172", "142", "180", "110"], assez = cles.filter(k => r.cases[k] !== undefined).length >= 3;
+  const cles = ["120", "134", "136", "156", "084", "028", "173", "142", "180", "110"], assez = cles.filter(k => r.cases[k] !== undefined).length >= 3;
   if (!assez) {
     /* pas de texte lisible (scan, photo) : l'IA, si le serveur sait lire un bilan (nouvelle version de la fonction "ia") */
     if (SB && estProprio() && !IA.credits) { try { IA.credits = await fnIA({ action: "credits" }); } catch (e) {} }
@@ -10321,7 +10325,7 @@ function docCompteResultat(y) {
 function lignesBilan(bl) {
   const a = bl.actif, p = bl.passif;
   return { actif: [caseL("028", "Immobilisations corporelles (brut)", a.brut), caseL("030", "Amortissements", a.amort), caseL("", "Immobilisations nettes", a.net, 1), caseL("068", "Clients (loyers dus au 31/12)", a.clients), caseL("072", "Autres créances", a.autres), ...(a.cca ? [caseL("092", "Charges constatées d'avance (payées pour l'an prochain)", a.cca)] : []), caseL("084", "Disponibilités (banque)", a.dispo), caseL(110, "Total actif", a.total, 1)],
-    passif: [caseL(120, "Capital", p.capital), caseL(132, "Réserves", p.reserves), caseL(134, "Report à nouveau", p.report), caseL(136, "Résultat de l'exercice", p.resultat), caseL(142, "Capitaux propres (total I)", p.capitaux, 1), caseL(156, "Emprunts et dettes assimilées", p.emprunts), ...(p.fournisseurs ? [caseL(166, "Fournisseurs (factures de l'année payées l'an prochain)", p.fournisseurs)] : []), caseL(169, "Dettes fiscales (solde d'impôt)", p.dettesFisc), caseL(172, "Comptes courants d'associés", p.cca), caseL(173, `Autres dettes${p.depots ? ` (dont ${eur(p.depots)} de dépôts de garantie)` : ""}`, p.autresDettes), caseL(175, "Produits constatés d'avance (loyers payés d'avance)", p.pca), caseL(176, "Total des dettes (III)", r2(p.total - p.capitaux), 1), caseL(180, "Total passif", p.total, 1)] };
+    passif: [caseL(120, "Capital", p.capital), caseL(132, "Réserves", p.reserves), caseL(134, "Report à nouveau", p.report), caseL(136, "Résultat de l'exercice", p.resultat), caseL(142, "Capitaux propres (total I)", p.capitaux, 1), caseL(156, "Emprunts et dettes assimilées", p.emprunts), ...(p.fournisseurs ? [caseL(166, "Fournisseurs (factures de l'année payées l'an prochain)", p.fournisseurs)] : []), caseL(172, "Dettes fiscales et sociales (solde d'impôt)", p.dettesFisc), caseL(173, "Comptes courants d'associés", p.cca), caseL(175, `Autres dettes${p.depots ? ` (dont ${eur(p.depots)} de dépôts de garantie)` : ""}`, p.autresDettes), caseL(174, "Produits constatés d'avance (loyers payés d'avance)", p.pca), caseL(176, "Total des dettes (III)", r2(p.total - p.capitaux), 1), caseL(180, "Total passif", p.total, 1)] };
 }
 function texteEcart(bl) {
   if (bl.ecart === null) return `<p>⚠️ Indique le solde de la banque au 31/12 pour vérifier que le bilan s'équilibre.</p>`;

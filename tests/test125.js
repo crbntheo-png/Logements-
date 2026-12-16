@@ -7,6 +7,7 @@ const src = fs.readFileSync(__dirname + '/test4.js', 'utf8');
 let FAKE = fs.readFileSync(__dirname + '/test2.js', 'utf8').split('const FAKE = `')[1].split('`;')[0];
 const mcpBlock = src.split("FAKE = FAKE.replace(/const mcp = \\{[\\s\\S]*?\\};\\n/, `")[1].split("`);")[0];
 FAKE = FAKE.replace(/const mcp = \{[\s\S]*?\};\n/, mcpBlock);
+const m = (o, k) => o[k];
 let KO = 0; const ok = (n, v) => { console.log((v ? '  ✓ ' : '  ✗ ') + n); if (!v) KO++; };
 const txt = s => String(s).replace(/[  ]/g, ' ');
 function lire(texte) {
@@ -38,12 +39,21 @@ function lire(texte) {
   // ---------- 1. Bilan de départ lu dans le PDF du comptable ----------
   const LIASSE = [['ACTIF', 'Brut', 'Amortissements', 'Net'], ['Immobilisations corporelles', '028', '100 000', '030', '12 000', '88 000'], ['Clients et comptes rattachés', '068'], ['Disponibilités', '084', '12 000', '12 000'],
     ['Total général (I + II)', '110', '112 000', '112', '12 000', '100 000'], ['Exercice N clos le 31/12/2025'], ['Capital social ou individuel', '120', '1 000'], ['Report à nouveau', '134', '5 000'], ['Résultat de l\'exercice', '136', '3 000'],
-    ['Emprunts et dettes assimilées', '156', '71 000'], ['Comptes courants d\'associés', '172', '20 000'], ['Autres dettes', '173'], ['Produits constatés d\'avance', '175'], ['Total général (I + II + III)', '180', '100 000'],
+    ['Emprunts et dettes assimilées', '156', '71 000'], ['Dettes fiscales et sociales (dont montant de la TVA', '169', ')', '172'], ['Comptes courants d\'associés', '173', '20 000'], ['Autres dettes', '175'], ['Produits constatés d\'avance', '174'],
+    ['Total III', '176', '91 000'], ['Total général (I + II + III)', '180', '100 000'],
     ['Impôt sur les bénéfices', '306', '4 000'], ['Total des déficits restant à reporter', '870', '2 000']];
   r = await p.evaluate(L => { const x = lireBilanLignes(L); return { x, c: champsDepuisCases(x.cases, x.an || 2025) }; }, LIASSE);
-  ok(`liasse 2033-A lue : année 2025, 028 = 100 000, 030 = 12 000, 084 = 12 000, 120 = 1 000, 156 = 71 000, 172 = 20 000, 870 = 2 000, 306 = 4 000 ; cases vides ignorées (${JSON.stringify(r.x.cases)})`,
-    r.x.an === 2025 && r.x.cases['028'] === 100000 && r.x.cases['030'] === 12000 && r.x.cases['084'] === 12000 && r.x.cases['120'] === 1000 && r.x.cases['156'] === 71000 && r.x.cases['172'] === 20000 && r.x.cases['870'] === 2000 && r.x.cases['306'] === 4000 && !('068' in r.x.cases) && !('173' in r.x.cases));
+  ok(`liasse 2033-A (millésime 2026) lue : année 2025, 028 = 100 000, 030 = 12 000, 084 = 12 000, 120 = 1 000, 156 = 71 000, 173 comptes courants = 20 000, 870 = 2 000, 306 = 4 000 ; cases vides (068, 169, 172, 174, 175) ignorées (${JSON.stringify(r.x.cases)})`,
+    r.x.an === 2025 && r.x.cases['028'] === 100000 && r.x.cases['030'] === 12000 && r.x.cases['084'] === 12000 && r.x.cases['120'] === 1000 && r.x.cases['156'] === 71000 && r.x.cases['173'] === 20000 && r.x.cases['870'] === 2000 && r.x.cases['306'] === 4000 && ['068', '169', '172', '174', '175'].every(k => !(k in r.x.cases)));
   ok(`champs : emprunts 71 000 − 1 000 de dépôt (compté à part, d'après le bail) = 70 000, déficits 2 000, impôt 4 000 (${JSON.stringify(r.c)})`, r.c.emprunts === 70000 && r.c.immoBrut === 100000 && r.c.immoAmort === 12000 && r.c.dispo === 12000 && r.c.capital === 1000 && r.c.report === 5000 && r.c.resultat === 3000 && r.c.cca === 20000 && r.c.deficits === 2000 && r.c.is === 4000 && /retirés des emprunts/.test(r.c._note));
+  // numéros seuls, sans libellé (2033-A-SD 2026) : 172 dettes fiscales, 173 comptes courants, 175 autres dettes, 174 d'avance ; 169 "dont TVA" jamais additionné
+  r = await p.evaluate(() => { const x = lireBilanLignes([['172', '1 500'], ['169', '200'], ['173', '20 000'], ['175', '1 300'], ['174', '50'], ['176', '22 850']], true); return { x: x.cases, c: champsDepuisCases(x.cases, 2025) }; });
+  ok(`numéros seuls : dettes fiscales 1 500 (pas 1 700 : le 169 est un "dont"), comptes courants 20 000, d'avance 50, autres dettes 1 300 − 1 000 de dépôt = 300 (${JSON.stringify(r.c)})`,
+    r.c.dettesFisc === 1500 && r.c.cca === 20000 && r.c.pca === 50 && r.c.dettes === 300 && /retirés des autres dettes/.test(r.c._note) && !('emprunts' in r.c));
+  // ancien millésime : "Autres dettes (dont comptes courants 169)" sur une ligne à deux numéros et deux montants : le total va aux autres dettes, pas le "dont"
+  r = await p.evaluate(() => { const x = lireBilanLignes([['Dettes fiscales et sociales (dont montant de la TVA', '169', '300', ')', '172', '1 200'], ['Autres dettes (dont comptes courants d\'associés', '169', '5 000', ')', '172', '8 000']]); return { x: x.cases, c: champsDepuisCases(x.cases, 2025) }; });
+  ok(`ligne "Autres dettes (dont comptes courants 5 000) 8 000" : autres dettes 8 000 − 1 000 de dépôt = 7 000, pas de comptes courants ; dettes fiscales 1 200 (TVA 300 pas gardée) (${JSON.stringify(r.x)})`,
+    r.x['175'] === 8000 && r.x['172'] === 1200 && !('169' in r.x) && !('173' in r.x) && r.c.dettes === 7000 && r.c.dettesFisc === 1200 && !('cca' in r.c));
   r = await p.evaluate(() => lireBilanLignes([['CAPITAUX PROPRES'], ['Capital social', '1 500', '1 500'], ['Report à nouveau', '(2 300,50)', '-1 000'], ['Disponibilités', '9 000', '', '9 000', '7 000'], ['Charges constatées d\'avance', '500', '0', '500'], ['Autres créances', '800', '0', '800'], ['Emprunts et dettes auprès des établissements de crédit', '45 000,00', '50 000,00'], ['TOTAL GENERAL', '99 999']]).cases);
   ok(`bilan des comptes annuels sans numéros : capital 1 500, report −2 300,50 (entre parenthèses), banque 9 000 (colonne N), autres créances 800 et charges d'avance 500 (brut − amort. = net), emprunts 45 000 (colonne N), totaux ignorés (${JSON.stringify(r)})`, r['120'] === 1500 && r['134'] === -2300.5 && r['084'] === 9000 && r['072'] === 800 && r['092'] === 500 && r['156'] === 45000 && Object.keys(r).length === 6);
   // écran de vérification : montants surlignés, équilibre affiché, enregistrement refusé s'il ne s'équilibre pas
@@ -88,6 +98,11 @@ function lire(texte) {
   ok('FEC 2026 : écritures de fin d\'année au 31/12 (pièces CCA2026 / CAP2026, 616 et 6061)', F.R.some(x => x[8] === 'CCA2026' && x[3] === '20261231' && x[4] === '616' && x[12] === '1045,48') && F.R.some(x => x[8] === 'CAP2026' && x[4] === '6061' && x[11] === '80,00'));
   const L = txt(await p.evaluate(() => { liasseIS(2026); const x = document.getElementById('overlay').textContent; fermerDoc(); return x; }));
   ok('liasse 2033-A : 092 = 1 045,48 et 166 = 80,00 ; 2033-B 242 = 1 034,52', /092[^€]{1,90}1 045,48/.test(L) && /166[^€]{1,90}80,00/.test(L) && /242[^€]{1,60}1 034,52/.test(L));
+  // cases des dettes de la liasse produite (2033-A-SD 2026) : impôt 617 − 4 000 d'acomptes = trop versé (actif), donc 172 = 0 ; 173 = 20 000 ; 175 = dépôt 1 000 ;
+  // 174 = loyer de janvier 2027 payé le 28/12/2026 1 050 ; 176 = 64 000 + 80 + 0 + 20 000 + 1 000 + 1 050 = 86 130 ; 180 = 1 000 + 8 000 + 5 498,48 + 86 130 = 100 628,48
+  r = await p.evaluate(() => { liasseIS(2026); const m = {}; document.querySelectorAll('#overlay tr').forEach(tr => { const c = tr.querySelector('td.num'), v = tr.querySelector('td.right'); if (c && c.textContent && !(c.textContent in m)) m[c.textContent] = v.textContent.replace(/[\s\u00a0\u202f]+/g, ' ').trim(); }); fermerDoc(); return m; });
+  ok(`liasse 2033-A, dettes : 156 = 64 000, 166 = 80, 172 = 0, 173 = 20 000, 175 = 1 000, 174 = 1 050, 176 = 86 130, 180 = 100 628,48, pas de case 169 (${['156', '166', '169', '172', '173', '175', '174', '176', '180'].map(k => k + '=' + m(r, k)).join(' ')})`,
+    r['156'] === '64 000,00 €' && r['166'] === '80,00 €' && r['172'] === '0,00 €' && r['173'] === '20 000,00 €' && r['175'] === '1 000,00 €' && r['174'] === '1 050,00 €' && r['176'] === '86 130,00 €' && r['180'] === '100 628,48 €' && !('169' in r));
   // 2027 : reprise au 1er janvier (extourne)
   r = await p.evaluate(() => { MEMO = null; return { L: compteResultat(2027).L, r0: compteResultat(2027).regul0 }; });
   ok(`2027 : la part 2027 de l'assurance revient en charge (+1 045,48), l'eau de 2026 n'est plus comptée (80 − 80) + eau 2027 70 → 242 = 1 115,48 (${r.L[242]})`, r.L[242] === 1115.48 && r.r0.cca === 1045.48 && r.r0.cap === 80);
