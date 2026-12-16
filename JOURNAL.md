@@ -86,6 +86,12 @@ Payant, seulement si les demandes d'intégration le justifient : Bridge/Powens (
 
 ## Historique
 
+### 16/12/2026 : papiers pris dans le Drive, espace locataire, cases des dettes (en ligne)
+- Expert banque : "Lire le bilan du comptable" et "Créer les prêts" prennent les papiers seuls dans les documents rangés + dossiers Drive lus (portée inchangée). Chez GTP : bilan 2025 ("Comptes annuels 2025_signed.pdf") trouvé et équilibré (250 413 €), prêt 01 rempli avec le courrier Crédit Mutuel du 19/05/2026. Prêts 03/04 : tableaux "CMII-….pdf" dans "00 - À trier" (pas partagé avec l'appli) → Théo doit les déplacer dans "02 - GTP Invest". Rien n'est enregistré sans Enregistrer / Créer. test127.
+- Expert loyers : `papiersAttendus(b)` commun à À faire et à l'espace locataire ; cartes "📷 Envoyer mon attestation" en haut de l'espace locataire (assurance, entretien chauffage), tâche "reçue, à vérifier". Fonction notifier déployée (texte). test128, test77 adapté. Défaut connu : tant que le propriétaire n'a rien enregistré, l'espace pas republié montre la carte assurance à tout locataire sans date de fin (Emma, bail mobilité).
+- Expert compta : la liasse 2033-A mettait 4 dettes dans les mauvaises cases (déjà en ligne avant). Corrigé selon le formulaire 2033-A-SD 2026 : 172 dettes fiscales, 173 comptes courants, 175 autres dettes, 174 produits constatés d'avance, 169 = "dont TVA". Bilans enregistrés non touchés (rangés par champ). test125, test119.
+- Relecteur OK sur les deux lots ; avant_apres (contre la version en ligne) : aucune différence. Pas vérifié : le vrai PDF GTP lu par l'appli en ligne, un vrai envoi d'attestation par un locataire, la fonction ia (pas déployée).
+
 ### 15/12/2026 : factures scannées, 15 lectures automatiques par mois (en ligne)
 - Lecture IA automatique des factures photo/scan : 5 → 15 par mois (`IA_AUTO_MOIS`), 5 toujours gardées pour l'utilisateur. Serveur : secret Supabase `IA_DOCS_MOIS=20` posé (fonction ia PAS redéployée : l'action "bilan" n'est pas validée). test122 adapté, test5 OK, avant_apres : aucune différence, relecteur OK. Version en ligne vérifiée, 0 erreur remontée.
 - Coût réel mesuré : environ 0,03 $ par scan lu (pas 1 centime comme dit à Théo d'abord). Budget IA commun `IA_BUDGET_MOIS` = 3 $/mois : peut être atteint plus tôt (alors questions et analyses s'arrêtent aussi pour tous).
