@@ -23,7 +23,7 @@ const txt = s => String(s).replace(/[  ]/g, ' ');
       ligne('Immobilisations corporelles', '028', '100 000', '030', '12 000', '88 000', '80 000'), ligne('Immobilisations financières (1)', '040', '15', '042', '0', '15', '15'),
       ligne('Créances (2) clients et comptes rattachés', '068', '0', '070', '0', '0', '0'),
       // montants placés 1 point plus haut que le libellé (comme dans le vrai PDF) : ils restent sur la ligne
-      ligne('Disponibilités', '084', ['7 000', 300, 1.2], '086', ['0', 420, 1.2], ['7 000', 480, 1.2], ['5 383', 540, 1.2]),
+      [['Disponibilités', 40, 0], ['084', 160, 0], ['7 000', 200, 1.2], ['086', 260, 0], ['0', 300, 1.2], ['7 000', 360, 1.2], ['5 383', 420, 1.2]],
       ligne('TOTAL GENERAL (I + II)', '110', '107 015', '112', '12 000', '95 015', '80 015'), ligne('PASSIF', 'Exercice N NET', 'Exercice N-1 NET'),
       ligne('Capital social ou individuel', '120', '30', '30'), ligne('Report à nouveau', '134', '-5 000', '-2 000'), ligne('Résultat de l\'exercice', '136', '-3 000', '-3 000'),
       ligne('TOTAL I', '142', '-7 970', '-4 970'), ligne('Emprunts et dettes assimilées', '156', '95 000', '80 000'), ligne('Fournisseurs et comptes rattachés', '166', '0', '250'),
@@ -81,7 +81,7 @@ const txt = s => String(s).replace(/[  ]/g, ' ');
   ok(`cases : 2025, biens 100 015 / 12 000, banque 7 000 (montant un peu plus haut que son libellé), capital 30, report −5 000, résultat −3 000, emprunts 95 000 (${[r.an, r.brut, r.am, r.dispo, r.cap, r.rep, r.res, r.emp].join(', ')})`,
     r.an === '2025' && r.brut === '100015' && r.am === '12000' && r.dispo === '7000' && r.cap === '30' && r.rep === '-5000' && r.res === '-3000' && r.emp === '95000');
   ok(`dettes du millésime 2026 remises à leur place : case 173 "Comptes courants d'associés" → comptes courants 7 985, autres dettes vides (${r.cca}, "${r.det}")`, r.cca === '7985' && (r.det === '' || r.det === '0'));
-  ok(`équilibré, rien enregistré avant "Enregistrer" (${txt(r.eq)})`, /Équilibré/.test(r.eq) && /95 015,00/.test(txt(r.eq)) && !r.saved);
+  ok(`équilibré, rien enregistré avant "Enregistrer" (${txt(r.eq)})`, /Équilibré/.test(r.eq) && /95.015,00/.test(r.eq) && !r.saved);
   await p.screenshot({ path: '/tmp/test127-bilan.png' });
   r = await p.evaluate(() => document.documentElement.scrollWidth);
   ok(`390 px : pas de défilement de côté (${r})`, r <= 390);
@@ -126,9 +126,9 @@ const txt = s => String(s).replace(/[  ]/g, ' ');
   ok(`lecture lancée toute seule à l'ouverture ("${r.vite.msg}") → "${r.msg}"`, /Je lis tes papiers/.test(r.vite.msg) && /2 prêts remplis/.test(r.msg) && r.bouton === false);
   ok(`le tableau du prêt 01, rangé sur le logement ET vu dans 2 dossiers du Drive, est téléchargé une seule fois (${r.lus})`, JSON.parse(r.lus).D_TAB01 === 1 && !JSON.parse(r.lus).D_TAB01B && JSON.parse(r.lus).D_CMII === 1);
   ok(`prêt 01 : tableau "Capital dû avant" lu après le dernier déblocage (${r.lu01}) : ${r.c1}`, r.lu01 === '30|2025-08-15' && /tableau de la banque lu/.test(r.c1));
-  ok(`prêt 01 : champ "montant ou taux" rempli (${r.pv1}), assurance ${r.pa1}`, r.pv1 === '229754,55' && r.pa1 === '14,39');
+  ok(`prêt 01 : champ "montant ou taux" rempli (${r.pv1}) ; pas de case assurance (intérêts seuls dans la banque) : le tableau la donne`, r.pv1 === '229754,55' && r.pa1 === null);
   ok(`prêt 03 : tableau actualisé (commence en 2027, après la 1re échéance) → taux 3,7 %, assurance 2,43, fin 10/2043 = 204 mois (${r.lu03})`, /"taux":3.7/.test(r.lu03) && /"duree":204/.test(r.lu03) && /"assurance":2.43/.test(r.lu03) && !/tableau/.test(r.lu03));
-  ok(`prêt 03 : champs remplis et surlignés (${r.pv3}, ${r.pa3}) : ${r.c3}`, r.pv3 === '3,7 %' && r.pa3 === '2,43' && /3,7 % sur 17 ans/.test(r.c3) && /assurance 2,43/.test(r.c3) && r.auto >= 4);
+  ok(`prêt 03 : champs remplis et surlignés (${r.pv3}, ${r.pa3}) : ${r.c3}`, r.pv3 === '3,7 %' && r.pa3 === '2,43' && /3,7 % sur 17 ans/.test(r.c3) && /assurance 2,43/.test(r.c3) && r.auto === 3);
   ok(`prêt 04 : aucun papier, champ vide à taper (${r.c4})`, r.pv4 === '' && /Il manque la durée ou le taux/.test(r.c4));
   ok(`rien n'est créé avant "Créer" (${r.vite.prets} puis ${r.prets})`, r.vite.prets === 0 && r.prets === 0);
   await p.screenshot({ path: '/tmp/test127-prets.png' });
@@ -137,7 +137,20 @@ const txt = s => String(s).replace(/[  ]/g, ' ');
   await p.click('#mform button.primary'); await p.waitForTimeout(500);
   r = await p.evaluate(() => { const g = k => S.prets.find(x => x.num === k); const a = g('58853201'), c = g('58853203');
     return { n: S.prets.length, a: a && [a.tableau.length, a.montant, a.premiere].join('|'), c: c && [c.montant, c.taux, c.duree, c.assurance].join('|'), d4: !!g('58853204'), t: [...document.querySelectorAll('.toast, #toast')].map(e => e.innerText).join(' ') }; });
-  ok(`"Créer" : prêt 01 (tableau ${r.a}) et 03 (${r.c}) créés ; 04 à compléter (${txt(r.t).trim()})`, r.n === 2 && r.a === '30|229754.55|2025-08-15' && r.c === '48000|3.7|204|2.43' && !r.d4);
+  ok(`"Créer" : prêt 01 (tableau ${r.a}) et 03 (${r.c}) créés ; 04 à compléter (${txt(r.t).trim()})`, r.n === 2 && r.a === '30|229754.55|2025-08-15' && r.c === '48000|3.7|204|2.43' && !r.d4 && /1 à compléter/.test(r.t));
+
+  // ---------- 3b. Tableau au nom muet pas encore lu sur l'appareil ("CMII-….pdf" récent, petit) : lu quand même ----------
+  r = await p.evaluate(async () => {
+    PDFS.D_CMII4 = PDFS.D_CMII.map(pg => pg.map(l => l.map(([t, x, dy]) => [String(t).replace('00058853203', '00058853204'), x, dy])));
+    PDFS.D_AUTRE = [[[['Attestation de loyer', 40, 0]], [['rien à voir', 40, 0]]]];
+    DOCS.fichiers.push({ id: 'D_CMII4', titre: 'CMII-c659ffb0-00cc-c103.pdf', type: 'application/pdf', taille: 42976, modif: '2026-12-15T16:45:32Z', chemin: ['02 - GTP Invest'] },
+      { id: 'D_AUTRE', titre: 'CMII-0279b6618d9f.pdf', type: 'application/pdf', taille: 40000, modif: '2026-12-14T16:45:32Z', chemin: ['02 - GTP Invest'] },
+      { id: 'D_VIEUX', titre: 'CMII-aaaaaaaa.pdf', type: 'application/pdf', taille: 40000, modif: '2025-01-14T16:45:32Z', chemin: ['02 - GTP Invest'] });
+    S.prets = S.prets.filter(x => x.num !== '58853204'); LUS = {}; save();
+    creerPretsBanque(); for (let i = 0; i < 40 && /Je lis/.test((document.getElementById('pb-papiers') || {}).textContent || ''); i++) await new Promise(x => setTimeout(x, 100));
+    const L = pretsATrouver(), i4 = L.findIndex(x => x.key === '58853204'), res = { L: L.map(x => x.key).join(','), msg: document.getElementById('pb-papiers').textContent, c4: i4 >= 0 ? document.getElementById('pbc' + i4).textContent : '', lus: JSON.stringify(LUS) };
+    closeOverlay(); return res; });
+  ok(`prêt 04 : "CMII-…" récent pas encore lu → lu et rempli (${r.c4}) ; l'autre "CMII" sans prêt ne gêne pas, le vieux n'est pas téléchargé (${r.lus})`, r.L === '58853204' && /3,7 % sur 17 ans/.test(r.c4) && /D_CMII4/.test(r.lus) && /D_AUTRE/.test(r.lus) && !/D_VIEUX/.test(r.lus));
 
   // ---------- 4. Repli : aucun papier ----------
   r = await p.evaluate(async () => { S.prets = []; DOCS = { etat: 'pret', fichiers: [], dossiers: {} }; S.fichiers = []; LUS = {}; save();

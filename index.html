@@ -5656,7 +5656,7 @@ function creerPretsBanque() {
     <ul class="todo full pb-l">${L.map((x, i) => `<li><label class="chk"><input type="checkbox" name="pb${i}" checked aria-label="Créer ce prêt"></label><div class="tx"><b>Prêt n° ${esc(x.num)}</b>
       <small>${x.montant ? `${eur(x.montant)} reçus le ${fds(x.deblocage)}` : "montant pas dans la banque"} · ${x.mensualite ? `${eur(x.mensualite)} par mois` : ""}${x.mensualite && x.interetsSeuls ? " · " : ""}${x.interetsSeuls ? `${eur(x.interetsSeuls)} d'intérêts seuls par mois${x.differeEnCours ? " (différé en cours)" : ""}` : ""}</small>
       ${champ(x, i)}<small class="pb-calc" id="pbc${i}"></small></div><button type="button" class="small ghost" onclick="closeOverlay();ignorerPretBanque('${x.key}')">Pas un prêt</button></li>`).join("")}</ul>
-    <p class="full note small" id="pb-papiers"></p>
+    <p class="full note small" id="pb-papiers">📄 Je lis tes papiers de prêt…</p>
     <div class="full row"><button type="button" class="small" id="pb-lire" onclick="lirePapiersPret()" hidden>📄 Lire mes papiers de prêt${pap.length ? ` (${pap.length})` : ""}</button><button type="button" class="small ghost" onclick="closeOverlay();importerTableauPret()">📄 Donner le tableau de la banque</button></div>
     <details class="pq full"><summary>Pourquoi ?</summary><p class="note small">L'appli a regroupé les opérations de ta banque par numéro de prêt (déblocage, échéances). Avec le prêt, chaque échéance est séparée toute seule en intérêts (déductibles), assurance (déductible) et capital (pas déductible). "ECH PRET INT" = tu ne paies que les intérêts (différé). La durée, le taux et l'assurance sont écrits sur ton contrat ou ton tableau d'amortissement.</p></details>`,
     d => { let cree = 0, manque = 0, incoh = 0;
@@ -5664,7 +5664,7 @@ function creerPretsBanque() {
         if (!p) { manque++; return; } if (controlePret(x, v, p)) { incoh++; return; } S.prets = S.prets || []; S.prets.push(p); cree++; });
       if (!cree) { toast(incoh ? "Le taux ne colle pas avec la 1re échéance : indique l'assurance (0 s'il n'y en a pas)." : manque ? "Tape la durée ou le taux (sur ton contrat de prêt)." : "Coche au moins un prêt."); return false; }
       view.pretsOuverts = true; PRETS_LUS = {}; const att = manque + incoh;
-      setTimeout(() => { const k = ventilerPretsAuto(`✓ ${cree > 1 ? cree + " prêts créés" : "Prêt créé"}`); if (!k) toastActions(`✓ ${cree > 1 ? cree + " prêts créés" : "Prêt créé"}${att ? ` · ${att} à compléter` : ""}`, att ? [["Compléter", "creerPretsBanque()"]] : [["Voir", "voirEmprunts()"]]); }, 60); },
+      setTimeout(() => { const k = ventilerPretsAuto(`✓ ${cree > 1 ? cree + " prêts créés" : "Prêt créé"}${att ? ` · ${att} à compléter` : ""}`); if (!k) toastActions(`✓ ${cree > 1 ? cree + " prêts créés" : "Prêt créé"}${att ? ` · ${att} à compléter` : ""}`, att ? [["Compléter", "creerPretsBanque()"]] : [["Voir", "voirEmprunts()"]]); }, 60); },
     { ok: `Créer ${n > 1 ? "les " + n + " prêts" : "le prêt"}`, after: f => { const maj = () => { const d = Object.fromEntries(new FormData(f).entries());
       L.forEach((x, i) => { const el = document.getElementById("pbc" + i); if (el) el.innerHTML = resumePret(x, valeursPret(d, i, x), i); }); };
       f.addEventListener("input", ev => { if (ev.target && ev.target.dataset) delete ev.target.dataset.lu; maj(); }); f._majPrets = maj; maj();
@@ -5768,17 +5768,27 @@ async function lirePapiersPret1(auto) {
   const el = () => document.getElementById("pb-papiers"), b = () => document.getElementById("pb-lire");
   const bt = b(); if (bt) { bt.disabled = true; bt.hidden = false; bt.textContent = "Lecture…"; } if (el()) el().textContent = "📄 Je lis tes papiers de prêt…";
   await driveVuCharge();
-  const L = pretsATrouver(), pap = papiersPret().filter(f => !(f.taille > 15e6)).slice(0, 12), lus = [], textes = new Set();
+  const L = pretsATrouver(), pap0 = papiersPret().filter(f => !(f.taille > 15e6)).slice(0, 12), lus = [], textes = new Set();
+  // PDF récents au nom fabriqué par la banque ("CMII-3f2a….pdf"), pas encore lus sur l'appareil : lus aussi (6 au plus)
+  let lu0 = {}; try { lu0 = luContenu(); } catch (e) {}
+  const muets = ((DOCS && DOCS.fichiers) || []).filter(x => /pdf/.test(x.type || "") && /^[a-z]{2,6}[-_][0-9a-f]{6,}[-0-9a-f]*(\.pdf)?$/i.test(String(x.titre || "").trim()) && +x.taille < 3e5
+    && String(x.modif || "") >= iso(addDays(TODAY, -180)) && !(lu0[x.id] && lu0[x.id].x) && !pap0.some(f => f.driveId === x.id || idDriveFichier(f) === x.id))
+    .slice(0, 6).map(x => ({ id: "g:" + x.id, nom: x.titre, driveId: x.id, type: x.type, taille: +x.taille || 0, date: String(x.modif || "").slice(0, 10), bienId: "" }));
+  const pap = pap0.concat(muets);
   for (const f of pap) { try { const { bl, type } = await blobFichier(f); if (!/pdf/.test(type || "")) { lus.push({ f, scan: true }); continue; }
     const lignes = await lignesPdfTexte(bl), cle = lignes.join("|"); if (textes.has(cle)) continue; textes.add(cle); // même papier rangé à deux endroits : lu une fois
     const tab = tableauDepuisLignes(lignes), c = contratPretTexte(lignes.join(" "));
     lus.push({ f, tab, c, vide: lignes.join("").replace(/\s/g, "").length < 100, dig: lignes.join(" ").replace(/\D/g, "") }); } catch (e) { lus.push({ f, err: true }); } }
   let n = 0;
-  const complet = (x, t) => t && t.length && (!x.premiere || t[0].date <= iso(addDays(P(x.premiere), 25)));
+  // échéances de la banque retrouvées dans un tableau (date à 20 jours, montant à 1 €) : un vieux tableau (avant un avenant) n'en retrouve aucune
+  const ops = opsHistorique(), echBq = x => ops.filter(o => o.montant < 0 && numPret(o.libelle) === x.key && /^(int|cap)$/.test(typeOpPret(o)));
+  const accord = (x, t) => echBq(x).filter(o => t.some(e => Math.abs(daysBetween(P(e.date), P(o.date))) <= 20 && Math.abs(totalEch(e) + o.montant) <= 1)).length;
+  const complet = (x, t) => t && t.length && (!x.premiere || t[0].date <= iso(addDays(P(x.premiere), 25))) && (!echBq(x).length || accord(x, t) >= 1);
   const pour = (x, r) => {
-    if (complet(x, r.tab)) return { tableau: r.tab, bienId: r.f.bienId || "", _rang: 3, _n: r.tab.length };
+    if (complet(x, r.tab)) return { tableau: r.tab, bienId: r.f.bienId || "", _rang: 3, _n: accord(x, r.tab) * 1000 + (r.f.date ? +String(r.f.date).replace(/\D/g, "").slice(0, 8) / 1e8 : 0) };
     const v = {}; if (r.c.taux) v.taux = r.c.taux; if (!x.montant && r.c.montant) v.montant = r.c.montant; if (r.f.bienId) v.bienId = r.f.bienId;
-    if (r.tab && r.tab.length) { const fin = r.tab[r.tab.length - 1].date; if (x.premiere && fin > x.premiere) v.duree = nbMois(x.premiere, fin) + 1; v.assurance = r.tab[0].assurance || 0; }
+    if (r.tab && r.tab.length) { if (r.tab[0].date <= iso(addDays(P(x.premiere || "2000-01-01"), 25))) return null; /* tableau qui ne colle pas avec la banque */
+      const fin = r.tab[r.tab.length - 1].date; if (x.premiere && fin > x.premiere) v.duree = nbMois(x.premiere, fin) + 1; v.assurance = r.tab[0].assurance || 0; }
     else if (r.c.duree) v.duree = r.c.duree;
     return v.taux || v.duree ? { ...v, _rang: r.tab && r.tab.length ? 2 : 1, _n: 0 } : null;
   };
@@ -5786,7 +5796,7 @@ async function lirePapiersPret1(auto) {
   L.forEach(x => {
     // 1. le numéro du prêt écrit dans le papier ; 2. sinon le montant (ou la mensualité du tableau), seulement si un seul papier colle ou s'ils disent tous la même chose
     let cand = utiles.filter(r => r.dig && r.dig.includes(x.key));
-    if (!cand.length) cand = utiles.filter(r => !(r.c.key && r.c.key !== x.key) && ((r.tab && r.tab.length && x.mensualite && r.tab.some(e => Math.abs(totalEch(e) - x.mensualite) <= 1)) || (x.montant && r.c.montant && Math.abs(r.c.montant - x.montant) < 1)));
+    if (!cand.length) cand = utiles.filter(r => !(r.c.key && r.c.key !== x.key) && !L.some(y => y.key !== x.key && r.dig && r.dig.includes(y.key)) /* papier d'un autre prêt : jamais */ && ((r.tab && r.tab.length && x.mensualite && r.tab.some(e => Math.abs(totalEch(e) - x.mensualite) <= 1)) || (x.montant && r.c.montant && Math.abs(r.c.montant - x.montant) < 1)));
     const vals = cand.map(r => pour(x, r)).filter(Boolean); if (!vals.length) return;
     const parNum = cand.some(r => r.dig && r.dig.includes(x.key)), haut = Math.max(...vals.map(v => v._rang)), best = vals.filter(v => v._rang === haut).sort((a, b) => b._n - a._n);
     const net = v => { const { _rang, _n, bienId, ...r } = v; return JSON.stringify(r); };

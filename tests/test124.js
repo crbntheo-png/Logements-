@@ -189,7 +189,7 @@ const OUT = __dirname + '/shots124'; fs.mkdirSync(OUT, { recursive: true });
     closeOverlay(); return res;
   });
   ok(`lignesPdfTexte + tableauDepuisLignes : ${r.nT} échéances (1re ${r.t0})`, r.nT === 14 && r.t0 === '2026-11-05|9.6');
-  ok(`"Lire mes papiers de prêt" : ${r.msg} / ${r.calc}`, r.n === 1 && /1 prêt complété/.test(r.msg) && /tableau de la banque lu/.test(r.calc));
+  ok(`"Lire mes papiers de prêt" : ${r.msg} / ${r.calc}`, r.n === 1 && /1 prêt rempli/.test(r.msg) && /tableau de la banque lu/.test(r.calc));
   await p.evaluate(() => importerTableauPret()); await p.waitForTimeout(150);
   await p.setInputFiles('#pret_csv', { name: 'tableau.pdf', mimeType: 'application/pdf', buffer: Buffer.from('%PDF-1.4') }); await p.waitForTimeout(300);
   r = await p.evaluate(() => ({ ap: document.getElementById('pret_apercu').textContent, txt: document.getElementById('pret_txt').value.split('\n').length, sel: (document.querySelector('#mform select[name=pretBq]') || {}).value }));
