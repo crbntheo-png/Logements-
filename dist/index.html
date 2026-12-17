@@ -28,7 +28,7 @@
 <link rel="apple-touch-startup-image" media="(device-width: 810px) and (device-height: 1080px) and (-webkit-device-pixel-ratio: 2) and (orientation: portrait)" href="demarrage-1620x2160.png">
 <link rel="icon" type="image/png" sizes="192x192" href="icon-192.png">
 <script src="supabase.js"></script>
-<script>window.APP_SUPABASE = {"url": "https://bcfcrqmpeyaoovluvhhn.supabase.co", "cle": "sb_publishable_23UtXl16W2EQ61M3In4R8A_wIEDNHDm", "vapid": "", "dropbox": ""}; window.APP_VERSION = {"id": "dd9bf35", "date": "2026-12-16T09:06"};</script>
+<script>window.APP_SUPABASE = {"url": "https://bcfcrqmpeyaoovluvhhn.supabase.co", "cle": "sb_publishable_23UtXl16W2EQ61M3In4R8A_wIEDNHDm", "vapid": "", "dropbox": ""}; window.APP_VERSION = {"id": "ce3893a", "date": "2026-12-17T08:09"};</script>
 
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
@@ -768,7 +768,7 @@ ul.rel .row select { flex: 1; min-width: 140px; }
 .treso { display: grid; gap: 12px; } .treso-g svg { width: 100%; height: auto; max-height: 180px; display: block; } .treso-m { font-size: 10px; fill: var(--muted); }
 .treso-d summary { cursor: pointer; font-weight: 650; } .tbl-scroll { overflow-x: auto; } .treso-t { width: 100%; border-collapse: collapse; font-size: .82rem; font-variant-numeric: tabular-nums; } .treso-t th, .treso-t td { padding: 6px 6px; text-align: right; border-bottom: 1px solid var(--line); white-space: nowrap; } .treso-t th:first-child, .treso-t td:first-child { text-align: left; } .treso-t tr.neg td { color: var(--bad); }
 .loc-page { display: grid; gap: 14px; max-width: 640px; margin: 0 auto; }
-.loc-envoi { display: flex; align-items: center; justify-content: center; min-height: 52px; width: 100%; font-size: 1.05rem; font-weight: 600; border-radius: 14px; cursor: pointer; text-align: center; } .loc-envoi.envoi { opacity: .6; pointer-events: none; }
+.loc-page button.loc-envoi { min-height: 52px; } .loc-envoi { display: flex; align-items: center; justify-content: center; min-height: 52px; width: 100%; font-size: 1.05rem; font-weight: 600; border-radius: 14px; cursor: pointer; text-align: center; } .loc-envoi.envoi { opacity: .6; pointer-events: none; }
 .loc-card { display: grid; gap: 10px; } .loc-t { font-size: 1.5rem; margin: 0; }
 .loc-l { list-style: none; margin: 0; padding: 0; display: grid; } .loc-l li { display: flex; align-items: center; justify-content: space-between; gap: 10px; padding: 10px 0; border-bottom: 1px solid var(--line); } .loc-l li:last-child { border-bottom: 0; }
 .loc-l .tx { display: grid; min-width: 0; } .loc-sans { color: var(--muted); white-space: nowrap; font-size: .8rem; } .loc-l small { color: var(--muted); } .loc-l .iban { word-break: break-all; font-variant-numeric: tabular-nums; }
@@ -2266,20 +2266,39 @@ const estLocalPro = bi => !!bi && /\b(local|commerc|boutique|bureau|cabinet|atel
 const assTxt = b => estPro(b) ? "assurance du local" : "assurance habitation";
 /* Papiers que le propriétaire attend du locataire : une seule règle pour "À faire" et pour l'espace du locataire.
    assurance : loi du 6 juillet 1989, art. 7 g (à la remise des clés puis chaque année à la demande du bailleur).
-   chauffage : entretien annuel de la chaudière gaz, fioul ou bois par l'occupant (code de l'environnement, R224-41-4 et suivants). */
-const NOM_CHAUFFAGE = "Attestation d'entretien du chauffage";
-const papierDepot = d => !d ? "" : d.type === "assurance" ? "assurance" : new RegExp("^" + NOM_CHAUFFAGE).test(d.nom || "") ? "chauffage" : "autre";
+   chauffage : entretien annuel de la chaudière gaz, fioul ou bois par l'occupant (code de l'environnement, R224-41-4 et suivants).
+   ramonage : cheminée ou poêle (case "cheminee" du logement) ou chauffage au bois, au moins une fois par an (code de la santé publique,
+     R1331-14 et suivants, décret 2023-641 ; souvent 2 fois par arrêté préfectoral) ; à la charge du locataire (décret 87-712, annexe).
+     Avec une chaudière gaz/fioul/bois, une seule demande regroupée avec l'entretien du chauffage.
+   vmc : pas d'attestation légale ; rappel annuel à la date anniversaire du bail (entretien des bouches, décret 87-712), sans document. */
+const NOM_CHAUFFAGE = "Attestation d'entretien du chauffage", NOM_RAMONAGE = "Certificat de ramonage", NOM_VMC = "Bouches de VMC nettoyées";
+const papierDepot = d => !d ? "" : d.type === "assurance" ? "assurance" : new RegExp("^" + NOM_CHAUFFAGE).test(d.nom || "") ? "chauffage" : String(d.nom || "").startsWith(NOM_RAMONAGE) ? "ramonage" : String(d.nom || "").startsWith(NOM_VMC) ? "vmc" : "autre";
 const papierFichier = f => f.depotPapier || (f.depotType === "assurance" ? "assurance" : "autre");
 const chauffageAEntretenir = bi => !!bi && !bi.immeuble && /gaz|fioul|bois/.test(sansAccent(bi.chauffage || ""));
+const aRamoner = bi => !!bi && !bi.immeuble && (!!bi.cheminee || /bois/.test(sansAccent(bi.chauffage || "")));
+/* Rappel VMC : à chaque date anniversaire du bail (pas la 1re année), ou dès que la case est cochée si c'est plus tard */
+function vmcCycle(b, bi) {
+  if (!b || !bi || !bi.vmc || bi.immeuble || !isActive(b)) return null;
+  const e = P(b.dateEntree); if (!e) return null;
+  let y = TODAY.getFullYear(), a = new Date(y, e.getMonth(), e.getDate()); if (a > TODAY) { y--; a = new Date(y, e.getMonth(), e.getDate()); }
+  if (y <= e.getFullYear()) return null;
+  const dep = P(bi.vmcDepuis);
+  return { key: "vmc-" + b.id + "-" + y, debut: dep && dep > a ? dep : a };
+}
 function papiersAttendus(b) {
   const L = []; if (!b || !isActive(b)) return L;
   const bi = bien(b.bienId) || {}, recu = p => S.fichiers.some(f => f.parLocataire && !f.vu && f.bailId === b.id && papierFichier(f) === p);
   const fin = P(b.assuranceFin), k = "ass-" + b.id + "-" + (b.assuranceFin || "x"), sansAss = (bi.sansBesoin || []).includes("assurance:" + b.id);
   if (b.typeBail !== "mobilite" && !sansAss && (!fin || fin <= addDays(TODAY, 30)) && !fait(k) && !recu("assurance"))
     L.push({ papier: "assurance", key: k, titre: `Attestation d'${assTxt(b)}`, fin: b.assuranceFin || "" });
-  const kc = "leg-chaud-" + bi.id + "-" + TODAY.getFullYear();
-  if (chauffageAEntretenir(bi) && TODAY.getMonth() >= 8 && !fait(kc) && !recu("chauffage"))
-    L.push({ papier: "chauffage", key: kc, titre: NOM_CHAUFFAGE, bois: /bois/.test(sansAccent(bi.chauffage)) });
+  const kc = "leg-chaud-" + bi.id + "-" + TODAY.getFullYear(), hiver = TODAY.getMonth() >= 8;
+  if (chauffageAEntretenir(bi) && hiver && !fait(kc) && !recu("chauffage")) { const ram = aRamoner(bi);
+    L.push({ papier: "chauffage", key: kc, titre: ram ? NOM_CHAUFFAGE + " et certificat de ramonage" : NOM_CHAUFFAGE, bois: /bois/.test(sansAccent(bi.chauffage)), ramonage: ram }); }
+  const kr = "leg-ram-" + bi.id + "-" + TODAY.getFullYear();
+  if (aRamoner(bi) && !chauffageAEntretenir(bi) && hiver && !fait(kr) && !recu("ramonage"))
+    L.push({ papier: "ramonage", key: kr, titre: NOM_RAMONAGE });
+  const cv = vmcCycle(b, bi);
+  if (cv && !fait(cv.key)) L.push({ papier: "vmc", key: cv.key, titre: "Nettoyer les bouches de VMC", sansDoc: true });
   return L;
 }
 
@@ -2627,7 +2646,7 @@ function taches() {
   depotsAVoir().forEach(f => { const b = bail(f.bailId) || {}, pp = papierFichier(f), qui = esc(nomCourt(b.nom || "Le locataire"));
     if (pp === "assurance") add({ bailId: f.bailId, key: "depv-" + f.id, prio: "urgent", date: P(f.date) || TODAY, t: `🛡️ ${qui} a envoyé son attestation d'assurance`, d: "Depuis son espace locataire. L'IA peut lire la date de fin pour toi.",
       acts: [estProprio() ? ["🤖 Lire la date", `traiterDepot('${f.id}','ia')`, "primary"] : null, ["Voir", `traiterDepot('${f.id}','voir')`], ["C'est bon", `traiterDepot('${f.id}','ok')`]].filter(Boolean) });
-    else add({ bailId: f.bailId, key: "depv-" + f.id, prio: "soon", date: P(f.date) || TODAY, t: pp === "chauffage" ? `🔥 ${qui} a envoyé l'attestation d'entretien du chauffage` : `📎 ${qui} a envoyé un document`, d: "Depuis son espace locataire : reçue, à vérifier.",
+    else add({ bailId: f.bailId, key: "depv-" + f.id, prio: "soon", date: P(f.date) || TODAY, t: pp === "chauffage" ? `🔥 ${qui} a envoyé l'attestation d'entretien du chauffage` : pp === "ramonage" ? `🧹 ${qui} a envoyé le certificat de ramonage` : `📎 ${qui} a envoyé un document`, d: "Depuis son espace locataire : reçue, à vérifier.",
       acts: [["Voir", `traiterDepot('${f.id}','voir')`, "primary"], ["C'est bon", `traiterDepot('${f.id}','ok')`]] }); });
   (SIGD || []).forEach(x => { const b = bail(x.bail_id) || {};
     if (x.statut === "signe") add({ bailId: x.bail_id, key: "sigd-" + x.id, prio: "urgent", date: new Date(x.signe_le), t: `✍️ ${esc(nomCourt(b.nom || x.nom_locataire || "Le locataire"))} a signé « ${esc(x.titre)} »`, d: `À distance, ${ilYa(x.signe_le)}. Range le PDF signé dans le logement.`, acts: [["Voir et ranger le PDF", `ouvrirSigneDistance('${x.id}')`, "primary"]] });
@@ -4390,6 +4409,7 @@ function pageBail(id) {
       <dt>Garant${cq("garant")}</dt><dd>${esc(b.garantNom || "—")}</dd><dt>Assurance jusqu'au</dt><dd>${b.assuranceFin ? fds(b.assuranceFin) : "—"}</dd>
     </dl>${b.notes ? `<p class="note">${nl2br(b.notes)}</p>` : ""}</div>
     ${(b.revisions || []).length ? `<h3 style="margin-top:14px">Révisions et avenants</h3><ul class="note">${b.revisions.map((r, i) => r.type === "avenant" ? `<li>${fm(r.depuis)} : avenant n° ${r.num}, ${eur(r.loyerHC)} + ${eur(r.charges)} de charges <button class="small ghost" onclick="docAvenantOpen('${b.id}',${i})">Avenant</button></li>` : `<li>${fm(r.depuis)} : ${eur(r.loyerHC)} HC (IRL ${esc(r.trimestre)} ${esc(r.irlNouveau)}) <button class="small ghost" onclick="docRevisionOpen('${b.id}',${i})">Courrier</button></li>`).join("")}</ul>` : ""}
+    ${(() => { const k = Object.keys(S.faits || {}).filter(x => x.startsWith("vmc-" + b.id + "-")).sort().pop(); const v = k && String(S.faits[k]); return k ? `<p class="note">💨 Bouches de VMC nettoyées${/^\d{4}-\d\d-\d\d/.test(v) ? " : noté le " + fds(v.slice(0, 10)) : ""}.</p>` : ""; })()}
     ${b.sansTeom && b.typeBail !== "mobilite" ? `<p class="note">🗑️ Ordures ménagères : jamais demandées à ce locataire. <button class="small ghost" onclick="teomJamaisBail('${b.id}',false)">Les lui demander à nouveau</button></p>` : ""}
     ${b.teomMensuel ? `<p class="note">🗑️ Ordures ménagères comprises dans les charges : ${eur(b.teomMensuel.montant)} par mois depuis ${fm(b.teomMensuel.depuis)}.</p>` : ""}
   </div></details>
@@ -6291,12 +6311,14 @@ function editBien(id) {
     ${fld("Diagnostic électricité valable jusqu'au", "diagElecFin", b.diagElecFin, "date")}${fld("Diagnostic gaz valable jusqu'au", "diagGazFin", b.diagGazFin, "date")}
     ${b.immeuble ? "" : fld("Tantièmes dans l'immeuble (facultatif, sert à répartir taxe et prix)", "tantiemes", b.tantiemes, "number", "full")}
     ${sel("Chauffage", "chauffage", b.chauffage || "", [["", "—"], ...ENERGIES])}${sel("Eau chaude", "eauChaude", b.eauChaude || "", [["", "—"], ...ENERGIES])}
+    ${b.immeuble ? "" : `<label class="fl chk full"><input type="checkbox" name="cheminee" ${b.cheminee ? "checked" : ""}> Cheminée ou poêle (bois, granulés)</label><label class="fl chk full"><input type="checkbox" name="vmc" ${b.vmc ? "checked" : ""}> VMC</label>`}
     ${sel("Immeuble", "regimeImm", b.regimeImm || (b.type === "Maison" ? "mono" : ""), [["", "—"], ["copro", "En copropriété"], ["mono", "Monopropriété (un seul propriétaire)"]], "full")}
     ${area("Équipements et annexes (cave, parking, cuisine équipée…) — repris dans le bail", "equipements", b.equipements)}
     ${area("Notes (syndic, compteurs, codes, artisans…)", "notes", b.notes)}</div></details>`,
     d => {
       d.dpeNumero = String(d.dpeNumero || "").toUpperCase().replace(/[^0-9A-Z]/g, "");
       if (d.dpeNumero && d.dpeNumero.length !== 13) { toast("Le numéro du DPE fait 13 caractères (lettres et chiffres)."); const pl = document.querySelector("#mform .plus-infos"); if (pl) pl.open = true; return false; }
+      if ("vmc" in d) { d.cheminee = !!d.cheminee; d.vmc = !!d.vmc; d.vmcDepuis = d.vmc ? (b.vmcDepuis || iso(TODAY)) : ""; } // VMC : date de la case, pour le 1er rappel
       d.nom = String(d.nom || "").trim(); d.immeuble = d.type === TYPE_IMM; if (d.immeuble) d.immeubleId = ""; else if (d.immeubleId === undefined) delete d.immeubleId;
       if (!d.nom) { if (!String(d.adresse || "").trim() && !String(d.ville || "").trim()) { toast("Donne au moins l'adresse ou un nom au logement."); return false; } d.nom = nomAuto(d.type, d.ville, d.adresse); }
       const avantDpe = id ? b.dpe : "", avantMeuble = id ? (b.meuble || "vide") : "", avantAdr = id ? [b.adresse, b.cp, b.ville].join("|") : "";
@@ -7529,7 +7551,7 @@ function donneesPortail(b) {
   const docs = (S.fichiers || []).filter(f => f.bailId === b.id && f.chemin && !f.ancienId && /^(Bail|État des lieux)$/.test(f.cat)).slice(-30).map(f => ({ nom: f.nom, cat: f.cat, date: f.date || "", chemin: f.chemin }));
   return { v: 1, maj: new Date().toISOString(), locataire: b.nom, bailleur: estPerso() ? (S.sci.gerant || S.sci.nom || "") : (S.sci.nom || ""), contact: { tel: S.sci.telephone || "", email: S.sci.email || "" },
     logement: adresseBien(bi), loyer: { hc: +b.loyerHC || 0, charges: +b.charges || 0, jour: +b.jourPaiement || 1 }, iban: S.sci.iban || "",
-    dette, prochain: proch ? { m: proch.m, montant: proch.reste, date: iso(proch.dueDate) } : null, mois, docs, assurance: { fin: b.assuranceFin || "" }, attendus: papiersAttendus(b).map(x => ({ papier: x.papier, titre: x.titre, fin: x.fin || "", bois: !!x.bois })),
+    dette, prochain: proch ? { m: proch.m, montant: proch.reste, date: iso(proch.dueDate) } : null, mois, docs, assurance: { fin: b.assuranceFin || "" }, attendus: papiersAttendus(b).map(x => ({ papier: x.papier, titre: x.titre, fin: x.fin || "", bois: !!x.bois, ...(x.ramonage ? { ramonage: true } : {}) })),
     suivi: Object.fromEntries((bi.travaux || []).filter(t => t.demandeId && t.statut !== "fini").map(t => [String(t.demandeId), { etat: t.statut === "devis" ? "Pris en charge" : t.statut === "encours" ? "En cours" : "Artisan prévu", date: t.statut === "prevu" && t.date ? t.date : "" }])) };
 }
 function planifierPortails() { if (!SB || !ESPACE || LECTURE || !S.baux.some(b => b.portail)) return; clearTimeout(PORTAIL_T); PORTAIL_T = setTimeout(publierPortails, 1500); }
@@ -7649,12 +7671,19 @@ function pageLocataire() {
   // papiers que le propriétaire attend (publiés avec la "photo" ; anciennes photos : d'après la date de fin d'assurance)
   const envoyeLoc = p => (LOC.depots || []).find(x => papierDepot(x) === p && (x.statut === "nouveau" || (D.maj && x.cree_le > D.maj) || Date.now() - new Date(x.cree_le) < 7 * 864e5));
   const att = Array.isArray(D.attendus) ? D.attendus : D.mois && !(D.assurance && D.assurance.fin && P(D.assurance.fin) > addDays(TODAY, 30)) ? [{ papier: "assurance", titre: "Attestation d'assurance habitation", fin: (D.assurance || {}).fin || "" }] : [];
-  const POURQUOI = { assurance: "C'est obligatoire chaque année (loi du 6 juillet 1989, article 7). Une photo nette de l'attestation de votre assureur suffit.", chauffage: "L'entretien annuel de la chaudière est à la charge du locataire. Envoyez l'attestation remise par le chauffagiste." };
-  const attendus = att.map(x => { const dep = envoyeLoc(x.papier);
-    return `<section class="card loc-card ${dep ? "" : "loc-asigner"} loc-attendu" id="att_${esc(x.papier)}"><h2>${x.papier === "chauffage" ? "🔥" : "🛡️"} ${esc(x.titre)}</h2>
-      ${dep ? `<p>✅ Envoyée ${ilYa(dep.cree_le)}. Merci !</p>` : `<p>${x.papier === "assurance" && x.fin ? `Votre propriétaire vous la demande : la vôtre se termine le ${fd(P(x.fin))}.` : "Votre propriétaire vous la demande."}</p>
-      <label class="btn primary loc-envoi" id="loc_att_${esc(x.papier)}">📷 Envoyer mon attestation<input type="file" accept="image/*,application/pdf" hidden onchange="envoyerPapierLocataire('${esc(x.papier)}', this)"></label>
-      <details class="pli-mini"><summary>Pourquoi ?</summary><p class="note">${POURQUOI[x.papier] || ""}</p></details>`}</section>`; }).join("");
+  const POURQUOI = { assurance: "C'est obligatoire chaque année (loi du 6 juillet 1989, article 7). Une photo nette de l'attestation de votre assureur suffit.", chauffage: "L'entretien annuel de la chaudière est à la charge du locataire. Envoyez l'attestation remise par le chauffagiste.",
+    ramonage: "Le ramonage est obligatoire au moins une fois par an et il est à la charge du locataire. Envoyez le certificat remis par le ramoneur.",
+    vmc: "Le nettoyage des bouches d'aération est à la charge du locataire : retirez-les, lavez-les à l'eau savonneuse, remettez-les. Une VMC encrassée laisse l'humidité s'installer." };
+  const ICONE = { assurance: "🛡️", chauffage: "🔥", ramonage: "🧹", vmc: "💨" };
+  const attendus = att.map(x => { const dep = envoyeLoc(x.papier), sp = esc(x.papier), deux = x.papier === "chauffage" && x.ramonage;
+    if (x.papier === "vmc") return `<section class="card loc-card ${dep ? "" : "loc-asigner"} loc-attendu" id="att_vmc"><h2>💨 ${esc(x.titre)}</h2>
+      ${dep ? `<p>✅ C'est noté ${ilYa(dep.cree_le)}. Merci !</p>` : `<p>Une fois par an : cuisine, salle de bain et WC.</p>
+      <button type="button" class="primary loc-envoi" id="loc_att_vmc" onclick="faitLocataire('vmc', this)">👍 C'est fait</button>
+      <details class="pli-mini"><summary>Pourquoi ?</summary><p class="note">${POURQUOI.vmc}</p></details>`}</section>`;
+    return `<section class="card loc-card ${dep ? "" : "loc-asigner"} loc-attendu" id="att_${sp}"><h2>${ICONE[x.papier] || "📄"} ${esc(x.titre)}</h2>
+      ${dep ? `<p>✅ ${x.papier === "ramonage" ? "Envoyé" : deux ? "Envoyées" : "Envoyée"} ${ilYa(dep.cree_le)}. Merci !</p>` : `<p>${x.papier === "assurance" && x.fin ? `Votre propriétaire vous la demande : la vôtre se termine le ${fd(P(x.fin))}.` : deux ? "Votre propriétaire vous les demande (une photo de chaque)." : x.papier === "ramonage" ? "Votre propriétaire vous le demande." : "Votre propriétaire vous la demande."}</p>
+      <label class="btn primary loc-envoi" id="loc_att_${sp}">${x.papier === "ramonage" ? "📷 Envoyer mon certificat de ramonage" : deux ? "📷 Envoyer mes attestations" : "📷 Envoyer mon attestation"}<input type="file" accept="image/*,application/pdf" ${deux ? "multiple " : ""}hidden onchange="envoyerPapierLocataire('${sp}', this)"></label>
+      <details class="pli-mini"><summary>Pourquoi ?</summary><p class="note">${deux ? POURQUOI.chauffage + " " + POURQUOI.ramonage : POURQUOI[x.papier] || ""}</p></details>`}</section>`; }).join("");
   return `<div class="loc-page">${attendus}
     <section class="card loc-card"><p class="note">Bonjour ${esc(nomCourt(D.locataire || ""))}</p><h1 class="loc-t">Mon logement</h1><p>${esc(D.logement || "")}</p><p class="note">Propriétaire : ${esc(D.bailleur || "")}${D.contact && D.contact.tel ? ` · <a href="tel:${esc(D.contact.tel)}">${esc(D.contact.tel)}</a>` : ""}${D.contact && D.contact.email ? ` · <a href="mailto:${esc(D.contact.email)}">${esc(D.contact.email)}</a>` : ""}</p></section>
     <section class="card loc-card">${situ}
@@ -10772,25 +10801,39 @@ async function ouvrirSigneDistance(id) {
 }
 /* ---- Papiers envoyés par le locataire depuis son espace (attestation d'assurance, entretien du chauffage) ---- */
 async function envoyerPapierLocataire(papier, inp) {
-  const x = inp && inp.files[0]; if (!x) return; const lab = inp.closest("label"); if (lab) { lab.classList.add("envoi"); lab.firstChild.textContent = "Envoi…"; }
+  const fs = inp ? [...inp.files].slice(0, 3) : []; if (!fs.length) return; const lab = inp.closest("label"); if (lab) { lab.classList.add("envoi"); lab.firstChild.textContent = "Envoi…"; }
+  const NOMS = { chauffage: NOM_CHAUFFAGE, ramonage: NOM_RAMONAGE };
   try {
-    let data; if (x.type === "application/pdf") { if (x.size > 6e6) throw new Error("PDF trop lourd : prenez plutôt une photo de l'attestation."); data = await lireFichierDataUrl(x); } else data = await photoReduite(x);
-    await appelLocataire(papier === "assurance" ? { action: "deposer", type: "assurance", nom: x.name, data } : { action: "deposer", type: "autre", nom: `${papier === "chauffage" ? NOM_CHAUFFAGE : "Document"} (${x.name})`.slice(0, 120), data });
-    const j = await appelLocataire({ action: "voir" }); LOC = { etat: "ok", ...j }; render(); toast("✓ Envoyée : votre propriétaire est prévenu");
+    for (const x of fs) {
+      let data; if (x.type === "application/pdf") { if (x.size > 6e6) throw new Error("PDF trop lourd : prenez plutôt une photo de l'attestation."); data = await lireFichierDataUrl(x); } else data = await photoReduite(x);
+      await appelLocataire(papier === "assurance" ? { action: "deposer", type: "assurance", nom: x.name, data } : { action: "deposer", type: "autre", nom: `${NOMS[papier] || "Document"} (${x.name})`.slice(0, 120), data });
+    }
+    const j = await appelLocataire({ action: "voir" }); LOC = { etat: "ok", ...j }; render(); toast(fs.length > 1 ? "✓ Envoyées : votre propriétaire est prévenu" : "✓ Envoyée : votre propriétaire est prévenu");
+  } catch (e) { toast(e.message); render(); }
+}
+/* VMC : le locataire touche "C'est fait" (sans document) ; le serveur le note sur son bail seulement (action "fait") */
+async function faitLocataire(quoi, bt) {
+  if (bt) { bt.disabled = true; bt.textContent = "Envoi…"; }
+  try {
+    const r = await appelLocataire({ action: "fait", quoi });
+    if (!r || !r.fait) throw new Error("Pas encore possible : réessayez dans quelques jours.");
+    const j = await appelLocataire({ action: "voir" }); LOC = { etat: "ok", ...j }; render(); toast("✓ C'est noté, merci !");
   } catch (e) { toast(e.message); render(); }
 }
 /* Côté propriétaire : les dépôts arrivent dans les documents du bail ; À faire passe la demande en "reçue, à vérifier" */
 function rangerDepot(d) {
   const b = bail(d.bail_id); if (!b) return false; if (S.fichiers.some(f => f.depotId === d.id)) return true;
-  const pp = papierDepot(d), quoi = pp === "assurance" ? "Attestation d'assurance envoyée" : pp === "chauffage" ? "Attestation d'entretien du chauffage envoyée" : "Document envoyé";
-  S.fichiers.push({ id: uid(), bienId: b.bienId, bailId: b.id, cat: "Locataire (pièces, garant…)", nom: `${quoi} par ${nomCourt(b.nom)} (${fds(d.cree_le.slice(0, 10))})`, chemin: d.chemin, type: d.mime || "", date: d.cree_le.slice(0, 10), depotId: d.id, depotType: d.type, ...(pp === "chauffage" ? { depotPapier: pp } : {}), parLocataire: true });
+  const pp = papierDepot(d);
+  if (pp === "vmc") { const c = vmcCycle(b, bien(b.bienId)); if (c && !fait(c.key)) { S.faits[c.key] = d.cree_le.slice(0, 10); return "note"; } return true; } // pas de document : juste noté
+  const quoi = pp === "assurance" ? "Attestation d'assurance envoyée" : pp === "chauffage" ? "Attestation d'entretien du chauffage envoyée" : pp === "ramonage" ? "Certificat de ramonage envoyé" : "Document envoyé";
+  S.fichiers.push({ id: uid(), bienId: b.bienId, bailId: b.id, cat: "Locataire (pièces, garant…)", nom: `${quoi} par ${nomCourt(b.nom)} (${fds(d.cree_le.slice(0, 10))})`, chemin: d.chemin, type: d.mime || "", date: d.cree_le.slice(0, 10), depotId: d.id, depotType: d.type, ...(pp === "chauffage" || pp === "ramonage" ? { depotPapier: pp } : {}), parLocataire: true });
   return true;
 }
 async function chargerDepots() {
   if (!SB || !ESPACE || LECTURE) return; const id = ESPACE;
   const r = await SB.from("depots_locataire").select("*").eq("espace_id", id).eq("statut", "nouveau").order("cree_le").limit(50);
   if (ESPACE !== id || r.error || !(r.data || []).length) return; let n = 0;
-  for (const d of r.data) { const avant = S.fichiers.length; if (!rangerDepot(d)) continue; if (S.fichiers.length > avant) n++;
+  for (const d of r.data) { const avant = S.fichiers.length, ok = rangerDepot(d); if (!ok) continue; if (ok === "note" || S.fichiers.length > avant) n++;
     await SB.from("depots_locataire").update({ statut: "traite" }).eq("id", d.id); }
   if (n) { save(); render(); }
 }
@@ -10799,15 +10842,18 @@ function traiterDepot(fid, quoi) {
   const f = S.fichiers.find(x => x.id === fid); if (!f) return;
   if (quoi === "voir") { ouvrirDocument(fid); return; }
   const pp = papierFichier(f), b = bail(f.bailId);
-  f.vu = true; if (quoi === "ok" && pp === "chauffage" && b) S.faits["leg-chaud-" + b.bienId + "-" + TODAY.getFullYear()] = iso(TODAY);
+  f.vu = true; if (quoi === "ok" && (pp === "chauffage" || pp === "ramonage") && b) S.faits[(pp === "chauffage" ? "leg-chaud-" : "leg-ram-") + b.bienId + "-" + TODAY.getFullYear()] = iso(TODAY);
   save(); render();
   if (quoi === "ia") lireDocIA({ fichier: fid }); else if (quoi === "ok" && pp === "assurance") assuranceRecue(f.bailId, true);
 }
 const demanderAssuranceEspace = bailId => demanderPapierEspace(bailId, "assurance");
 function demanderPapierEspace(bailId, papier) {
   const b = bail(bailId); if (!b) return;
-  const quoi = papier === "chauffage" ? "l'attestation d'entretien de votre chaudière de cette année" : "votre attestation d'assurance habitation de cette année";
-  const go = () => partagerTexte(papier === "chauffage" ? "Attestation d'entretien du chauffage" : "Attestation d'assurance habitation", `Bonjour ${nomCourt(b.nom).split(" ")[0]},\n\nPouvez-vous m'envoyer ${quoi} ? Le plus simple : une photo depuis votre espace locataire, avec le bouton en haut de la page :\n\n${LIEN_PORTAIL(b.portail)}\n\nMerci !`, b.telephone, b.email);
+  const Q = { chauffage: ["Attestation d'entretien du chauffage", "Pouvez-vous m'envoyer l'attestation d'entretien de votre chaudière de cette année" + (papiersAttendus(b).some(x => x.ramonage) ? ", et le certificat de ramonage" : "") + " ?"],
+    ramonage: ["Certificat de ramonage", "Pouvez-vous m'envoyer le certificat de ramonage de la cheminée ou du poêle de cette année ?"],
+    vmc: ["Bouches de VMC", "Petit rappel : pensez à nettoyer les bouches de VMC (une fois par an), puis touchez \"C'est fait\"."],
+    assurance: ["Attestation d'assurance habitation", "Pouvez-vous m'envoyer votre attestation d'assurance habitation de cette année ?"] }, q = Q[papier] || Q.assurance;
+  const go = () => partagerTexte(q[0], `Bonjour ${nomCourt(b.nom).split(" ")[0]},\n\n${q[1]} ${papier === "vmc" ? "C'est" : "Le plus simple : une photo depuis votre espace locataire, avec le bouton"} en haut de la page${papier === "vmc" ? " de votre espace locataire" : ""} :\n\n${LIEN_PORTAIL(b.portail)}\n\nMerci !`, b.telephone, b.email);
   if (b.portail) { go(); return; }
   (async () => { const jeton = b64url(crypto.getRandomValues(new Uint8Array(32))), h = await sha256hex(jeton);
     await SB.from("portails_locataire").delete().eq("espace_id", ESPACE).eq("bail_id", b.id);
@@ -11127,8 +11173,13 @@ function tachesLegales(add, y) {
     if (bi.immeuble) { if (!sansPno && !bi.pnoEcheance && !fait("leg-pno-" + bi.id)) add({ key: "leg-pno-" + bi.id, prio: "info", date: TODAY, done: true, t: `${esc(bi.nom)} : assurance de l'immeuble (PNO)`, d: "Note sa date d'échéance : l'appli te préviendra 4 mois avant.", acts: [["Noter", `editBien('${bi.id}')`]] }); return; }
     if (!sansPno && !bi.pnoEcheance && !(immeubleDe(bi) && immeubleDe(bi).pnoEcheance) && !fait("leg-pno-" + bi.id)) add({ key: "leg-pno-" + bi.id, prio: "info", date: TODAY, done: true, t: `${esc(bi.nom)} : assurance propriétaire (PNO)`, d: `${cq("pno")} Obligatoire en copropriété, conseillée partout. Indique sa date d'échéance dans la fiche du bien pour être prévenu.`, acts: [["Indiquer", `editBien('${bi.id}')`]] });
     if (!fait("leg-daaf-" + bi.id)) add({ key: "leg-daaf-" + bi.id, prio: "info", date: TODAY, done: true, t: `${esc(bi.nom)} : détecteur de fumée`, d: "Obligatoire dans chaque logement, installé par le propriétaire (le locataire l'entretient). À vérifier à chaque arrivée.", acts: [] });
-    if (occupe && /gaz|fioul|bois/.test(ch) && TODAY.getMonth() >= 8 && !fait("leg-chaud-" + bi.id + "-" + y)) { const bc = S.baux.find(b => b.bienId === bi.id && papiersAttendus(b).some(x => x.papier === "chauffage")), recu = !bc && S.baux.some(b => b.bienId === bi.id && isActive(b));
-      if (!recu) add({ ...(bc ? { bailId: bc.id } : {}), key: "leg-chaud-" + bi.id + "-" + y, prio: "info", date: new Date(y, 9, 1), done: true, t: `${esc(bi.nom)} : entretien annuel du chauffage`, d: `Chaudière gaz ou fioul : entretien chaque année${/bois/.test(ch) ? ", et ramonage (2 fois par an pour le bois)" : ""}, à la charge du locataire. Demande-lui l'attestation avant l'hiver.`, acts: bc && SB ? [["📲 Lui demander (son espace)", `demanderPapierEspace('${bc.id}','chauffage')`, "primary"]] : [] }); }
+    if (occupe && /gaz|fioul|bois/.test(ch) && TODAY.getMonth() >= 8 && !fait("leg-chaud-" + bi.id + "-" + y)) { const bc = S.baux.find(b => b.bienId === bi.id && papiersAttendus(b).some(x => x.papier === "chauffage")), recu = !bc && S.baux.some(b => b.bienId === bi.id && isActive(b)), ram = aRamoner(bi);
+      if (!recu) add({ ...(bc ? { bailId: bc.id } : {}), key: "leg-chaud-" + bi.id + "-" + y, prio: "info", date: new Date(y, 9, 1), done: true, t: `${esc(bi.nom)} : entretien annuel du chauffage${ram ? " et ramonage" : ""}`, d: `Chaudière : entretien chaque année${ram ? ", et ramonage de la cheminée ou du poêle (1 ou 2 fois par an selon le département)" : ""}, à la charge du locataire. Demande-lui l'attestation avant l'hiver.`, acts: bc && SB ? [["📲 Lui demander (son espace)", `demanderPapierEspace('${bc.id}','chauffage')`, "primary"]] : [] }); }
+    if (occupe && aRamoner(bi) && !chauffageAEntretenir(bi) && TODAY.getMonth() >= 8 && !fait("leg-ram-" + bi.id + "-" + y)) { const bc = S.baux.find(b => b.bienId === bi.id && papiersAttendus(b).some(x => x.papier === "ramonage")), recu = !bc && S.baux.some(b => b.bienId === bi.id && isActive(b));
+      if (!recu) add({ ...(bc ? { bailId: bc.id } : {}), key: "leg-ram-" + bi.id + "-" + y, prio: "info", date: new Date(y, 9, 1), done: true, t: `${esc(bi.nom)} : ramonage de la cheminée ou du poêle`, d: "Au moins une fois par an, à la charge du locataire. Demande-lui le certificat du ramoneur avant l'hiver.", acts: bc && SB ? [["📲 Lui demander (son espace)", `demanderPapierEspace('${bc.id}','ramonage')`, "primary"]] : [] }); }
+    // VMC : rien d'insistant, une info seulement si le locataire n'a pas touché "C'est fait" 30 jours après le rappel
+    S.baux.filter(b => b.bienId === bi.id).forEach(b => { const c = vmcCycle(b, bi); if (!c || fait(c.key) || addDays(c.debut, 30) > TODAY) return;
+      add({ bailId: b.id, key: c.key, prio: "info", date: addDays(c.debut, 30), done: true, t: `${esc(bi.nom)} : bouches de VMC pas encore nettoyées`, d: `${esc(nomCourt(b.nom))} n'a pas encore touché "C'est fait" dans son espace (rappel annuel).`, acts: SB ? [["📲 Lui rappeler (son espace)", `demanderPapierEspace('${b.id}','vmc')`]] : [] }); });
     if (occupe && encadre(bi) && !fait("leg-enc-" + bi.id)) add({ key: "leg-enc-" + bi.id, prio: "info", date: TODAY, done: true, t: `${esc(bi.nom)} : encadrement des loyers`, d: `${cq("encadrement")} ${esc(bi.ville)} plafonne les loyers. Vérifie que le loyer ne dépasse pas le loyer de référence majoré, et qu'il est écrit dans le bail.`, acts: [] });
   });
 }

@@ -1,5 +1,6 @@
 // Espace locataire : le locataire ouvre son lien privé (https://sci-gestion-locative.com/#locataire=JETON), sans compte.
-// Actions : "voir" (ses infos publiées par le propriétaire, ses documents, ses demandes) et "signaler" (un problème, avec photo).
+// Actions : "voir" (ses infos publiées par le propriétaire, ses documents, ses demandes), "signaler" (un problème, avec photo),
+// "deposer" (un papier), "fait" (entretien fait sans document : bouches de VMC) et "signer".
 // Le jeton n'est jamais gardé en clair : seule son empreinte SHA-256 est en base. Le locataire ne voit rien d'autre de l'espace.
 import { createClient } from "npm:@supabase/supabase-js@2.45.4";
 
@@ -55,6 +56,19 @@ Deno.serve(async (req) => {
     if (error) return rep({ erreur: "Envoi impossible, réessayez dans un moment." }, 500);
     try { await fetch(url + "/functions/v1/notifier", { method: "POST", headers: { "Content-Type": "application/json", "x-cle-cron": Deno.env.get("CLE_CRON_NOTIFIER") || "" }, body: JSON.stringify({ depot: d.id }) }); } catch (_) { /* envoyé quand même */ }
     return rep({ ok: true });
+  }
+
+  if (c.action === "fait") {
+    // le locataire indique un entretien fait, sans document (bouches de VMC nettoyées) : noté sur SON bail seulement, sans prévenir le propriétaire
+    if (c.quoi !== "vmc") return rep({ erreur: "Demande inconnue." }, 400);
+    const nom = "Bouches de VMC nettoyées";
+    const { count: deja } = await admin.from("depots_locataire").select("id", { count: "exact", head: true }).eq("espace_id", p.espace_id).eq("bail_id", p.bail_id).eq("nom", nom).gte("cree_le", new Date(Date.now() - 30 * 864e5).toISOString());
+    if ((deja || 0) > 0) return rep({ ok: true, fait: true });
+    const { count } = await admin.from("depots_locataire").select("id", { count: "exact", head: true }).eq("espace_id", p.espace_id).eq("bail_id", p.bail_id).gte("cree_le", new Date(Date.now() - 864e5).toISOString());
+    if ((count || 0) >= 10) return rep({ erreur: "Trop d'envois aujourd'hui : réessayez demain." }, 429);
+    const { error } = await admin.from("depots_locataire").insert({ espace_id: p.espace_id, bail_id: p.bail_id, type: "autre", nom, chemin: "" });
+    if (error) return rep({ erreur: "Impossible pour le moment, réessayez dans un moment." }, 500);
+    return rep({ ok: true, fait: true });
   }
 
   if (c.action === "signer") {
