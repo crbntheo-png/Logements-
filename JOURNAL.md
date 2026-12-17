@@ -86,6 +86,12 @@ Payant, seulement si les demandes d'intégration le justifient : Bridge/Powens (
 
 ## Historique
 
+### 17/12/2026 (suite) : détection automatique VMC / cheminée / chauffage (en ligne)
+- Demande de Théo : ne plus cocher à la main. Expert loyers : `equipDepuisTexte` / `detecterEquipements` lisent le texte PDF (sans IA) des papiers rangés sur le logement (DPE / audit, synthèse, état des lieux, bail), 15 s après la lecture du Drive, 8 papiers max par passage, jamais relus ; `saveAuto()` ; seulement les champs jamais touchés à la main (`equipMain`) ; message "🔎 Trouvé dans …" avec Voir / Annuler. Partie travaux / recommandations ignorée (`sansTravaux`), ventilation naturelle, hors service / condamnée / non fonctionnel, chauffage collectif vs "(système individuel)".
+- 3 passages de relecture (faux positifs, erreurs passagères notées "x", chaudière individuelle en immeuble) : OK. test130 (27 OK), test129, test128, test5 ; avant_apres sans différence (ne lit pas le Drive).
+- GTP (vrais PDF, lecture seule) : Agon 3e VMC ; Agon RDC D/G rien (scans) ; Beauchamps 41 chauffage électrique, VMC "non fonctionnel" → pas cochée ; Beauchamps 43 VMC, poêle "hors service" → pas coché.
+- Restes (relecteur, sans effet locataire) : `blobFichier` dit toujours "Document introuvable" (un papier rangé peut être noté "x" à tort) ; `fnPartage` : fichier effacé sans "(404)" réessayé chaque jour. Pas vérifié dans le vrai navigateur connecté au Drive.
+
 ### 17/12/2026 : ramonage (cheminée / poêle) et VMC (en ligne)
 - Demande de Gaby relayée par Théo. Expert loyers : cases "Cheminée ou poêle" et "VMC" sur la fiche du logement ; certificat de ramonage demandé de septembre à décembre dans l'espace locataire (regroupé avec l'entretien chaudière) ; VMC : rappel à la date anniversaire du bail, "👍 C'est fait" sans document (nouvelle action serveur locataire `fait`, déployée v9), tâche info propriétaire après 30 jours. Sources : service-public F32437, CSP R1331-14 (décret 2023-641), décret 87-712. chargerDepots passe en saveAuto(). test129 (27 OK), test128, test77, test121, test5 OK ; avant_apres : aucune différence. Relecteur OK.
 - Réponse à Gaby : le rappel annuel (révision IRL à la date anniversaire, attestation d'assurance redemandée 30 j avant la fin) existait déjà.
