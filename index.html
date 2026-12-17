@@ -7826,7 +7826,7 @@ const EQ_NON_APRES = /^\W{0,3}(?:n[ée]ant|non\b|absente?|aucune?|sans\b|pas de)
 const EQ_ETAT = /\b(bon|tr[eè]s bon|moyen|mauvais|usag[ée]|neuf|propre|fonctionne\w*|tbe|be|eu|ok|[ée]tat d.usage)\b/gi;
 /* Retire d'un DPE / audit les parties conseils, travaux, scénarios ("Recommandations d'amélioration", "Travaux à envisager", "Pack",
    "Après travaux"…) jusqu'à la partie suivante qui décrit le logement (vue d'ensemble, fiche technique, annexes, constatations) */
-const EQ_DEB_TRAVAUX = /recommandations?(?! d.usage| de gestion)\b|pr[ée]conisations?|travaux (?:essentiels|[àa] envisager|[àa] r[ée]aliser|recommand[ée]s|propos[ée]s)|\bpack(?:s)? (?:de )?travaux|\bpack\s*[❶❷12]|sc[ée]narios?\b|apr[eè]s travaux|[ée]volution de la performance/gi;
+const EQ_DEB_TRAVAUX = /recommandations? (?:d.am[ée]lioration|de travaux)|pr[ée]conisations? (?:de travaux|d.am[ée]lioration)|travaux (?:essentiels|[àa] envisager|[àa] r[ée]aliser|recommand[ée]s|propos[ée]s)|\bpack(?:s)? (?:de )?travaux|\bpack\s*[❶❷12]|sc[ée]narios?\b|apr[eè]s travaux|[ée]volution de la performance/gi;
 const EQ_FIN_TRAVAUX = /fiche technique|\bannexes?\b|descriptif d[ée]taill[ée]|vue d.ensemble|constatations diverses|donn[ée]e d.entr[ée]e|[ée]tat (?:initial|actuel)/gi;
 function sansTravaux(T) {
   let out = "", i = 0;
@@ -7883,9 +7883,11 @@ function equipDepuisTexte(txt, kind, audit) {
     const ligne = /\bchauffage\s+([ÉE]lectrique|Gaz naturel|Gaz|GPL|Propane|Fioul(?: domestique)?|Bois\b[^0-9]{0,25}?|R[ée]seau de chaleur)\s+\d/i.exec(T);
     const desc = /\bChauffage\s+((?:(?!\(syst[eè]me).){0,220})\(syst[eè]me (individuel|collectif)\)/i.exec(T) || /type g[ée]n[ée]rateur\s+(?:observ[ée] \/ mesur[ée]\s+)?([^.]{0,120})/i.exec(T);
     const d = sansAccent(desc ? desc[1] : ""), e = sansAccent(ligne ? ligne[1] : "");
-    const coll = /(?:chaudi[eè]re|g[ée]n[ée]rateur|chauffage|installation)[^.]{0,60}collecti|collecti\w*[^.]{0,30}(?:chaudi|chauffage|g[ée]n[ée]rateur)/i.test(T);
-    if (desc && desc[2] === "collectif" || /reseau de chaleur/.test(e) || coll) r.chauffage = e || coll ? "Collectif" : "";
-    else if (/gaz|gpl|propane|fioul/.test(e) && /collecti/i.test(T)) r.chauffage = ""; // un doute (immeuble collectif, VMC gaz) : rien plutôt qu'une chaudière à entretenir
+    // "(système individuel)" écrit : on le croit ; "immeuble / bâtiment collectif" ne dit rien du chauffage
+    const indiv = desc && desc[2] === "individuel" || /chaudi[eè]re individuelle|syst[eè]me individuel|chauffage individuel/i.test(T);
+    const coll = /(?:chaudi[eè]re|g[ée]n[ée]rateur)[^.(]{0,40}collecti|chauffage collectif|syst[eè]me collectif|collectives? (?:gaz|fioul)/i.test(T);
+    if (desc && desc[2] === "collectif" || /reseau de chaleur/.test(e) || coll && !indiv) r.chauffage = "Collectif";
+    else if (!indiv && /gaz|gpl|propane|fioul/.test(e) && /collecti/i.test(T)) r.chauffage = ""; // un doute (VMC gaz, immeuble collectif) : rien plutôt qu'une chaudière à entretenir
     else if (/electrique/.test(e) && /\bpac\b|pompe a chaleur/.test(d)) r.chauffage = "Pompe à chaleur";
     else if (/electrique/.test(e)) r.chauffage = "Individuel électrique";
     else if (/gaz|gpl|propane/.test(e)) r.chauffage = "Individuel gaz";
@@ -7939,10 +7941,11 @@ async function detecterEquipements(max = 8) {
         try { const { bl, type } = await blobFichier(x.f); n++;
           if (!/pdf/.test(type || "")) { lus[x.k] = "x"; continue; }
           r = equipDepuisTexte(await texteToutPdf(bl), x.g, /audit/i.test(x.f.nom || "")); }
-        catch (e) { // Drive pas branché ou hors ligne : on réessaiera ; ce fichier-là refusé ou effacé : noté, il ne bloque plus les autres
-          const drive = !x.f.chemin, branche = drive ? (DRIVEG.etat === "oui" || racinesPartagees().length > 0) : !!SB;
-          if (!branche || navigator.onLine === false) { arret = true; break; }
-          lus[x.k] = "x"; continue; }
+        catch (e) { // seulement "ce fichier n'existe plus / est refusé" (Google 403 ou 404, pas de fichier) : noté, il ne bloque plus les autres ;
+          // tout le reste (jeton expiré, trop de demandes, serveur en panne, pdf.js pas chargé, Drive débranché, hors ligne) : on réessaiera
+          const msg = String(e && e.message || e), drive = !x.f.chemin, branche = drive ? (DRIVEG.etat === "oui" || racinesPartagees().length > 0) : !!SB;
+          if (branche && navigator.onLine !== false && (/\((?:403|404)\)/.test(msg) || /n'a pas de fichier|introuvable/i.test(msg))) { lus[x.k] = "x"; continue; }
+          arret = true; break; }
         lus[x.k] = r.dpe ? "dpe" : "lu";
         const src = { nom: x.f.nom || "document", qui: nomEquipSrc(x.g, x.f) };
         if (r.vmc && !R.vmc) R.vmc = src; if (r.vmcNon && !R.vmcNon) R.vmcNon = src;

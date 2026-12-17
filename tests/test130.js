@@ -128,6 +128,20 @@ let ok = 0, ko = 0; const t = (c, m) => { c ? ok++ : ko++; console.log((c ? 'OK 
   t(r7.b10 && r7.x10 === 'x', 'fichier effacé noté "x", l\'état des lieux du même logement lu quand même');
   t(!r7.debr && r7.debrVmc, 'Drive débranché : passage arrêté, rien noté comme lu');
   t(!r7.dec && /VMC hors service : case décochée/.test(r7.toast) && /Annuler/.test(r7.toast) && r7.annule, 'VMC décochée par l\'appli : message avec Annuler (et Annuler la recoche) : ' + r7.toast);
+  // 8. 2e relecture : chaudière individuelle en immeuble collectif ; erreur passagère (jeton expiré) : rien noté, réessayé
+  const r8 = await p.evaluate(async () => {
+    Object.assign(PDFS, {
+      DPE_GAZI_00000000000015: 'Diagnostic de performance énergétique ADEME Chauffage Chaudière individuelle gaz condensation (système individuel) chauffage Gaz naturel 9 000 Immeuble collectif',
+      DPE_ELEC_00000000000016: 'Diagnostic de performance énergétique ADEME Chauffage : convecteurs électriques (système individuel) Bâtiment collectif chauffage Électrique 3 200' });
+    const a = (id, nom) => ({ id, nom, adresse: id + ' rue des Pins', cp: '35000', ville: 'Rennes' });
+    S.biens.push(a('b11', 'Gaz individuel'), a('b12', 'Élec en collectif'), a('b13', 'Jeton expiré'));
+    const fi = (id, bienId, nom) => ({ id: 'f-' + id, bienId, cat: 'Diagnostics (DPE…)', nom, url: `https://drive.google.com/file/d/${id}/view`, date: '2026-11-10' });
+    S.fichiers.push(fi('DPE_GAZI_00000000000015', 'b11', 'DPE 11'), fi('DPE_ELEC_00000000000016', 'b12', 'DPE 12'), fi('JETON_000000000000000017', 'b13', 'DPE 13'));
+    const prev = blobDrive; blobDrive = async x => { if (x.id === 'JETON_000000000000000017') throw new Error('Google Drive refuse ce fichier (401)'); return prev(x); };
+    save(); await detecterEquipements(); blobDrive = prev;
+    return { g: bien('b11').chauffage, e: bien('b12').chauffage, j: 'JETON_000000000000000017' in (bien('b13').equipLus || {}), reste: docsEquipALire(bien('b13')).length }; });
+  t(r8.g === 'Individuel gaz' && r8.e === 'Individuel électrique', '"(système individuel)" en immeuble / bâtiment collectif : chauffage individuel ' + JSON.stringify(r8));
+  t(!r8.j && r8.reste === 1, 'erreur passagère (401) : papier pas noté, relu au passage suivant');
   t(!errs.length, 'aucune erreur JS ' + JSON.stringify(errs));
   console.log(`\n${ok} OK, ${ko} KO`); await b.close(); process.exit(ko ? 1 : 0);
 })();
