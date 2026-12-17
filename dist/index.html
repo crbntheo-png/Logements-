@@ -28,7 +28,7 @@
 <link rel="apple-touch-startup-image" media="(device-width: 810px) and (device-height: 1080px) and (-webkit-device-pixel-ratio: 2) and (orientation: portrait)" href="demarrage-1620x2160.png">
 <link rel="icon" type="image/png" sizes="192x192" href="icon-192.png">
 <script src="supabase.js"></script>
-<script>window.APP_SUPABASE = {"url": "https://bcfcrqmpeyaoovluvhhn.supabase.co", "cle": "sb_publishable_23UtXl16W2EQ61M3In4R8A_wIEDNHDm", "vapid": "", "dropbox": ""}; window.APP_VERSION = {"id": "b4cb049", "date": "2026-12-17T08:17"};</script>
+<script>window.APP_SUPABASE = {"url": "https://bcfcrqmpeyaoovluvhhn.supabase.co", "cle": "sb_publishable_23UtXl16W2EQ61M3In4R8A_wIEDNHDm", "vapid": "", "dropbox": ""}; window.APP_VERSION = {"id": "bd3fad1", "date": "2026-12-17T12:39"};</script>
 
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
@@ -99,6 +99,7 @@ header.top { position: sticky; top: env(safe-area-inset-top, 0px); z-index: 30; 
 .brand-t { display: flex; flex-direction: column; min-width: 0; line-height: 1.15; }
 .brand-t b { font-weight: 800; font-size: 1rem; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; letter-spacing: -.01em; }
 .brand-t small { color: var(--muted); font-size: .72rem; font-weight: 600; display: flex; align-items: center; gap: 5px; }
+small.trouve { color: var(--muted); font-weight: 400; font-size: .78rem; }
 .brand-t small i { width: 7px; height: 7px; border-radius: 50%; background: var(--ok); display: inline-block; }
 nav.tabs { display: flex; gap: 2px; margin-left: 10px; }
 nav.tabs a { display: inline-flex; align-items: center; gap: 7px; color: var(--muted); padding: 8px 12px; border-radius: 10px; font-weight: 650; font-size: .9rem; text-decoration: none; white-space: nowrap; }
@@ -3996,7 +3997,8 @@ function pageBien(id) {
       <dt>Surface</dt><dd>${bi.surface ? esc(bi.surface) + " m²" : "—"}${bi.pieces ? " · " + esc(bi.pieces) + " pièce(s)" : ""}</dd>
       <dt>DPE</dt><dd>${bi.dpe ? esc(bi.dpe) + (bi.dpeValidite ? " (valable jusqu'au " + fds(bi.dpeValidite) + ")" : "") : "—"}</dd>
       ${bi.risquesVerifies ? `<dt>Risques</dt><dd>vérifiés le ${fds(bi.risquesVerifies)}</dd>` : ""}
-      <dt>Chauffage</dt><dd>${esc(bi.chauffage || "—")}</dd><dt>Eau chaude</dt><dd>${esc(bi.eauChaude || "—")}</dd>
+      <dt>Chauffage</dt><dd>${esc(bi.chauffage || "—")}${trouveDans(bi, "chauffage")}</dd><dt>Eau chaude</dt><dd>${esc(bi.eauChaude || "—")}</dd>
+      ${bi.vmc || bi.cheminee ? `<dt>Équipements</dt><dd>${[bi.cheminee ? "Cheminée ou poêle" + trouveDans(bi, "cheminee") : "", bi.vmc ? "VMC" + trouveDans(bi, "vmc") : ""].filter(Boolean).join("<br>")}</dd>` : ""}
       <dt>Assurance PNO</dt><dd>${bi.pnoEcheance ? "échéance " + fds(bi.pnoEcheance) : "—"}</dd>
       ${bi.prixAchat ? `<dt>Prix d'achat</dt><dd>${eur(bi.prixAchat)}</dd>` : ""}
     </dl>${bi.equipements ? `<p class="note">${nl2br(bi.equipements)}</p>` : ""}${bi.notes ? `<p class="note">📝 ${nl2br(bi.notes)}</p>` : ""}</div>
@@ -6311,7 +6313,7 @@ function editBien(id) {
     ${fld("Diagnostic électricité valable jusqu'au", "diagElecFin", b.diagElecFin, "date")}${fld("Diagnostic gaz valable jusqu'au", "diagGazFin", b.diagGazFin, "date")}
     ${b.immeuble ? "" : fld("Tantièmes dans l'immeuble (facultatif, sert à répartir taxe et prix)", "tantiemes", b.tantiemes, "number", "full")}
     ${sel("Chauffage", "chauffage", b.chauffage || "", [["", "—"], ...ENERGIES])}${sel("Eau chaude", "eauChaude", b.eauChaude || "", [["", "—"], ...ENERGIES])}
-    ${b.immeuble ? "" : `<label class="fl chk full"><input type="checkbox" name="cheminee" ${b.cheminee ? "checked" : ""}> Cheminée ou poêle (bois, granulés)</label><label class="fl chk full"><input type="checkbox" name="vmc" ${b.vmc ? "checked" : ""}> VMC</label>`}
+    ${b.immeuble ? "" : `<label class="fl chk full"><input type="checkbox" name="cheminee" ${b.cheminee ? "checked" : ""}> Cheminée ou poêle (bois, granulés)${trouveDans(b, "cheminee")}</label><label class="fl chk full"><input type="checkbox" name="vmc" ${b.vmc ? "checked" : ""}> VMC${trouveDans(b, "vmc")}</label>`}
     ${sel("Immeuble", "regimeImm", b.regimeImm || (b.type === "Maison" ? "mono" : ""), [["", "—"], ["copro", "En copropriété"], ["mono", "Monopropriété (un seul propriétaire)"]], "full")}
     ${area("Équipements et annexes (cave, parking, cuisine équipée…) — repris dans le bail", "equipements", b.equipements)}
     ${area("Notes (syndic, compteurs, codes, artisans…)", "notes", b.notes)}</div></details>`,
@@ -6319,6 +6321,9 @@ function editBien(id) {
       d.dpeNumero = String(d.dpeNumero || "").toUpperCase().replace(/[^0-9A-Z]/g, "");
       if (d.dpeNumero && d.dpeNumero.length !== 13) { toast("Le numéro du DPE fait 13 caractères (lettres et chiffres)."); const pl = document.querySelector("#mform .plus-infos"); if (pl) pl.open = true; return false; }
       if ("vmc" in d) { d.cheminee = !!d.cheminee; d.vmc = !!d.vmc; d.vmcDepuis = d.vmc ? (b.vmcDepuis || iso(TODAY)) : ""; } // VMC : date de la case, pour le 1er rappel
+      if (id && !b.immeuble) { const M = { ...(b.equipMain || {}) }, A = { ...(b.equipAuto || {}) }; // touché à la main : l'appli ne le coche plus toute seule
+        [["vmc", !!b.vmc, d.vmc], ["cheminee", !!b.cheminee, d.cheminee], ["chauffage", b.chauffage || "", d.chauffage || ""]].forEach(([k, av, ap]) => { if (ap !== undefined && av !== (k === "chauffage" ? ap : !!ap)) { M[k] = iso(TODAY); delete A[k]; } });
+        d.equipMain = M; d.equipAuto = A; }
       d.nom = String(d.nom || "").trim(); d.immeuble = d.type === TYPE_IMM; if (d.immeuble) d.immeubleId = ""; else if (d.immeubleId === undefined) delete d.immeubleId;
       if (!d.nom) { if (!String(d.adresse || "").trim() && !String(d.ville || "").trim()) { toast("Donne au moins l'adresse ou un nom au logement."); return false; } d.nom = nomAuto(d.type, d.ville, d.adresse); }
       const avantDpe = id ? b.dpe : "", avantMeuble = id ? (b.meuble || "vide") : "", avantAdr = id ? [b.adresse, b.cp, b.ville].join("|") : "";
@@ -7834,6 +7839,150 @@ function lireAssuranceTexte(t) {
   const m = /(?:du|période\s+du|valable\s+du)\s*(\d{1,2}\/\d{1,2}\/\d{4})\s*(?:au|jusqu['’]au)\s*(\d{1,2}\/\d{1,2}\/\d{4})/i.exec(T) || /(?:valable|garanti|couvert)[^0-9]{0,30}jusqu['’]au\s*(\d{1,2}\/\d{1,2}\/\d{4})/i.exec(T);
   return m ? { assuranceFin: dateFrTxt(m[2] || m[1]) } : {};
 }
+/* ================= VMC, cheminée / poêle et chauffage trouvés tout seuls dans les papiers du logement =================
+   Texte du PDF seulement (pdf.js : gratuit, jamais l'IA). Ordre : DPE / audit énergétique, synthèse des diagnostics, état des lieux, bail.
+   Seulement les champs jamais réglés à la main (bi.equipMain) ; trace dans bi.equipAuto { vmc|cheminee|chauffage: nom du document } ;
+   papiers lus dans bi.equipLus { id: "dpe" (DPE complet : ventilation et chauffage lus) | "lu" | "x" (pas un PDF) } : jamais relus.
+   Plutôt ne rien cocher que cocher à tort : recommandations ("installer une VMC"), absence, ventilation naturelle, appareil hors service
+   ou condamné, conduit de cheminée, annonce d'agence rangée sous le nom "DPE" : rien. */
+const EQ_NEG = /(absence|pas de|sans|aucune?|n[ée]ant|install(?:er|ation d.une?)|mettre en place|mise en place|remplac\w*|ajout\w*|pr[ée]voir|envisag\w*|recommand\w*|conseill\w*|\bpar une?|cr[ée]er|cr[ée]ation d)\b[^.;:]{0,30}$/i;
+const EQ_HS = /hors.service|condamn[ée]|obtur[ée]|neutralis[ée]|inutilis|non utilis|d[ée]coratif|non fonctionnel|ne fonctionne pas|en panne|à l.arr[eê]t|\bbouch(?:é|ée|és|ées)\b/i;
+const EQ_NON_APRES = /^\W{0,3}(?:n[ée]ant|non\b|absente?|aucune?|sans\b|pas de)/i;
+const EQ_ETAT = /\b(bon|tr[eè]s bon|moyen|mauvais|usag[ée]|neuf|propre|fonctionne\w*|tbe|be|eu|ok|[ée]tat d.usage)\b/gi;
+function equipDepuisTexte(txt, kind, audit) {
+  const T = " " + String(txt || "").replace(/\s+/g, " ") + " ", r = { vmc: false, vmcNon: false, vmcNat: false, cheminee: "", chemineeNon: false, chauffage: "", dpe: false };
+  const vraiDpe = /diagnostic\W{0,3}(?:de\W{0,3})?performance|performance\W{0,3}[ée]nerg|\bADEME\b|audit\W{0,3}[ée]nerg|observ[ée] \/ mesur|\b\d{4}E\d{7}[A-Z]\b/i.test(T);
+  if ((kind === "dpe" || kind === "synth") && !vraiDpe) return r; // ex. annonce d'agence rangée sous le nom "DPE"
+  const ctx = (i, n) => T.slice(Math.max(0, i - (n || 45)), i), apres = (i, n) => T.slice(i, i + (n || 70));
+  // audit : seulement l'état actuel (fiche "Observé / mesuré"), pas les scénarios de travaux ; ses "hors service" comptent
+  const ok = (i, l) => !EQ_NEG.test(ctx(i)) && !(l && EQ_NON_APRES.test(apres(i + l, 20))) && (!audit || /observ[ée]|mesur[ée]|valeur par d[ée]faut|type de ventilation|en place/i.test(ctx(i, 70)));
+  const chercher = (re, f) => { re.lastIndex = 0; let m; while ((m = re.exec(T))) f(m, m.index); };
+  // ---- VMC ----
+  const reVmc = kind === "dpe" || kind === "synth"
+    ? /\bVMC\b\s*[-:]?\s*(?:SF|DF|simple flux|double flux|hygro\w*|auto.?r[ée]glable|basse pression|gaz|individuelle|collective)|ventilation m[ée]canique (?:contr[ôo]l[ée]e|simple flux|double flux|r[ée]partie|hygro\w*)|ventilation par insufflation|\bVMI\b|ventilation hybride/gi
+    : /\b(?:bouches?|grilles?|extracteurs?)\s+(?:d.extraction\s+)?(?:de\s+(?:la\s+)?)?VMC\b|\bVMC\b|ventilation m[ée]canique contr[ôo]l[ée]e/gi;
+  chercher(reVmc, (m, i) => {
+    if (EQ_HS.test(apres(i, 45)) && !/non conforme/i.test(apres(i, 45))) { r.vmcNon = true; return; }
+    if (!ok(i, m[0].length)) return;
+    if (kind === "edl" || kind === "bail") { // une simple mention de "VMC" doit être une ligne d'équipement : bouches, état, liste d'équipements
+      const a = apres(i + m[0].length, 40), etats = (a.match(EQ_ETAT) || []).length;
+      const ligne = /bouche|grille|extracteur|m[ée]canique/i.test(m[0]) || (etats >= 1 && etats <= 2) || /[ée]quipements?[^.]{0,160}$/i.test(ctx(i, 170));
+      if (!ligne || /entretien|nettoy|ramon|d[ée]cret|r[ée]parations locatives/i.test(ctx(i, 80))) return;
+    }
+    r.vmc = true;
+  });
+  chercher(/(?:type de ventilation|syst[eè]me de ventilation en place|\bventilation)\s*(?:observ[ée] \/ mesur[ée]\s*)?:?\s*(?:ventilation )?(naturelle|par ouverture des fen[eê]tres|par entr[ée]es d.air|par conduits?)/gi, () => { r.vmcNat = true; });
+  if (/syst[eè]me de ventilation[^.]{0,20}VMC[^.]{0,10}non fonctionnel/i.test(T)) r.vmcNon = true;
+  // ---- Cheminée, poêle, insert ----
+  const reCh = /appoint\s*\(\s*insert\s*\/\s*po[eê]le bois[^)]{0,20}\)|po[eê]le\s+(?:à|a)\s+(?:bois|granul[ée]s|pellets?|b[uû]ches?)|po[eê]le\s+(?:bois|granul[ée]s|mixte)|foyer ferm[ée]\s*(?:\/|ou)?\s*insert|\binsert\s+(?:à\s+|a\s+)?(?:bois|granul\w*)|chemin[ée]e\s+(?:avec|à|a)\s+insert|chemin[ée]e\s+(?:à|a)\s+foyer\s+(?:ouvert|ferm[ée])|\bfoyer\s+(?:ouvert|ferm[ée])|cuisini[eè]re\s+(?:à|a)\s+bois/gi;
+  const nomCh = s => /granul|pellet/i.test(s) ? "poêle à granulés" : /appoint/i.test(s) ? "poêle ou insert à bois" : /po[eê]le/i.test(s) ? "poêle à bois" : /insert|foyer ferm/i.test(s) ? "insert" : /cuisini/i.test(s) ? "cuisinière à bois" : "cheminée";
+  chercher(reCh, (m, i) => {
+    if (EQ_HS.test(apres(i, 70)) || /hors.service|condamn|obtur/i.test(ctx(i, 20))) { r.chemineeNon = true; return; }
+    if (!ok(i, m[0].length) || /conduit/i.test(ctx(i, 25))) return;
+    if (!r.cheminee) r.cheminee = nomCh(m[0]);
+  });
+  if (kind === "edl" || kind === "bail") chercher(/\b(?:chemin[ée]e|po[eê]le|insert)\b\s*[:\-–]?\s*(?=\S)/gi, (m, i) => { // ligne "Cheminée : bon état"
+    const a = apres(i + m[0].length, 40), etats = (a.match(EQ_ETAT) || []).length;
+    if (/conduit|ramon/i.test(ctx(i, 25)) || etats < 1 || etats > 2 || !new RegExp("^\\W{0,3}" + EQ_ETAT.source, "i").test(a)) return; // modèle : tous les états proposés
+    if (EQ_HS.test(a)) { r.chemineeNon = true; return; }
+    if (ok(i) && !r.cheminee) r.cheminee = /po[eê]le/i.test(m[0]) ? "poêle" : /insert/i.test(m[0]) ? "insert" : "cheminée";
+  });
+  // ---- Chauffage principal (DPE seulement) ----
+  if (kind === "dpe" && !audit) {
+    const ligne = /\bchauffage\s+([ÉE]lectrique|Gaz naturel|Gaz|GPL|Propane|Fioul(?: domestique)?|Bois\b[^0-9]{0,25}?|R[ée]seau de chaleur)\s+\d/i.exec(T);
+    const desc = /\bChauffage\s+((?:(?!\(syst[eè]me).){0,220})\(syst[eè]me (individuel|collectif)\)/i.exec(T) || /type g[ée]n[ée]rateur\s+(?:observ[ée] \/ mesur[ée]\s+)?([^.]{0,120})/i.exec(T);
+    const d = sansAccent(desc ? desc[1] : ""), e = sansAccent(ligne ? ligne[1] : "");
+    if (desc && desc[2] === "collectif" || /reseau de chaleur/.test(e)) r.chauffage = "Collectif";
+    else if (/electrique/.test(e) && /\bpac\b|pompe a chaleur/.test(d)) r.chauffage = "Pompe à chaleur";
+    else if (/electrique/.test(e)) r.chauffage = "Individuel électrique";
+    else if (/gaz|gpl|propane/.test(e)) r.chauffage = "Individuel gaz";
+    else if (/fioul/.test(e)) r.chauffage = "Individuel fioul";
+    else if (/bois/.test(e)) r.chauffage = "Individuel bois / granulés";
+  }
+  r.dpe = kind === "dpe" && !audit && (r.vmc || r.vmcNat || r.vmcNon) && !!r.chauffage;
+  return r;
+}
+const EQ_RANG = { dpe: 0, synth: 1, edl: 2, bail: 3 };
+function genreDocEquip(f) {
+  const n = String(f.nom || ""), c = f.cat || "";
+  if (/factures|assurance|copropri|acte d.achat|taxe/i.test(c)) return "";
+  if (/synth[eè]se/i.test(n)) return "synth";
+  if (/\bdpe\b|performance [ée]nerg|audit|[ée]nerg[ée]tique/i.test(n) && !/attestation|changement|amiante|plomb|crep|[ée]lectri|\bgaz\b|assainissement|\berp\b|risques|termite/i.test(n)) return "dpe";
+  if (c === "État des lieux" || /[ée]tat des lieux|\bedl\b|inventaire/i.test(n)) return "edl";
+  if (c === "Bail" && !/avenant|cong[ée]|r[ée]vision|caution seule|quittance/i.test(n)) return "bail";
+  return "";
+}
+const cleDocEquip = f => idDriveFichier(f) || f.id;
+const equipManque = bi => { const M = bi.equipMain || {}; return { vmc: !bi.vmc && !M.vmc, cheminee: !bi.cheminee && !M.cheminee, chauffage: !bi.chauffage && !M.chauffage }; };
+/* Papiers de ce logement à lire (pas encore lus), dans l'ordre ; après un vrai DPE lu, seulement un nouveau DPE ou audit */
+function docsEquipALire(bi) {
+  if (!bi || bi.immeuble) return [];
+  const besoin = equipManque(bi), lus = bi.equipLus || {};
+  if (!besoin.vmc && !besoin.cheminee && !besoin.chauffage) return [];
+  const dpeLu = Object.values(lus).includes("dpe"), vus = new Set();
+  return S.fichiers.filter(f => f.bienId === bi.id && (f.chemin || idDriveFichier(f)))
+    .map(f => ({ f, g: genreDocEquip(f), k: cleDocEquip(f) })).filter(x => x.g && !(x.k in lus) && (!dpeLu || x.g === "dpe"))
+    .sort((a, b) => (EQ_RANG[a.g] - EQ_RANG[b.g]) || (/audit/i.test(a.f.nom) - /audit/i.test(b.f.nom)) || (/[ée]tiquette|classe [A-G]\b/i.test(a.f.nom) - /[ée]tiquette|classe [A-G]\b/i.test(b.f.nom)) || String(b.f.date || "").localeCompare(String(a.f.date || "")))
+    .filter(x => !vus.has(x.k) && vus.add(x.k));
+}
+const nomEquipSrc = (g, f) => (g === "dpe" ? (/audit/i.test(f.nom) ? "l'audit énergétique" : "le DPE") : g === "synth" ? "la synthèse des diagnostics" : g === "edl" ? "l'état des lieux" : "le bail");
+let EQUIP_ENCOURS = false, EQUIP_LOT = null;
+/* Un passage : 8 papiers au plus (un logement commencé est fini dans le même passage : les "hors service" d'un audit comptent) */
+async function detecterEquipements(max = 8) {
+  if (EQUIP_ENCOURS || MCP || LECTURE || !estProprio() || !S.biens.length) return 0;
+  const aFaire = ordreBiens().filter(bi => !bi.immeuble).map(bi => ({ bi, L: docsEquipALire(bi) })).filter(x => x.L.length);
+  if (!aFaire.length) return 0;
+  EQUIP_ENCOURS = true; let n = 0, lu = false; const ch = [], trouve = [];
+  try {
+    for (const { bi: bi0, L } of aFaire) {
+      if (n && n + L.length > max) break;
+      const R = { vmc: null, vmcNon: false, cheminee: null, chemineeNon: false, chauffage: null }, lus = {};
+      let arret = false;
+      for (const x of L.slice(0, Math.max(max - n, 4))) {
+        if (x.g !== "dpe" && Object.values(lus).includes("dpe")) continue; // un vrai DPE vient d'être lu : état des lieux et bail inutiles
+        const dx = (DOCS && DOCS.fichiers || []).find(d => d.id === x.k), typeConnu = (dx && dx.type) || x.f.type || "";
+        if (typeConnu && !/pdf|google-apps/.test(typeConnu)) { lus[x.k] = "x"; continue; }
+        let r;
+        try { const { bl, type } = await blobFichier(x.f); n++;
+          if (!/pdf/.test(type || "")) { lus[x.k] = "x"; continue; }
+          r = equipDepuisTexte(await texteToutPdf(bl), x.g, /audit/i.test(x.f.nom || "")); }
+        catch (e) { arret = true; break; } // Drive pas branché, fichier refusé : on réessaiera au prochain passage
+        lus[x.k] = r.dpe ? "dpe" : "lu";
+        const src = { nom: x.f.nom || "document", qui: nomEquipSrc(x.g, x.f) };
+        if (r.vmc && !R.vmc) R.vmc = src; if (r.vmcNon) R.vmcNon = true;
+        if (r.cheminee && !R.cheminee) R.cheminee = { ...src, quoi: r.cheminee }; if (r.chemineeNon) R.chemineeNon = true;
+        if (r.chauffage && !R.chauffage) R.chauffage = { ...src, quoi: r.chauffage };
+      }
+      const bi = bien(bi0.id); if (!bi) continue; // les données ont pu être rechargées pendant la lecture : on écrit dans la fiche du moment
+      if (Object.keys(lus).length) { lu = true; bi.equipLus = { ...(bi.equipLus || {}), ...lus }; }
+      const M = bi.equipMain || {}, A = { ...(bi.equipAuto || {}) }, quoi = [];
+      const poser = (k, val, src, mot) => { ch.push({ bienId: bi.id, k, avant: bi[k], avantDepuis: bi.vmcDepuis }); bi[k] = val; if (k === "vmc") bi.vmcDepuis = val ? iso(TODAY) : ""; if (val) A[k] = src.nom; else delete A[k]; if (mot) quoi.push({ mot, src }); };
+      if (!M.vmc) { if (R.vmc && !R.vmcNon && !bi.vmc) poser("vmc", true, R.vmc, "VMC"); else if (R.vmcNon && bi.vmc && A.vmc) poser("vmc", false, {}); }
+      if (!M.cheminee) { if (R.cheminee && !R.chemineeNon && !bi.cheminee) poser("cheminee", true, R.cheminee, R.cheminee.quoi); else if (R.chemineeNon && bi.cheminee && A.cheminee) poser("cheminee", false, {}); }
+      if (!M.chauffage && !bi.chauffage && R.chauffage) poser("chauffage", R.chauffage.quoi, R.chauffage, "chauffage " + R.chauffage.quoi.replace(/^Individuel /, "").replace(" / granulés", "").toLowerCase());
+      bi.equipAuto = A; saveAuto(); // tout de suite : une mise à jour arrivée pendant la lecture suivante ne l'efface pas
+      if (quoi.length) trouve.push({ bi, quoi });
+      if (arret) break;
+    }
+  } finally { EQUIP_ENCOURS = false; }
+  if (!lu && !ch.length) return 0;
+  if (ch.length) { EQUIP_LOT = ch; if (pageCourante() === "biens") render(); }
+  if (trouve.length) {
+    const t = trouve[0], srcs = [...new Set(t.quoi.map(q => q.src.qui))];
+    const msg = trouve.length === 1 ? `🔎 Trouvé dans ${srcs.length === 1 ? srcs[0] : "les papiers"} de ${t.bi.nom} : ${t.quoi.map(q => q.mot).join(", ")}`
+      : `🔎 Trouvé dans tes papiers : ${trouve.map(x => `${x.bi.nom} (${x.quoi.map(q => q.mot).join(", ")})`).join(" ; ")}`;
+    toastActions(msg, [["Voir", `go('bien-${t.bi.id}')`], ["Annuler", "annulerEquipAuto()"]]);
+  }
+  return ch.length;
+}
+/* Annuler : tout revient comme avant, et ces cases comptent comme réglées à la main (plus jamais cochées toutes seules) */
+function annulerEquipAuto() {
+  const L = EQUIP_LOT || []; if (!L.length) return;
+  L.slice().reverse().forEach(c => { const bi = bien(c.bienId); if (!bi) return; bi[c.k] = c.avant; if (c.k === "vmc") bi.vmcDepuis = c.avantDepuis || "";
+    bi.equipMain = { ...(bi.equipMain || {}), [c.k]: iso(TODAY) }; if (bi.equipAuto) delete bi.equipAuto[c.k]; });
+  EQUIP_LOT = null; save(); render(); toast("C'est annulé");
+}
+const trouveDans = (bi, k) => bi && bi.equipAuto && bi.equipAuto[k] && bi[k] ? ` <small class="trouve">(trouvé dans : ${esc(bi.equipAuto[k])})</small>` : "";
 /* Ce qui manque pour un logement, et où le chercher */
 function papiersUtiles(bi) {
   const b = bailActifDuBien(bi.id), docs = S.fichiers.filter(f => f.bienId === bi.id && !f.luLe && (f.chemin || idDriveFichier(f)));
@@ -8306,7 +8455,7 @@ async function lectureDriveFond(raison) {
   await indexerAppli(pageCourante() !== "docs");
   try { localStorage.setItem(cle, String(Date.now())); } catch (e) {}
   if (DOCS.etat !== "pret") return 0;
-  const n = rangerAuto(raison); setTimeout(() => lireContenusDrive(), 4000); planifierFacturesAuto("drive", 9000); return n;
+  const n = rangerAuto(raison); setTimeout(() => lireContenusDrive(), 4000); planifierFacturesAuto("drive", 9000); setTimeout(() => detecterEquipements().catch(() => {}), 15000); return n;
 }
 function apresModifDrive() { setTimeout(() => lectureDriveFond("modif"), 400); }
 function attendreRolePuisLire(n = 0) { if (MEMBRES) { lectureDriveFond("ouverture"); return; } if (n < 15) setTimeout(() => attendreRolePuisLire(n + 1), 1000); }

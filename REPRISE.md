@@ -33,6 +33,8 @@ L'espace réel de la SCI : **GTP INVEST**, id `1be09613-be2e-49f7-85ca-583ebecc7
 
 ### Règles importantes (voulues par le propriétaire)
 
+- **Équipements lus dans les papiers** (`detecterEquipements`, après la lecture du Drive, 1 fois par 24 h au plus) : VMC, cheminée / poêle et chauffage du logement lus dans le texte du DPE, de l'audit, de la synthèse, de l'état des lieux ou du bail (pdf.js, jamais l'IA), 8 papiers au plus par passage, jamais relus (`bi.equipLus`), seulement les champs jamais réglés à la main (`bi.equipMain`), trace `bi.equipAuto`, via `saveAuto()`. Détail : `docs/loyers.md`.
+
 - **Aucun e-mail ne part sans validation** : aperçu, destinataire modifiable, puis bandeau « Oui, envoyer ».
 - **L'appli n'envoie jamais d'e-mail par un serveur commun** : seulement depuis le Gmail branché de chacun (droit « envoyer » seulement).
 - **Drive** : droit `drive.file` uniquement (sélecteur Google), jamais la lecture de tout le Drive.
@@ -145,6 +147,7 @@ Publier une fonction serveur : `sh tests/deploy_fn.sh envoyer-gmail` (ou `drive`
 | `tests/test127.js` | Papiers pris tout seuls dans ce que l'appli voit (documents rangés + Drive lu, faux Drive, pdf.js simulé) : bilan 2025 trouvé et lu sans choisir de fichier (liasse 2033-A, dettes du millésime 2026), tâche "Bilan trouvé", repli "Choisir le PDF" ; "Créer les prêts" lit les papiers à l'ouverture (tableau Crédit Mutuel "Capital dû avant", tableau actualisé, "CMII-….pdf" au nom muet), champs remplis, un papier lu une fois, rien créé sans "Créer", 390 px |
 | `tests/test128.js` | Mode local, 390 px : papiers attendus du locataire (attestation d'assurance, entretien du chauffage) en haut de son espace avec "📷 Envoyer mon attestation", rangés sur le bon bail, tâche "reçue, à vérifier", autre locataire inchangé, ancienne photo de l'espace comprise |
 | `tests/test129.js` | Mode local, 390 px : cases "Cheminée ou poêle" et "VMC" du logement ; certificat de ramonage demandé en haut de l'espace (regroupé avec la chaudière, pas de doublon bois), rangé sur le bon bail ; VMC "👍 C'est fait" noté côté propriétaire (action serveur `fait`, simulée) ; info propriétaire après 30 jours seulement ; bail mobilité pas exclu |
+| `tests/test130.js` | Mode local, 390 px, pdf.js simulé : VMC, cheminée / poêle et chauffage trouvés tout seuls dans les papiers rangés (`detecterEquipements`, `equipDepuisTexte`) ; recommandations, ventilation naturelle, cheminée condamnée, ligne modèle d'état des lieux et annonce d'agence ignorées ; case réglée à la main jamais écrasée ; un message Voir / Annuler ; rien relu au 2e passage ; nouveau document lu ; "(trouvé dans : …)" |
 
 Les tests « vraie base » utilisent deux comptes de test (`test-a@gestion-test.fr`, `test-b@gestion-test.fr`) et suppriment leurs espaces à la fin.
 Après chaque changement : `node tests/test5.js` au minimum, puis `./deploy.sh`.
