@@ -86,6 +86,11 @@ Payant, seulement si les demandes d'intégration le justifient : Bridge/Powens (
 
 ## Historique
 
+### 17/12/2026 : ramonage (cheminée / poêle) et VMC (en ligne)
+- Demande de Gaby relayée par Théo. Expert loyers : cases "Cheminée ou poêle" et "VMC" sur la fiche du logement ; certificat de ramonage demandé de septembre à décembre dans l'espace locataire (regroupé avec l'entretien chaudière) ; VMC : rappel à la date anniversaire du bail, "👍 C'est fait" sans document (nouvelle action serveur locataire `fait`, déployée v9), tâche info propriétaire après 30 jours. Sources : service-public F32437, CSP R1331-14 (décret 2023-641), décret 87-712. chargerDepots passe en saveAuto(). test129 (27 OK), test128, test77, test121, test5 OK ; avant_apres : aucune différence. Relecteur OK.
+- Réponse à Gaby : le rappel annuel (révision IRL à la date anniversaire, attestation d'assurance redemandée 30 j avant la fin) existait déjà.
+- Pas fait : cases à cocher sur les logements GTP (saisie de Théo / canal GTP). Pas vérifié sur un vrai téléphone ni avec un vrai locataire.
+
 ### 16/12/2026 : papiers pris dans le Drive, espace locataire, cases des dettes (en ligne)
 - Expert banque : "Lire le bilan du comptable" et "Créer les prêts" prennent les papiers seuls dans les documents rangés + dossiers Drive lus (portée inchangée). Chez GTP : bilan 2025 ("Comptes annuels 2025_signed.pdf") trouvé et équilibré (250 413 €), prêt 01 rempli avec le courrier Crédit Mutuel du 19/05/2026. Prêts 03/04 : tableaux "CMII-….pdf" dans "00 - À trier" (pas partagé avec l'appli) → Théo doit les déplacer dans "02 - GTP Invest". Rien n'est enregistré sans Enregistrer / Créer. test127.
 - Expert loyers : `papiersAttendus(b)` commun à À faire et à l'espace locataire ; cartes "📷 Envoyer mon attestation" en haut de l'espace locataire (assurance, entretien chauffage), tâche "reçue, à vérifier". Fonction notifier déployée (texte). test128, test77 adapté. Défaut connu : tant que le propriétaire n'a rien enregistré, l'espace pas republié montre la carte assurance à tout locataire sans date de fin (Emma, bail mobilité).

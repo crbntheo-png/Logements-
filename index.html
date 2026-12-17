@@ -10810,7 +10810,7 @@ async function chargerDepots() {
   if (ESPACE !== id || r.error || !(r.data || []).length) return; let n = 0;
   for (const d of r.data) { const avant = S.fichiers.length, ok = rangerDepot(d); if (!ok) continue; if (ok === "note" || S.fichiers.length > avant) n++;
     await SB.from("depots_locataire").update({ statut: "traite" }).eq("id", d.id); }
-  if (n) { save(); render(); }
+  if (n) { saveAuto(); render(); }
 }
 const depotsAVoir = () => S.fichiers.filter(f => f.parLocataire && !f.vu);
 function traiterDepot(fid, quoi) {

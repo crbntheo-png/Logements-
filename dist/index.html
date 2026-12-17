@@ -28,7 +28,7 @@
 <link rel="apple-touch-startup-image" media="(device-width: 810px) and (device-height: 1080px) and (-webkit-device-pixel-ratio: 2) and (orientation: portrait)" href="demarrage-1620x2160.png">
 <link rel="icon" type="image/png" sizes="192x192" href="icon-192.png">
 <script src="supabase.js"></script>
-<script>window.APP_SUPABASE = {"url": "https://bcfcrqmpeyaoovluvhhn.supabase.co", "cle": "sb_publishable_23UtXl16W2EQ61M3In4R8A_wIEDNHDm", "vapid": "", "dropbox": ""}; window.APP_VERSION = {"id": "ce3893a", "date": "2026-12-17T08:09"};</script>
+<script>window.APP_SUPABASE = {"url": "https://bcfcrqmpeyaoovluvhhn.supabase.co", "cle": "sb_publishable_23UtXl16W2EQ61M3In4R8A_wIEDNHDm", "vapid": "", "dropbox": ""}; window.APP_VERSION = {"id": "b4cb049", "date": "2026-12-17T08:17"};</script>
 
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
@@ -10835,7 +10835,7 @@ async function chargerDepots() {
   if (ESPACE !== id || r.error || !(r.data || []).length) return; let n = 0;
   for (const d of r.data) { const avant = S.fichiers.length, ok = rangerDepot(d); if (!ok) continue; if (ok === "note" || S.fichiers.length > avant) n++;
     await SB.from("depots_locataire").update({ statut: "traite" }).eq("id", d.id); }
-  if (n) { save(); render(); }
+  if (n) { saveAuto(); render(); }
 }
 const depotsAVoir = () => S.fichiers.filter(f => f.parLocataire && !f.vu);
 function traiterDepot(fid, quoi) {
