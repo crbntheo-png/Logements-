@@ -96,6 +96,38 @@ let ok = 0, ko = 0; const t = (c, m) => { c ? ok++ : ko++; console.log((c ? 'OK 
   await p.evaluate(() => { document.querySelector('#mform input[name=cheminee]').checked = false; document.querySelector('#mform button.primary').click(); }); await p.waitForTimeout(300);
   const r4 = await p.evaluate(async () => { const x = bien('b6'); const av = JSON.stringify(LUS); x.equipLus = {}; const n = await detecterEquipements(); return { ch: !!bien('b6').cheminee, main: (bien('b6').equipMain || {}).cheminee, auto: JSON.stringify(bien('b6').equipAuto || {}), n }; });
   t(!r4.ch && r4.main === '2026-12-17' && r4.auto === '{}' && r4.n === 0, 'case décochée à la main : plus jamais cochée toute seule, même en relisant ' + JSON.stringify(r4));
+  // 7. Relecture : faux positifs signalés, fichier effacé, Drive débranché, case décochée par l'appli
+  const r7 = await p.evaluate(async () => {
+    Object.assign(PDFS, {
+      DPE_FEN_000000000000009: 'Diagnostic de performance énergétique ADEME Ventilation par ouverture des fenêtres. Recommandations. Ventilation VMC simple flux hygroréglable type B 1500€ chauffage Electrique 4 000 (1 700 é.f.)',
+      DPE_COLL_00000000000010: 'Diagnostic de performance énergétique ADEME chauffage Gaz naturel 12 000 (12 000 é.f.) Chaudière collective gaz',
+      DPE_TRAV_00000000000011: 'Diagnostic de performance énergétique ADEME chauffage Electrique 3 000 (1 300 é.f.) Travaux à envisager. Chauffage : poêle à granulés en remplacement des convecteurs',
+      EDL_OK_0000000000000013: 'État des lieux d\'entrée Salle d\'eau Bouche de VMC : propre',
+      EDL_HS_0000000000000014: 'État des lieux de sortie Cuisine VMC : ne fonctionne pas' });
+    const prev = blobDrive; blobDrive = async x => { if (x.id === 'EFFACE_0000000000000012') throw new Error('Google Drive refuse ce fichier (404)'); return prev(x); };
+    DRIVEG = { etat: 'oui' };
+    const a = (id, nom) => ({ id, nom, adresse: id + ' rue des Ifs', cp: '35000', ville: 'Rennes' });
+    S.biens.push(a('b7', 'Fenêtres'), a('b8', 'Chaudière collective'), a('b9', 'Travaux poêle'), a('b10', 'Fichier effacé'));
+    S.baux.push({ typeBail: 'vide', suiviDepuis: CUR, loyerHC: '500', charges: '20', jourPaiement: '5', revisions: [], assuranceFin: '2027-06-30', dateEntree: '2024-03-01', id: 'l8', bienId: 'b8', nom: 'Léo Collectif' });
+    const fi = (id, bienId, cat, nom) => ({ id: 'f-' + id, bienId, cat, nom, url: `https://drive.google.com/file/d/${id}/view`, date: '2026-11-10' });
+    S.fichiers.push(fi('DPE_FEN_000000000000009', 'b7', 'Diagnostics (DPE…)', 'DPE 7'), fi('DPE_COLL_00000000000010', 'b8', 'Diagnostics (DPE…)', 'DPE 8'),
+      fi('DPE_TRAV_00000000000011', 'b9', 'Diagnostics (DPE…)', 'DPE 9'), fi('EFFACE_0000000000000012', 'b10', 'Diagnostics (DPE…)', 'DPE 10'), fi('EDL_OK_0000000000000013', 'b10', 'État des lieux', 'État des lieux 10'));
+    save(); await detecterEquipements();
+    const B = id => bien(id), out = { b7: !!B('b7').vmc, b8: B('b8').chauffage, att8: donneesPortail(bail('l8')).attendus.map(x => x.papier), b9: !!B('b9').cheminee, b10: !!B('b10').vmc, x10: (B('b10').equipLus || {}).EFFACE_0000000000000012 };
+    // Drive débranché : rien noté comme lu
+    S.fichiers.push(fi('EDL_HS_0000000000000014', 'b10', 'État des lieux', 'État des lieux de sortie 10')); DRIVEG = { etat: 'non' }; blobDrive = async () => { throw new Error('pas de jeton'); };
+    await detecterEquipements(); out.debr = 'EDL_HS_0000000000000014' in (B('b10').equipLus || {}); out.debrVmc = !!B('b10').vmc;
+    // rebranché : l'état des lieux de sortie dit "ne fonctionne pas" → l'appli décoche sa case, avec le message
+    DRIVEG = { etat: 'oui' }; blobDrive = prev; await detecterEquipements();
+    out.dec = !!B('b10').vmc; out.toast = document.getElementById('toast').textContent.replace(/\s+/g, ' ');
+    [...document.querySelectorAll('#toast button')].find(x => x.textContent === 'Annuler').click(); out.annule = !!B('b10').vmc;
+    return out; });
+  t(!r7.b7, 'DPE "ventilation par ouverture des fenêtres" + ligne de travaux "Ventilation VMC simple flux" : pas de VMC');
+  t(r7.b8 === 'Collectif' && !r7.att8.includes('chauffage'), 'chaudière collective gaz : "Collectif", pas d\'entretien demandé ' + JSON.stringify(r7.att8));
+  t(!r7.b9, '"Travaux à envisager… poêle à granulés en remplacement" : pas de poêle');
+  t(r7.b10 && r7.x10 === 'x', 'fichier effacé noté "x", l\'état des lieux du même logement lu quand même');
+  t(!r7.debr && r7.debrVmc, 'Drive débranché : passage arrêté, rien noté comme lu');
+  t(!r7.dec && /VMC hors service : case décochée/.test(r7.toast) && /Annuler/.test(r7.toast) && r7.annule, 'VMC décochée par l\'appli : message avec Annuler (et Annuler la recoche) : ' + r7.toast);
   t(!errs.length, 'aucune erreur JS ' + JSON.stringify(errs));
   console.log(`\n${ok} OK, ${ko} KO`); await b.close(); process.exit(ko ? 1 : 0);
 })();

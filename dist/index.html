@@ -28,7 +28,7 @@
 <link rel="apple-touch-startup-image" media="(device-width: 810px) and (device-height: 1080px) and (-webkit-device-pixel-ratio: 2) and (orientation: portrait)" href="demarrage-1620x2160.png">
 <link rel="icon" type="image/png" sizes="192x192" href="icon-192.png">
 <script src="supabase.js"></script>
-<script>window.APP_SUPABASE = {"url": "https://bcfcrqmpeyaoovluvhhn.supabase.co", "cle": "sb_publishable_23UtXl16W2EQ61M3In4R8A_wIEDNHDm", "vapid": "", "dropbox": ""}; window.APP_VERSION = {"id": "bd3fad1", "date": "2026-12-17T12:39"};</script>
+<script>window.APP_SUPABASE = {"url": "https://bcfcrqmpeyaoovluvhhn.supabase.co", "cle": "sb_publishable_23UtXl16W2EQ61M3In4R8A_wIEDNHDm", "vapid": "", "dropbox": ""}; window.APP_VERSION = {"id": "2e2a072", "date": "2026-12-17T12:49"};</script>
 
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
@@ -7849,10 +7849,25 @@ const EQ_NEG = /(absence|pas de|sans|aucune?|n[ée]ant|install(?:er|ation d.une?
 const EQ_HS = /hors.service|condamn[ée]|obtur[ée]|neutralis[ée]|inutilis|non utilis|d[ée]coratif|non fonctionnel|ne fonctionne pas|en panne|à l.arr[eê]t|\bbouch(?:é|ée|és|ées)\b/i;
 const EQ_NON_APRES = /^\W{0,3}(?:n[ée]ant|non\b|absente?|aucune?|sans\b|pas de)/i;
 const EQ_ETAT = /\b(bon|tr[eè]s bon|moyen|mauvais|usag[ée]|neuf|propre|fonctionne\w*|tbe|be|eu|ok|[ée]tat d.usage)\b/gi;
+/* Retire d'un DPE / audit les parties conseils, travaux, scénarios ("Recommandations d'amélioration", "Travaux à envisager", "Pack",
+   "Après travaux"…) jusqu'à la partie suivante qui décrit le logement (vue d'ensemble, fiche technique, annexes, constatations) */
+const EQ_DEB_TRAVAUX = /recommandations?(?! d.usage| de gestion)\b|pr[ée]conisations?|travaux (?:essentiels|[àa] envisager|[àa] r[ée]aliser|recommand[ée]s|propos[ée]s)|\bpack(?:s)? (?:de )?travaux|\bpack\s*[❶❷12]|sc[ée]narios?\b|apr[eè]s travaux|[ée]volution de la performance/gi;
+const EQ_FIN_TRAVAUX = /fiche technique|\bannexes?\b|descriptif d[ée]taill[ée]|vue d.ensemble|constatations diverses|donn[ée]e d.entr[ée]e|[ée]tat (?:initial|actuel)/gi;
+function sansTravaux(T) {
+  let out = "", i = 0;
+  while (i < T.length) {
+    EQ_DEB_TRAVAUX.lastIndex = i; const d = EQ_DEB_TRAVAUX.exec(T); if (!d) { out += T.slice(i); break; }
+    out += T.slice(i, d.index) + " . ";
+    EQ_FIN_TRAVAUX.lastIndex = d.index + d[0].length; const f = EQ_FIN_TRAVAUX.exec(T); if (!f) break;
+    i = f.index;
+  }
+  return out;
+}
 function equipDepuisTexte(txt, kind, audit) {
-  const T = " " + String(txt || "").replace(/\s+/g, " ") + " ", r = { vmc: false, vmcNon: false, vmcNat: false, cheminee: "", chemineeNon: false, chauffage: "", dpe: false };
+  let T = " " + String(txt || "").replace(/\s+/g, " ") + " "; const r = { vmc: false, vmcNon: false, vmcNat: false, cheminee: "", chemineeNon: false, chauffage: "", dpe: false };
   const vraiDpe = /diagnostic\W{0,3}(?:de\W{0,3})?performance|performance\W{0,3}[ée]nerg|\bADEME\b|audit\W{0,3}[ée]nerg|observ[ée] \/ mesur|\b\d{4}E\d{7}[A-Z]\b/i.test(T);
   if ((kind === "dpe" || kind === "synth") && !vraiDpe) return r; // ex. annonce d'agence rangée sous le nom "DPE"
+  if (kind === "dpe" || kind === "synth") T = sansTravaux(T); // conseils, travaux, scénarios : ce n'est pas ce qu'il y a dans le logement
   const ctx = (i, n) => T.slice(Math.max(0, i - (n || 45)), i), apres = (i, n) => T.slice(i, i + (n || 70));
   // audit : seulement l'état actuel (fiche "Observé / mesuré"), pas les scénarios de travaux ; ses "hors service" comptent
   const ok = (i, l) => !EQ_NEG.test(ctx(i)) && !(l && EQ_NON_APRES.test(apres(i + l, 20))) && (!audit || /observ[ée]|mesur[ée]|valeur par d[ée]faut|type de ventilation|en place/i.test(ctx(i, 70)));
@@ -7862,7 +7877,7 @@ function equipDepuisTexte(txt, kind, audit) {
     ? /\bVMC\b\s*[-:]?\s*(?:SF|DF|simple flux|double flux|hygro\w*|auto.?r[ée]glable|basse pression|gaz|individuelle|collective)|ventilation m[ée]canique (?:contr[ôo]l[ée]e|simple flux|double flux|r[ée]partie|hygro\w*)|ventilation par insufflation|\bVMI\b|ventilation hybride/gi
     : /\b(?:bouches?|grilles?|extracteurs?)\s+(?:d.extraction\s+)?(?:de\s+(?:la\s+)?)?VMC\b|\bVMC\b|ventilation m[ée]canique contr[ôo]l[ée]e/gi;
   chercher(reVmc, (m, i) => {
-    if (EQ_HS.test(apres(i, 45)) && !/non conforme/i.test(apres(i, 45))) { r.vmcNon = true; return; }
+    if (EQ_HS.test(apres(i, 45).replace(/non conforme/gi, ""))) { r.vmcNon = true; return; }
     if (!ok(i, m[0].length)) return;
     if (kind === "edl" || kind === "bail") { // une simple mention de "VMC" doit être une ligne d'équipement : bouches, état, liste d'équipements
       const a = apres(i + m[0].length, 40), etats = (a.match(EQ_ETAT) || []).length;
@@ -7873,6 +7888,7 @@ function equipDepuisTexte(txt, kind, audit) {
   });
   chercher(/(?:type de ventilation|syst[eè]me de ventilation en place|\bventilation)\s*(?:observ[ée] \/ mesur[ée]\s*)?:?\s*(?:ventilation )?(naturelle|par ouverture des fen[eê]tres|par entr[ée]es d.air|par conduits?)/gi, () => { r.vmcNat = true; });
   if (/syst[eè]me de ventilation[^.]{0,20}VMC[^.]{0,10}non fonctionnel/i.test(T)) r.vmcNon = true;
+  if (r.vmcNat && (kind === "dpe" || kind === "synth")) r.vmc = false; // ventilation actuelle naturelle / par les fenêtres : une VMC citée ailleurs est un conseil
   // ---- Cheminée, poêle, insert ----
   const reCh = /appoint\s*\(\s*insert\s*\/\s*po[eê]le bois[^)]{0,20}\)|po[eê]le\s+(?:à|a)\s+(?:bois|granul[ée]s|pellets?|b[uû]ches?)|po[eê]le\s+(?:bois|granul[ée]s|mixte)|foyer ferm[ée]\s*(?:\/|ou)?\s*insert|\binsert\s+(?:à\s+|a\s+)?(?:bois|granul\w*)|chemin[ée]e\s+(?:avec|à|a)\s+insert|chemin[ée]e\s+(?:à|a)\s+foyer\s+(?:ouvert|ferm[ée])|\bfoyer\s+(?:ouvert|ferm[ée])|cuisini[eè]re\s+(?:à|a)\s+bois/gi;
   const nomCh = s => /granul|pellet/i.test(s) ? "poêle à granulés" : /appoint/i.test(s) ? "poêle ou insert à bois" : /po[eê]le/i.test(s) ? "poêle à bois" : /insert|foyer ferm/i.test(s) ? "insert" : /cuisini/i.test(s) ? "cuisinière à bois" : "cheminée";
@@ -7892,7 +7908,9 @@ function equipDepuisTexte(txt, kind, audit) {
     const ligne = /\bchauffage\s+([ÉE]lectrique|Gaz naturel|Gaz|GPL|Propane|Fioul(?: domestique)?|Bois\b[^0-9]{0,25}?|R[ée]seau de chaleur)\s+\d/i.exec(T);
     const desc = /\bChauffage\s+((?:(?!\(syst[eè]me).){0,220})\(syst[eè]me (individuel|collectif)\)/i.exec(T) || /type g[ée]n[ée]rateur\s+(?:observ[ée] \/ mesur[ée]\s+)?([^.]{0,120})/i.exec(T);
     const d = sansAccent(desc ? desc[1] : ""), e = sansAccent(ligne ? ligne[1] : "");
-    if (desc && desc[2] === "collectif" || /reseau de chaleur/.test(e)) r.chauffage = "Collectif";
+    const coll = /(?:chaudi[eè]re|g[ée]n[ée]rateur|chauffage|installation)[^.]{0,60}collecti|collecti\w*[^.]{0,30}(?:chaudi|chauffage|g[ée]n[ée]rateur)/i.test(T);
+    if (desc && desc[2] === "collectif" || /reseau de chaleur/.test(e) || coll) r.chauffage = e || coll ? "Collectif" : "";
+    else if (/gaz|gpl|propane|fioul/.test(e) && /collecti/i.test(T)) r.chauffage = ""; // un doute (immeuble collectif, VMC gaz) : rien plutôt qu'une chaudière à entretenir
     else if (/electrique/.test(e) && /\bpac\b|pompe a chaleur/.test(d)) r.chauffage = "Pompe à chaleur";
     else if (/electrique/.test(e)) r.chauffage = "Individuel électrique";
     else if (/gaz|gpl|propane/.test(e)) r.chauffage = "Individuel gaz";
@@ -7946,19 +7964,22 @@ async function detecterEquipements(max = 8) {
         try { const { bl, type } = await blobFichier(x.f); n++;
           if (!/pdf/.test(type || "")) { lus[x.k] = "x"; continue; }
           r = equipDepuisTexte(await texteToutPdf(bl), x.g, /audit/i.test(x.f.nom || "")); }
-        catch (e) { arret = true; break; } // Drive pas branché, fichier refusé : on réessaiera au prochain passage
+        catch (e) { // Drive pas branché ou hors ligne : on réessaiera ; ce fichier-là refusé ou effacé : noté, il ne bloque plus les autres
+          const drive = !x.f.chemin, branche = drive ? (DRIVEG.etat === "oui" || racinesPartagees().length > 0) : !!SB;
+          if (!branche || navigator.onLine === false) { arret = true; break; }
+          lus[x.k] = "x"; continue; }
         lus[x.k] = r.dpe ? "dpe" : "lu";
         const src = { nom: x.f.nom || "document", qui: nomEquipSrc(x.g, x.f) };
-        if (r.vmc && !R.vmc) R.vmc = src; if (r.vmcNon) R.vmcNon = true;
-        if (r.cheminee && !R.cheminee) R.cheminee = { ...src, quoi: r.cheminee }; if (r.chemineeNon) R.chemineeNon = true;
+        if (r.vmc && !R.vmc) R.vmc = src; if (r.vmcNon && !R.vmcNon) R.vmcNon = src;
+        if (r.cheminee && !R.cheminee) R.cheminee = { ...src, quoi: r.cheminee }; if (r.chemineeNon && !R.chemineeNon) R.chemineeNon = src;
         if (r.chauffage && !R.chauffage) R.chauffage = { ...src, quoi: r.chauffage };
       }
       const bi = bien(bi0.id); if (!bi) continue; // les données ont pu être rechargées pendant la lecture : on écrit dans la fiche du moment
       if (Object.keys(lus).length) { lu = true; bi.equipLus = { ...(bi.equipLus || {}), ...lus }; }
       const M = bi.equipMain || {}, A = { ...(bi.equipAuto || {}) }, quoi = [];
       const poser = (k, val, src, mot) => { ch.push({ bienId: bi.id, k, avant: bi[k], avantDepuis: bi.vmcDepuis }); bi[k] = val; if (k === "vmc") bi.vmcDepuis = val ? iso(TODAY) : ""; if (val) A[k] = src.nom; else delete A[k]; if (mot) quoi.push({ mot, src }); };
-      if (!M.vmc) { if (R.vmc && !R.vmcNon && !bi.vmc) poser("vmc", true, R.vmc, "VMC"); else if (R.vmcNon && bi.vmc && A.vmc) poser("vmc", false, {}); }
-      if (!M.cheminee) { if (R.cheminee && !R.chemineeNon && !bi.cheminee) poser("cheminee", true, R.cheminee, R.cheminee.quoi); else if (R.chemineeNon && bi.cheminee && A.cheminee) poser("cheminee", false, {}); }
+      if (!M.vmc) { if (R.vmc && !R.vmcNon && !bi.vmc) poser("vmc", true, R.vmc, "VMC"); else if (R.vmcNon && bi.vmc && A.vmc) poser("vmc", false, R.vmcNon, "VMC hors service : case décochée"); }
+      if (!M.cheminee) { if (R.cheminee && !R.chemineeNon && !bi.cheminee) poser("cheminee", true, R.cheminee, R.cheminee.quoi); else if (R.chemineeNon && bi.cheminee && A.cheminee) poser("cheminee", false, R.chemineeNon, "cheminée ou poêle hors service : case décochée"); }
       if (!M.chauffage && !bi.chauffage && R.chauffage) poser("chauffage", R.chauffage.quoi, R.chauffage, "chauffage " + R.chauffage.quoi.replace(/^Individuel /, "").replace(" / granulés", "").toLowerCase());
       bi.equipAuto = A; saveAuto(); // tout de suite : une mise à jour arrivée pendant la lecture suivante ne l'efface pas
       if (quoi.length) trouve.push({ bi, quoi });
