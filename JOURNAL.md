@@ -86,6 +86,13 @@ Payant, seulement si les demandes d'intégration le justifient : Bridge/Powens (
 
 ## Historique
 
+### 18/12/2026 (suite) : parcours d'un propriétaire novice (en ligne)
+- Audit "novice" (55 ans, nom propre, iPhone) : comprend en gros, brancher les outils difficile (banque = relevé PDF, Drive 5 étapes, Gmail bloqué par Google), ne revient pas seul (aucun rappel sans appli installée ni Gmail). Bug trouvé : le 1er "A payé" vert de la fiche était le mois à venir.
+- Expert loyers : mois à venir sous "Prochain loyer" avec "Payé d'avance" ; suivi dès le mois en cours + question "X a déjà payé ?" (`moisAConfirmer`, `creeLe` ; Oui = paiement daté à l'échéance ; pas de rouge ni de relance tant que pas répondu) ; formulaire locataire 9 cases + "Plus d'infos" ; "Mettre le locataire" en vert ; déclaration d'occupation douce (< 30 j) ; titre révision "Tu peux augmenter le loyer de X de N €/mois" ; À faire vide avec bouton. test134.
+- Interface : connexion iPhone sans blocage (installation proposée après un 1er succès) ; mode "en mon nom" sans SIREN / régime / associés ("Ton prénom et nom (écrit sur les quittances)") ; un seul guide "Bien démarrer" ; Drive une méthode + "Copier l'adresse" ; Gmail access_denied → partage WhatsApp ; "MCP" → "connecteur" ; "Gestion locative" par défaut ; presentation.html tutoyée. test135. test88 / test96 / test98 / test47 / test112 adaptés.
+- Relecteur OK (2 passages) ; GTP : échéances, dettes, quittances, trésorerie identiques ; seuls libellés (Prochain loyer, titre révision).
+- Décisions demandées à Théo : e-mail "Point du mois" envoyé par l'appli sans Gmail ; prix / gratuit sur la présentation ; validation Google (vidéo). Restes : connecteur sans date limite de révision ; pas d'"Autre montant" sur le mois à venir ; "Oui" sur un mois déjà clôturé pas testé.
+
 ### 18/12/2026 (suite) : assistant IA aux bons endroits (en ligne)
 - L'assistant "💬 Pose ta question" (accueil seulement, 1 question en novembre) est ajouté en bas de la fiche locataire, de la fiche logement, de Compta › Résumé et d'À faire (2 questions toutes prêtes) ; la recherche propose "💬 Demander à l'assistant" pour une question ; questions épuisées : boutons pour la suite. `poserQuestion(q, ctx)` / `contextePage(ctx)` envoient le contexte de la page (7 500 à 11 500 caractères). Ne part jamais : IBAN, numéros de compte / prêt, e-mail, téléphone, documents, code. Nouveau : noms et parts des associés (SCI à l'IR). Serveur inchangé (limites 5 / jour, 30 / mois).
 - Relecteur OK ; test133 (54 OK), test132, test131, test100, test5, test29, test119, test72 ; avant_apres sans différence. Nouveauté listée sans --annoncer.
