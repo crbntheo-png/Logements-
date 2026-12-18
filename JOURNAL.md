@@ -86,6 +86,11 @@ Payant, seulement si les demandes d'intégration le justifient : Bridge/Powens (
 
 ## Historique
 
+### 18/12/2026 (suite) : point du mois par e-mail sans Gmail (en ligne, notifier v28)
+- Validé par Théo. notifier : `envoyerParAppli` (Brevo, BREVO_API_KEY / BREVO_SENDER) et `envoyerAuMembre` (Gmail de la personne, sinon adresse de l'appli ; plus par le Gmail du propriétaire), seulement vers les membres de l'espace, jamais vers un locataire (relances = Gmail du propriétaire seul). Point du mois : push le 1er et le 5, e-mail le 5, activé par défaut (types.resume.mail=false respecté ; ancien resume:false ignoré), rien si aucun loyer suivi, rien vers @gestion-test.fr. simulerRelances sans espace → 400.
+- Relecteur : OK après corrections. test60 (11 OK, nouvelle version), test5, test135. Le 5 janvier : environ 5 e-mails (dont les 2 associés GTP sans Gmail, par l'adresse de l'appli ; Théo a coupé l'e-mail pour lui).
+- Pas vérifié : un vrai envoi Brevo (premier envoi réel le 5/01/2027).
+
 ### 18/12/2026 (suite) : parcours d'un propriétaire novice (en ligne)
 - Audit "novice" (55 ans, nom propre, iPhone) : comprend en gros, brancher les outils difficile (banque = relevé PDF, Drive 5 étapes, Gmail bloqué par Google), ne revient pas seul (aucun rappel sans appli installée ni Gmail). Bug trouvé : le 1er "A payé" vert de la fiche était le mois à venir.
 - Expert loyers : mois à venir sous "Prochain loyer" avec "Payé d'avance" ; suivi dès le mois en cours + question "X a déjà payé ?" (`moisAConfirmer`, `creeLe` ; Oui = paiement daté à l'échéance ; pas de rouge ni de relance tant que pas répondu) ; formulaire locataire 9 cases + "Plus d'infos" ; "Mettre le locataire" en vert ; déclaration d'occupation douce (< 30 j) ; titre révision "Tu peux augmenter le loyer de X de N €/mois" ; À faire vide avec bouton. test134.
