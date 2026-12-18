@@ -1,4 +1,4 @@
--- 16/11/2026 : plus aucun e-mail envoyé par un serveur commun (Brevo).
+-- 16/11/2026 : plus aucun e-mail envoyé par un serveur commun (Brevo). Depuis le 18/12/2026 : sauf les alertes au membre lui-même sans Gmail (fonction notifier).
 -- Chacun envoie depuis son propre Gmail branché (fonction envoyer-gmail). Remplace envoyer_mail et l'envoi des signalements.
 
 -- 1. Envoi de documents par le serveur : fermé

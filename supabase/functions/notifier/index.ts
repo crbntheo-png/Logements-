@@ -67,9 +67,11 @@ async function envoyerParAppli(a: string, objet: string, texte: string) {
     body: JSON.stringify({ sender, to: [{ email: a }], subject: objet, textContent: texte }) });
   if (!r.ok) throw new Error("envoi de l'appli refusé (" + r.status + ")");
 }
-async function envoyerAuMembre(admin: any, m: any, pr: any, objet: string, texte: string) {
+const ADRESSE_TEST = (a: string) => /@gestion-test\.fr$/i.test(String(a || "").trim()); // comptes de test : domaine sans boîte (rebonds)
+async function envoyerAuMembre(admin: any, m: any, _pr: any, objet: string, texte: string) {
+  if (!m.email || ADRESSE_TEST(m.email)) return false;
   try { await envoyerParGmail(admin, m.user_id, [m.email], objet, texte); return true; } catch (_) { /* pas de Gmail branché */ }
-  if (pr && pr.user_id !== m.user_id) { try { await envoyerParGmail(admin, pr.user_id, [m.email], objet, texte); return true; } catch (_) { /* idem */ } }
+  // plus par le Gmail du propriétaire (ses "Envoyés" se remplissaient) : l'adresse de l'appli
   try { await envoyerParAppli(m.email, objet, texte); return true; } catch (_) { return false; }
 }
 const enTete = (s: string) => /^[\x20-\x7e]*$/.test(s) ? s : "=?UTF-8?B?" + b64u8(new TextEncoder().encode(s)) + "?=";
@@ -205,6 +207,7 @@ Deno.serve(async (req) => {
     await alerter(admin, d.espace_id, "candidature", { titre, texte, url: "./#afaire", tag: "cand-" + d.id }, { titre, texte: `${d.nom} a déposé son dossier depuis le lien de ton annonce (${texte}).\n\nOuvre l'appli pour le voir : ${APP}/#afaire` });
     return rep({ ok: true });
   }
+  if (seulUser && corps.simulerRelances && !corps.espace) return rep({ erreur: "espace manquant" }, 400);
   if (seulUser && corps.essai && !corps.simulerRelances) {
     const { data: ss } = await admin.from("push_abonnements").select("*").eq("user_id", seulUser); let n = 0;
     for (const x of ss || []) { try { await webpush.sendNotification({ endpoint: x.endpoint, keys: { p256dh: x.p256dh, auth: x.auth } }, JSON.stringify({ titre: "🔔 Essai réussi", texte: "Les notifications de Gestion locative arrivent bien sur ce téléphone.", url: "./#reglages", tag: "essai" })); n++; } catch (_) {} }
@@ -241,7 +244,7 @@ Deno.serve(async (req) => {
     for (const { b, e } of L) if (e.statut === "retard" && e.jours === 3 && !(await dejaEnvoye(`ret-${esp.id}-${b.id}-${CUR}`)))
       nPush += await envoyerPush(users, { titre: `⏰ Loyer de ${prenom(b.nom)} pas encore reçu`, texte: `${eur(e.reste)} attendus depuis 3 jours · ${nomEsp}. Un petit rappel gentil suffit souvent.`, url: `./#bail-${b.id}`, tag: "ret-" + b.id }, "retard");
     // 3. Le 1er et le 5 du mois : résumé
-    if (resumeDuJour || seulUser) {
+    if ((resumeDuJour || seulUser) && L.length) { // aucun loyer suivi ce mois-ci : pas de point du mois ("0 sur 0")
       const recus = L.filter((x: any) => x.e.statut === "paye").length, att = L.reduce((s: number, x: any) => s + x.e.du, 0), rec = L.reduce((s: number, x: any) => s + Math.min(x.e.paye, x.e.du), 0);
       const ligne = (x: any) => `• ${x.b.nom} : ${x.e.statut === "paye" ? "payé ✓" : x.e.statut === "retard" ? `en retard de ${x.e.jours} j (${eur(x.e.reste)})` : x.e.statut === "etale" ? "étalé (accord en cours)" : x.e.statut === "partiel" ? `${eur(x.e.paye)} reçus sur ${eur(x.e.du)}` : `attendu le ${x.e.due.getDate()}`}`;
       const titre = `Loyers de ${MOIS[auj.getMonth()]} : ${recus} sur ${L.length} reçus`, texte = `${titre} (${eur(rec)} / ${eur(att)}) · ${nomEsp}\n\n${L.map(ligne).join("\n")}\n\nOuvrir l'appli : ${APP}\n\nTu reçois ce point le 5 de chaque mois. Pour l'arrêter : Réglages › Notifications.`;

@@ -17,7 +17,7 @@ Ce fichier sert à une nouvelle session Claude Code (ou à un humain) pour compr
 | Brique | Rôle | Où |
 |---|---|---|
 | Supabase (projet `bcfcrqmpeyaoovluvhhn`) | Comptes (connexion par code e-mail), données, photos, documents, fonctions serveur | `supabase/*.sql`, `supabase/functions/` |
-| Brevo | Seulement les codes de connexion de secours (tout le reste part du Gmail de chacun) | clé dans le coffre (vault) Supabase |
+| Brevo | Codes de connexion de secours + alertes au membre lui-même sans Gmail (point du mois le 5, problème signalé…), depuis l'adresse de l'appli (notifier, `envoyerParAppli`). Jamais vers un locataire. | clé dans le coffre (vault) Supabase |
 | Gmail (connexion Google, droit « envoyer » seulement) | Envoi depuis l'adresse de chaque utilisateur | fonction `supabase/functions/envoyer-gmail` |
 | Pennylane | Lecture du compte bancaire de l'espace GTP INVEST, toutes les heures | `supabase/banque.sql` (tâche planifiée `banque-synchro`) |
 | Cloudflare Pages | Hébergement | `deploy.sh` |

@@ -2184,7 +2184,7 @@ async function initExtras() {
   try { DL = window.claude && window.claude.use ? await window.claude.use("downloads") : null; } catch (e) { DL = null; }
   if (MODE !== "chargement") render();
 }
-// Envoi direct seulement depuis le Gmail branché de la personne (jamais par un serveur commun)
+// E-mails aux locataires : seulement depuis le Gmail branché de la personne. Alertes au membre lui-même sans Gmail : adresse de l'appli (notifier)
 const peutEnvoyer = () => !!MCP || !!(SB && ESPACE && GMAIL);
 
 
