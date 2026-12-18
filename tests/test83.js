@@ -15,6 +15,7 @@ let ok = 0, ko = 0; const t = (c, m) => { c ? ok++ : ko++; console.log((c ? 'OK 
   await p.waitForTimeout(1500); await p.evaluate(() => { MODE = 'nouvel-espace'; render(); }); await p.fill('#esp_nom', 'Test banque pourquoi'); await p.click('#esp_btn'); await p.waitForTimeout(2000);
   const ESP = await p.evaluate(() => ESPACE);
   await p.evaluate(async () => { await chargerMembres(); BQ_OUVERTE = true; BANQUE = { etat: 'ok', ops: [], comptes: [], lien: null }; view.comptaOnglet = 'banque'; go('compta'); render(); }); await p.waitForTimeout(500);
+  await p.evaluate(() => { const d = document.querySelector('details.bq-comment'); if (d) d.open = true; }); // l'explication est repliée dans "Comment faire ?" (boutons d'abord)
   let txt = await p.locator('#app').innerText();
   t(/Le plus simple : relier ta banque/.test(txt) && /Pourquoi brancher ta banque, et est-ce sûr/.test(txt), 'Compta › Banque : "Relier ma banque" + "🔒 Pourquoi brancher ta banque, et est-ce sûr ?"');
   await p.evaluate(() => relierBanque()); await p.waitForTimeout(800);

@@ -94,7 +94,7 @@ nav.tabs a.on { background: var(--accent-soft); color: var(--accent); }
 #bottomnav { display: none; }
 @media (max-width: 860px) {
   #bottomnav { display: grid; grid-template-columns: repeat(5, 1fr); align-items: center; position: fixed; left: 0; right: 0; bottom: 0; z-index: 30; height: calc(var(--nav-h) + var(--sab)); padding: 0 max(6px, env(safe-area-inset-right, 0px)) var(--sab) max(6px, env(safe-area-inset-left, 0px)); background: var(--surface); backdrop-filter: saturate(1.4) blur(14px); -webkit-backdrop-filter: saturate(1.4) blur(14px); border-top: 1px solid var(--line); }
-  #bottomnav a { position: relative; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 3px; height: var(--nav-h); color: var(--muted); font-size: .68rem; font-weight: 700; text-decoration: none; }
+  #bottomnav a { position: relative; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 3px; height: var(--nav-h); color: var(--ink-2); font-size: .75rem; font-weight: 700; text-decoration: none; }
   #bottomnav a .ic { width: 23px; height: 23px; }
   #bottomnav a.on { color: var(--accent); }
   #bottomnav a.on .ic { stroke-width: 2.3; }
@@ -108,7 +108,7 @@ main { max-width: 1120px; margin: 0 auto; padding-left: max(16px, env(safe-area-
 @media (max-width: 860px) { main { padding-block: 18px calc(var(--nav-h) + 32px + var(--sab)); gap: 20px; } }
 .head { display: flex; justify-content: space-between; align-items: flex-end; gap: 12px; flex-wrap: wrap; }
 .head p { margin-top: 4px; color: var(--muted); }
-.back { display: inline-flex; align-items: center; gap: 4px; color: var(--muted); font-weight: 650; font-size: .88rem; margin-bottom: 8px; }
+.back { display: inline-flex; align-items: center; gap: 4px; color: var(--ink-2); font-weight: 700; font-size: .92rem; margin: -6px 0 4px -8px; min-height: 44px; padding: 0 10px 0 8px; border-radius: 10px; }
 .row { display: flex; gap: 8px; flex-wrap: wrap; align-items: center; }
 section { display: flex; flex-direction: column; gap: 12px; min-width: 0; }
 h2.sec { font-size: 1.05rem; display: flex; align-items: center; gap: 8px; }
@@ -126,21 +126,22 @@ h2.sec .count { font-size: .75rem; font-weight: 800; color: var(--muted); backgr
 .empty.party .ic { width: 34px; height: 34px; color: var(--accent); }
 
 /* Boutons */
-button, .btn { font: 650 .9rem/1 var(--font); display: inline-flex; align-items: center; justify-content: center; gap: 7px; height: 40px; padding: 0 16px; border-radius: 12px; border: 1px solid transparent; background: var(--surface-2); color: var(--ink); cursor: pointer; white-space: nowrap; text-decoration: none; transition: background-color .15s, border-color .15s, color .15s; }
+button, .btn { font: 650 .9rem/1 var(--font); display: inline-flex; align-items: center; justify-content: center; gap: 7px; height: 44px; padding: 0 16px; border-radius: 12px; border: 1px solid transparent; background: var(--surface-2); color: var(--ink); cursor: pointer; white-space: nowrap; text-decoration: none; transition: background-color .15s, border-color .15s, color .15s; }
 button:hover, .btn:hover { background: var(--surface-3); text-decoration: none; }
 button:disabled { opacity: .55; cursor: default; }
 button.primary, .btn.primary { background: var(--accent); color: var(--accent-ink); }
 button.primary:hover { background: var(--accent-2); }
 button.danger { color: var(--bad); background: var(--bad-soft); }
 button.ghost { background: transparent; color: var(--muted); }
+button.ghost:not([aria-label]):not(.lr-main) { color: var(--ink-2); box-shadow: inset 0 0 0 1.5px #cdd2db; box-shadow: inset 0 0 0 1.5px color-mix(in srgb, var(--ink) 20%, transparent); }
 button.ghost:hover { background: var(--surface-2); color: var(--ink); }
-button.small, .btn.small { height: 34px; padding: 0 12px; font-size: .84rem; border-radius: 10px; }
+button.small, .btn.small { height: auto; min-height: 44px; padding: 0 12px; font-size: .84rem; border-radius: 10px; }
 button.big { height: 52px; font-size: 1rem; border-radius: 14px; width: 100%; }
 button .ic { width: 18px; height: 18px; }
 button.small .ic { width: 16px; height: 16px; }
 
 /* Pastilles d'état */
-.pill { display: inline-flex; align-items: center; gap: 5px; font-size: .74rem; font-weight: 750; padding: 3px 9px; border-radius: 99px; white-space: nowrap; line-height: 1.4; }
+.pill { display: inline-flex; align-items: center; gap: 5px; font-size: .8125rem; font-weight: 750; padding: 3px 9px; border-radius: 99px; white-space: nowrap; line-height: 1.4; }
 .boite-adr { display: flex !important; align-items: center; gap: 8px; } .boite-adr b { flex: 1; min-width: 0; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; font-size: .9rem; }
 .boite-aide summary { cursor: pointer; color: var(--accent); font-weight: 600; font-size: .9rem; } .boite-aide p { margin-top: 6px; }
 .doc-tuiles { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px; } @media (min-width: 700px) { .doc-tuiles { grid-template-columns: repeat(4, minmax(0, 1fr)); } }
@@ -195,7 +196,7 @@ html:has(body.ptr-actif), body.ptr-actif { overscroll-behavior-y: contain; }
 
 /* Bandeau exemple */
 .banner { display: flex; align-items: center; justify-content: space-between; gap: 12px; flex-wrap: wrap; background: var(--warn-soft); color: var(--ink); border-radius: var(--r); padding: 12px 14px 12px 16px; font-weight: 650; font-size: .9rem; }
-.banner span { display: inline-flex; align-items: center; gap: 8px; }
+.banner span { display: inline-flex; align-items: center; gap: 8px; } .banner span.bn-t { display: inline; } .grp-go { align-self: flex-start; margin-top: 8px; }
 
 /* Accueil : salutation et carte du mois */
 .greet h1 { font-size: 1.75rem; }
@@ -259,7 +260,7 @@ details.rgl { scroll-margin-top: 76px; }
 .lr-main .tx small { color: var(--muted); font-size: .84rem; overflow: hidden; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; }
 .lr-r { text-align: right; display: flex; flex-direction: column; align-items: flex-end; gap: 4px; flex-shrink: 0; font-variant-numeric: tabular-nums; }
 .lr-r small { color: var(--muted); font-size: .8rem; }
-.lr-main .tx small { overflow-wrap: anywhere; }
+.lr-main .tx small { overflow-wrap: anywhere; } .lr-loyer .lr-main .tx small { display: block; -webkit-line-clamp: unset; overflow: visible; }
 @media (max-width: 360px) { .lr-r { flex-shrink: 1; max-width: 42%; } .lr-r .pill { white-space: normal; text-align: center; line-height: 1.15; } .lr-main .ico-cat { width: 32px; height: 32px; } }
 .lr-acts { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 10px; padding-left: 56px; }
 .lr-acts.sans-av { padding-left: 0; }
@@ -307,8 +308,8 @@ details.menu-plus .menu button:hover, details.menu-plus .menu a:hover { backgrou
 .maj-bandeau button { flex-shrink: 0; }
 .maj-statut { margin: 10px 0 0; font-weight: 650; }
 @media (max-width: 420px) { /* petits écrans : un texte long passe à la ligne au lieu de sortir de l'écran */
-  button:not(.cq):not(.icon-btn), .btn { white-space: normal; height: auto; min-height: 40px; padding-top: 8px; padding-bottom: 8px; line-height: 1.25; max-width: 100%; text-align: center; }
-  button.small:not(.cq), .btn.small { min-height: 34px; padding-top: 6px; padding-bottom: 6px; }
+  button:not(.cq):not(.icon-btn), .btn { white-space: normal; height: auto; min-height: 44px; padding-top: 8px; padding-bottom: 8px; line-height: 1.25; max-width: 100%; text-align: center; }
+  button.small:not(.cq), .btn.small { min-height: 44px; padding-top: 6px; padding-bottom: 6px; }
   .table-wrap table td { overflow-wrap: anywhere; }
 }
 .penny-choix { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
@@ -343,6 +344,8 @@ details.menu-plus .menu button:hover, details.menu-plus .menu a:hover { backgrou
 .renta-pq { margin: -4px 0 14px; padding: 0 4px; }
 .renta-pq ul { padding-left: 18px; line-height: 1.6; }
 .tab-pret td, .tab-pret th { padding: 6px 8px; font-size: .85rem; }
+.bq-go { margin: 4px 0 8px; } .bq-go button { min-height: 48px; } details.bq-comment { font-size: .95rem; } details.bq-comment summary { font-size: .9rem; }
+.mois-bail { margin: 4px 0 18px; }
 .acts-li { display: flex; gap: 6px; flex-shrink: 0; flex-wrap: wrap; justify-content: flex-end; }
 .todo li.deux { flex-wrap: wrap; }
 details.surv > summary { cursor: pointer; list-style: none; display: flex; align-items: center; gap: 6px; }
@@ -360,7 +363,8 @@ details.surv[open] > summary::before { transform: rotate(90deg); }
 .todo .tx { flex: 1; min-width: 0; font-weight: 650; font-size: .92rem; line-height: 1.35; }
 .todo .tx small { display: block; font-weight: 500; color: var(--muted); font-size: .82rem; margin-top: 1px; }
 .todo .tx a { color: var(--ink); }
-.more { display: inline-flex; align-items: center; gap: 4px; font-size: .88rem; }
+.err-drive p { margin: 0 0 12px; color: var(--ink); font-weight: 650; } .err-drive .row { justify-content: center; } .err-drive button, .err-drive .btn { min-height: 48px; }
+.more { display: inline-flex; align-items: center; gap: 4px; font-size: .92rem; font-weight: 700; min-height: 44px; padding: 0 8px; margin-right: -8px; }
 
 /* Raccourcis */
 .quick { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 10px; }
@@ -405,7 +409,7 @@ details.surv[open] > summary::before { transform: rotate(90deg); }
 .cq:hover { opacity: 1; background: var(--accent-soft); }
 .cq-box { padding: 20px; } .cq-box h2 { font-size: 1.1rem; margin: 0; } .cq-box p { line-height: 1.55; }
 dl.lexique dt { font-weight: 750; margin-top: 12px; } dl.lexique dd { margin: 4px 0 0; color: var(--ink-2); line-height: 1.5; }
-details.pq { margin-top: 6px; font-size: .84rem; } details.pq summary { cursor: pointer; color: var(--accent); font-weight: 700; list-style: none; display: inline; }
+details.pq { margin-top: 6px; font-size: .84rem; } details.pq summary { cursor: pointer; color: var(--accent); font-weight: 700; list-style: none; display: inline-flex; align-items: center; min-height: 40px; padding: 8px 2px; }
 details.pq summary::-webkit-details-marker { display: none; } details.pq p { margin: 6px 0 0; color: var(--ink-2); line-height: 1.45; }
 .tons { gap: 6px; margin: 6px 0; }
 .parcours .etapes { list-style: none; margin: 10px 0 0; padding: 0; } .parcours .etape .note { margin: 4px 0 8px; }
@@ -469,7 +473,7 @@ details.grp-t > summary .chev { transition: transform .2s; opacity: .5; }
 details.grp-t[open] > summary .chev { transform: rotate(90deg); }
 details.grp-t[open] { padding-bottom: 6px; }
 details.grp-t .task { box-shadow: none; border-top: 1px solid var(--line); border-radius: 0; margin: 0; }
-@media (max-width: 600px) { .tasks .task .d { display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; } }
+@media (max-width: 600px) { .tasks .task .d:not(.tout) { display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; cursor: pointer; } }
 .auto-aide { background: var(--accent-soft); border-radius: var(--r); padding: 12px 14px; display: grid; gap: 6px; font-size: .9rem; }
 .auto-aide p { margin: 0; color: var(--ink-2); line-height: 1.4; }
 .auto-aide .row { margin-top: 4px; }
@@ -516,7 +520,10 @@ button.suite, button.dpe-chip { text-align: left !important; justify-content: fl
 .suivi-bien h3 { margin: 14px 0 6px; font-size: .9rem; color: var(--muted); } .sb-stats { display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; } .sb-s { background: var(--bg, rgba(0,0,0,.03)); border-radius: 12px; padding: 10px; display: flex; flex-direction: column; gap: 2px; min-width: 0; } .sb-s b { font-size: 1.05rem; overflow-wrap: anywhere; } .sb-s span { font-size: .8rem; color: var(--muted); } .sb-s small { font-size: .72rem; color: var(--muted); } .sb-s.bad b { color: var(--bad); } .sb-s.ok b { color: var(--ok, inherit); } .sb-s.warn b { color: var(--accent); } .sb-dates { list-style: none; margin: 0; padding: 0; } .sb-dates li { display: flex; gap: 10px; padding: 6px 0; border-top: 1px solid var(--line); font-size: .9rem; } .sb-dates li:first-child { border-top: 0; } .sb-d { flex: none; color: var(--muted); min-width: 74px; }
 .a-completer .acts-c { display: flex; flex-direction: column; align-items: stretch; gap: 4px; flex: none; } .a-completer .pas-besoin { font-size: .8rem; padding: 4px 8px; min-height: 0; color: var(--muted); }
 .a-completer ul.todo li .tx small { display: block; }
-details.pli-mini > summary { cursor: pointer; font-size: .85rem; color: var(--accent); padding: 6px 0; }
+@media (max-width: 600px) { .a-completer ul.todo li { flex-wrap: wrap; } .a-completer ul.todo li .tx { flex: 1 1 60%; } .a-completer .acts-c { flex-basis: 100%; flex-direction: row; flex-wrap: wrap; padding-left: 52px; gap: 8px; } }
+.a-completer .pas-besoin { min-height: 44px !important; }
+.sec-head > button:not(.cq), .sec-head > .btn:not(.cq) { white-space: nowrap; flex: none; }
+details.pli-mini > summary { cursor: pointer; font-size: .85rem; color: var(--accent); padding: 6px 0; min-height: 40px; display: flex; align-items: center; font-weight: 700; } details.pli-mini > summary::-webkit-details-marker { display: none; } details.pli-mini > summary::before { content: "›"; margin-right: 6px; font-size: 1.2em; } details.pli-mini[open] > summary::before { content: "⌄"; }
 body.lecture #app .row > button, body.lecture #app .acts, body.lecture #app .tile .row, body.lecture #app .todo li > button, body.lecture .top-acts .primary, body.lecture .top-acts [aria-label="Ajouter"], body.lecture .hero .cta, body.lecture #app .card form button, body.lecture .parcours .row { display: none !important; }
 .todo.plat { box-shadow: none; border: 1px solid var(--line); } .todo.plat li { min-height: 52px; } .money { font-variant-numeric: tabular-nums; white-space: nowrap; }
 details.pli > summary { list-style: none; cursor: pointer; display: flex; align-items: center; justify-content: space-between; gap: 8px; padding: 2px 0; }
@@ -525,7 +532,7 @@ details.pli > summary .ic { transition: transform .15s; color: var(--muted); }
 details.pli[open] > summary .ic { transform: rotate(90deg); }
 details.pli[open] > summary { margin-bottom: 10px; }
 .guide-c { display: flex; flex-direction: column; gap: 10px; }
-.gc-h { display: flex; align-items: center; gap: 8px; } .gc-h .gc-x { margin-left: auto; width: 34px; height: 34px; }
+.gc-h { display: flex; align-items: center; gap: 8px; } .gc-h .gc-x { margin-left: auto; width: 44px; height: 44px; }
 .gc-t { margin: 0; font-size: .92rem; line-height: 1.4; } .gc-t .note { font-weight: 500; }
 details.anciens summary { cursor: pointer; color: var(--muted); font-weight: 700; font-size: .9rem; padding: 6px 0; list-style: none; display: inline-flex; align-items: center; gap: 6px; }
 details.anciens summary::-webkit-details-marker { display: none; }
@@ -547,6 +554,7 @@ details.anciens .todo { margin-top: 10px; }
 .kpis { display: grid; gap: 12px; grid-template-columns: repeat(4, minmax(0, 1fr)); }
 @media (max-width: 860px) { .kpis { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
 .kpi { background: var(--surface); border-radius: var(--r); padding: 16px; box-shadow: var(--sh-2); display: flex; flex-direction: column; gap: 4px; }
+#app button.kpi-go { height: auto; align-items: flex-start; justify-content: flex-start; text-align: left; padding: 16px; font: inherit; color: var(--ink); white-space: normal; border: 0; } #app button.kpi-go small { color: var(--accent); font-weight: 700; text-align: left; }
 .kpi span { color: var(--muted); font-size: .76rem; font-weight: 700; }
 .kpi b { font-size: clamp(1.05rem, 5.4vw, 1.4rem); overflow-wrap: anywhere; font-weight: 800; letter-spacing: -.02em; }
 .kpi small { color: var(--muted); font-size: .8rem; }
@@ -655,6 +663,7 @@ form.f .full { grid-column: 1 / -1; }
 .choix-plus { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 12px; padding: 4px 2px 0 32px; }
 .choix-plus .full { grid-column: 1 / -1; }
 .choix-plus input, .choix-plus select { width: 100%; min-width: 0; }
+.mdel-zone { margin-top: 18px; padding-top: 14px; border-top: 1px dashed var(--line); }
 .modal form.f > .full.row:last-child { position: sticky; bottom: -22px; background: var(--surface); padding-block: 14px 22px; margin-bottom: -22px; border-top: 1px solid var(--line); z-index: 2; }
 #fSci > .full.row:last-child { position: sticky; bottom: 0; background: var(--surface); padding-block: 14px; border-top: 1px solid var(--line); z-index: 2; }
 @media (max-width: 860px) { #fSci > .full.row:last-child { bottom: calc(var(--nav-h) + var(--sab)); } }
@@ -710,7 +719,7 @@ ul.rel .row select { flex: 1; min-width: 140px; }
 .bq-choix { display: grid; gap: 6px; max-height: 300px; overflow-y: auto; } #overlay .bq-l, .bq-l { display: flex; flex-direction: row; align-items: center; justify-content: flex-start; gap: 10px; padding: 8px 10px; border: 1px solid var(--line); border-radius: 10px; cursor: pointer; font-weight: 600; text-align: left; min-height: 0; height: auto; } #overlay .bq-l input, .bq-l input { width: 18px; height: 18px; min-height: 0; flex: 0 0 auto; margin: 0; padding: 0; } .bq-l span { flex: 1; min-width: 0; } .bq-l img { width: 28px; height: 28px; object-fit: contain; border-radius: 6px; background: #fff; } .bq-l:has(input:checked) { border-color: var(--accent); background: var(--accent-soft); }
 .bq-blocs { display: grid; gap: 10px; margin-bottom: 10px; } .bq-bloc { border: 1px solid var(--line); border-radius: 14px; padding: 12px 14px; display: grid; gap: 6px; background: var(--surface); } .bq-bloc.ok { border-color: color-mix(in srgb, var(--ok) 35%, var(--line)); } .bq-bloc.warn { border-color: var(--warn); background: var(--warn-soft); } .bq-bloc p { margin: 0; }
 .c-onglets { display: grid; grid-template-columns: repeat(4, 1fr); gap: 4px; padding: 4px; border-radius: 14px; background: var(--surface-2); margin: 0; position: sticky; top: calc(env(safe-area-inset-top, 0px) + 66px); z-index: 5; box-shadow: 0 0 0 4px var(--bg); }
-#app .c-onglets button { display: grid; justify-items: center; gap: 2px; min-height: 52px; padding: 6px 2px; border: 0; box-shadow: none; background: none; border-radius: 10px; font-size: .78rem; font-weight: 600; color: var(--muted); position: relative; }
+#app .c-onglets button { display: grid; justify-items: center; gap: 2px; min-height: 52px; padding: 6px 2px; border: 0; box-shadow: none; background: none; border-radius: 10px; font-size: .8rem; font-weight: 650; color: var(--ink-2); position: relative; }
 #app .c-onglets button span { font-size: 1.15rem; line-height: 1; } #app .c-onglets button.on { background: var(--surface); color: var(--ink); box-shadow: 0 1px 3px rgba(0,0,0,.12); }
 .c-pastille { position: absolute; top: 4px; right: 8px; min-width: 18px; height: 18px; padding: 0 5px; border-radius: 99px; background: var(--accent); color: var(--accent-ink); font-style: normal; font-size: 11px; line-height: 18px; }
 .c-note { margin: 0 2px; } .c-corps { display: flex; flex-direction: column; gap: 22px; min-width: 0; }
@@ -803,18 +812,19 @@ ul.rel .row select { flex: 1; min-width: 140px; }
 .sr-res small { color: var(--muted); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: .82rem; }
 .sr-res .avatar { width: 38px; height: 38px; border-radius: 12px; font-size: .8rem; }
 .sr-i { width: 38px; height: 38px; border-radius: 12px; background: var(--surface-2); color: var(--ink-2); display: grid; place-items: center; flex: none; }
-.sr-res li.vide { color: var(--muted); cursor: default; justify-content: center; }
+.sr-res li.vide { color: var(--muted); cursor: default; justify-content: center; flex-direction: column; align-items: stretch; text-align: center; gap: 12px; } .sr-suite { display: grid; gap: 8px; } .sr-suite button { width: 100%; min-height: 48px; }
 @media (max-width: 560px) { .sr-wrap { padding: 0; align-items: stretch; background: var(--surface); } .sr-box { border-radius: 0; max-height: none; height: 100%; box-shadow: none; padding-top: env(safe-area-inset-top, 0px); } }
 
 /* Divers */
 .toast { position: fixed; left: 50%; transform: translateX(-50%); bottom: calc(24px + env(safe-area-inset-bottom, 0px)); background: var(--ink); color: var(--bg); padding: 12px 18px; border-radius: 14px; font-weight: 650; font-size: .9rem; z-index: 2147483000; width: max-content; max-width: calc(100% - 32px); box-shadow: var(--sh-3); text-align: center; pointer-events: none; }
 .toast.avec-action { pointer-events: auto; display: flex; align-items: center; gap: 14px; text-align: left; padding: 10px 10px 10px 18px; }
-.toast-undo { background: transparent; color: var(--gold); border: 0; font-weight: 800; height: 36px; padding: 0 12px; border-radius: 10px; flex: none; }
+.toast-undo { background: transparent; color: var(--gold); border: 0; font-weight: 800; height: 44px; padding: 0 12px; border-radius: 10px; flex: none; }
 .toast-undo:hover { background: rgba(255,255,255,.08); }
 :root[data-theme="dark"] .toast-undo { color: #0b6b58; }
 @media (prefers-color-scheme: dark) { :root:not([data-theme="light"]) .toast-undo { color: #0b6b58; } }
 :root[data-theme="dark"] .toast-undo:hover { background: rgba(0,0,0,.06); }
 @media (max-width: 860px) { .toast { bottom: calc(var(--nav-h) + 14px + var(--sab)); } }
+body:has(#focus:not([hidden]) .sr-wrap) .toast { bottom: calc(12px + env(safe-area-inset-bottom, 0px)); }
 .loader { display: flex; align-items: center; justify-content: center; gap: 12px; padding: 80px 0; color: var(--muted); font-weight: 650; }
 .spin { width: 22px; height: 22px; border-radius: 50%; border: 3px solid var(--line); border-top-color: var(--accent); animation: tourne .8s linear infinite; }
 @keyframes tourne { to { transform: rotate(360deg); } }
@@ -826,7 +836,10 @@ ul.rel .row select { flex: 1; min-width: 140px; }
 .docbar { background: var(--surface); border-radius: var(--r); padding: 8px; box-shadow: var(--sh-2); flex-wrap: nowrap; }
 @media (max-width: 380px) { .docbar { flex-wrap: wrap; } .docbar .row { flex-wrap: wrap; } .docbar button { padding-left: 10px; padding-right: 10px; } }
 .docbar .row { flex-wrap: nowrap; min-width: 0; }
-.docbar .doc-t { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; font-size: .95rem; }
+.docbar .doc-t { overflow: hidden; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; line-height: 1.2; font-size: .95rem; overflow-wrap: anywhere; }
+.docbar .fermer { flex: none; width: 44px; height: 44px; }
+.emailbox.haut { margin: 0 0 12px; } .emailbox.haut .doc-acts { gap: 8px; } .emailbox.haut .doc-acts #dsend { min-height: 48px; padding-left: 18px; padding-right: 18px; } .emailbox.haut textarea { min-height: 110px; }
+.voir-lettre { width: min(840px, 100%); } .voir-lettre > summary { list-style: none; cursor: pointer; display: flex; align-items: center; justify-content: center; gap: 8px; min-height: 48px; padding: 10px 16px; border-radius: var(--r); background: var(--surface); box-shadow: var(--sh-2); font-weight: 700; color: var(--accent); } .voir-lettre > summary::-webkit-details-marker { display: none; } .voir-lettre[open] > summary { margin-bottom: 12px; }
 @media (max-width: 600px) { .docbar:has(#dsigner) button:not(#dsigner) .lbl { display: none; } }
 .docbar > .row:first-child { flex: 1 1 auto; min-width: 0; } .docbar > .row:last-child { flex: 0 0 auto; } .docbar .doc-t { min-width: 0; }
 .docbar button { box-shadow: none; }
@@ -859,6 +872,7 @@ input.code { font-size: 1.6rem; letter-spacing: .4em; text-align: center; font-w
   body.printing > *:not(#overlay) { display: none !important; }
   body.printing #overlay { position: static; background: none; padding: 0; overflow: visible; display: block; }
   body.printing .docbar, body.printing .emailbox { display: none !important; }
+  .voir-lettre > summary, #overlay .emailbox.haut { display: none !important; }
   body.printing .paper { box-shadow: none; width: 100%; padding: 0; }
 }
 .barre{height:10px;border-radius:99px;background:var(--line,#e5e7eb);overflow:hidden;margin:10px 0 6px}.barre i{display:block;height:100%;background:var(--accent,#0b7a64);border-radius:99px;transition:width .4s}
@@ -1701,14 +1715,16 @@ function sectionClassement(y) {
 function allerA(id) { const el = document.getElementById(id) || document.querySelector("." + id); if (!el) return; el.scrollIntoView({ behavior: "smooth", block: "start" }); }
 function ignorerSortie(tx) { avecAnnuler(() => { S.banqueVus = Object.assign({}, S.banqueVus, { [tx]: "ignore" }); save(); render(); toast("Noté : ce n'est pas une dépense"); }); }
 function sectionBanque() {
-  if (!SB || !BANQUE.lien) return `<details class="card rgl install-tuto" open><summary><span class="rgl-ico" aria-hidden="true">🏦</span><span class="tx"><b>Ta banque dans l'appli</b><small>Les loyers se cochent tout seuls · comment faire</small></span>${ic("chevR", "chev")}</summary><div class="rgl-c">
+  if (!SB || !BANQUE.lien) { const relier = SB && estProprio() && bqOuverte(); return `<details class="card rgl install-tuto" open><summary><span class="rgl-ico" aria-hidden="true">🏦</span><span class="tx"><b>Ta banque dans l'appli</b><small>Les loyers se cochent tout seuls</small></span>${ic("chevR", "chev")}</summary><div class="rgl-c">
+    <div class="row bq-go"><button class="primary" onclick="importerReleve()">📄 Donner mon relevé</button>${relier ? `<button onclick="relierBanque()">🏦 Relier ma banque</button>` : ""}</div>
     ${blocQonto()}
     ${SB && estProprio() && !bqOuverte() ? `<div class="bq-direct-cta">${blocReleveAuLieu()}</div>` : ""}
-    ${SB && estProprio() && bqOuverte() ? `<div class="bq-direct-cta"><p class="note"><b>Le plus simple : relier ta banque.</b> Les loyers se cochent tout seuls, gratuitement, en lecture seule.</p>${explicationBanque(false)}<div class="row"><button class="primary" onclick="relierBanque()">🏦 Relier ma banque</button></div><p class="note small" style="margin-top:10px">Tu préfères ne pas la relier ? Ton relevé une fois par mois marche aussi :</p></div>` : SB && estProprio() ? "" : `<p class="note"><b>Pourquoi :</b> les loyers reçus se cochent tout seuls, les quittances sont prêtes, et la compta se remplit avec tes dépenses. Tu n'as presque plus besoin d'ouvrir l'appli de ta banque.</p>`}
-    <h3>${SB && estProprio() && bqOuverte() ? "Ou bien" : "Une fois par mois, 2 minutes"} : ton relevé</h3>
+    <details class="pq bq-comment"><summary>Comment faire ?</summary>
+    ${relier ? `<div class="bq-direct-cta"><p class="note"><b>Le plus simple : relier ta banque.</b> Les loyers se cochent tout seuls, gratuitement, en lecture seule.</p>${explicationBanque(false)}<p class="note small" style="margin-top:10px">Tu préfères ne pas la relier ? Ton relevé une fois par mois marche aussi :</p></div>` : SB && estProprio() ? "" : `<p class="note"><b>Pourquoi :</b> les loyers reçus se cochent tout seuls, les quittances sont prêtes, et la compta se remplit avec tes dépenses. Tu n'as presque plus besoin d'ouvrir l'appli de ta banque.</p>`}
+    <h3>${relier ? "Ou bien" : "Une fois par mois, 2 minutes"} : ton relevé</h3>
     ${guideReleve()}
-    <div class="row"><button class="primary" onclick="importerReleve()">📄 Donner mon relevé</button></div>
-    ${SB && estProprio() ? `<div class="penny-cta"><b>Tu utilises Pennylane ?</b> Tout devient automatique : l'appli lit ton compte toute seule, toutes les heures.<button class="small primary" onclick="assistantPennylane()">Brancher Pennylane</button></div>` : ""}</div></details>`;
+    <div class="row"><button class="primary" onclick="importerReleve()">📄 Donner mon relevé</button></div></details>
+    ${SB && estProprio() ? `<div class="penny-cta"><b>Tu utilises Pennylane ?</b> Tout devient automatique : l'appli lit ton compte toute seule, toutes les heures.<button class="small primary" onclick="assistantPennylane()">Brancher Pennylane</button></div>` : ""}</div></details>`; }
   const PAR_PAGE = 8, filtre = view.banqueFiltre || "tout";
   const tous = BANQUE.ops.filter(o => filtre === "tout" || (filtre === "entrees" ? o.montant > 0 : o.montant < 0));
   const nbPages = Math.max(1, Math.ceil(tous.length / PAR_PAGE)), page = Math.min(view.banquePage || 0, nbPages - 1);
@@ -3096,8 +3112,10 @@ function majRecherche() {
   }
   if (mots.length && DOCS.etat === "pret") chercherDocs(q, "").slice(0, 8).forEach(d => r.push({ ico: `<span class="sr-i">${iconeFichier(d)}</span>`, t: esc(d.titre), s: "Drive · " + esc(d.chemin.join(" › ") || "Racine"), f: `window.open('${esc(d.lien)}','_blank')`, lien: d.lien }));
   SR = r.slice(0, 30); SRi = 0;
-  document.getElementById("srres").innerHTML = SR.length ? SR.map((x, k) => `<li role="option" class="${k === 0 ? "on" : ""}" onclick="choisirRecherche(${k})">${x.ico}<span><b>${x.t}</b><small>${x.s}</small></span></li>`).join("") : `<li class="vide">Rien trouvé${DOCS.etat === "chargement" ? " · lecture du Drive en cours…" : ""}</li>`;
+  document.getElementById("srres").innerHTML = SR.length ? SR.map((x, k) => `<li role="option" class="${k === 0 ? "on" : ""}" onclick="choisirRecherche(${k})">${x.ico}<span><b>${x.t}</b><small>${x.s}</small></span></li>`).join("") : `<li class="vide"><span>Rien trouvé${DOCS.etat === "chargement" ? " · lecture du Drive en cours…" : ""}</span><span class="sr-suite"><button class="primary" onclick="fermerRecherche();editBail()">+ Ajouter un locataire</button><button onclick="srDocs()">📁 Chercher dans les documents</button><button class="ghost" onclick="srEffacer()">Effacer</button></span></li>`;
 }
+function srDocs() { const q = ((document.getElementById("srq") || {}).value || "").trim(); fermerRecherche(); view.docQ = q; view.docLim = 40; go("docs"); }
+function srEffacer() { const i = document.getElementById("srq"); if (!i) return; i.value = ""; majRecherche(); i.focus(); }
 function choisirRecherche(k) { const x = SR[k]; if (!x) return; fermerRecherche(); if (x.lien) { window.open(x.lien, "_blank", "noopener"); return; } new Function(x.f)(); }
 function clavierRecherche(ev) {
   if (ev.key === "Escape") return fermerRecherche();
@@ -3291,7 +3309,7 @@ function render0() {
   const h = (location.hash || "#locataires").slice(1);
   const page = h.startsWith("bail-") ? "locataires" : h === "loyers" ? "locataires" : h.startsWith("edl-") || h.startsWith("bien-") || h.startsWith("docs-") ? "biens" : (PAGES.find(p => p[0] === h) ? h : "locataires");
   if (PISTE[PISTE.length - 1] !== h) majPiste(h);
-  const onglet = ongletPiste() || page;
+  const onglet = h === "loyers" ? "locataires" : ongletPiste() || page; // Loyers fait partie de l'accueil : toujours le même onglet allumé
   const T = taches(), urg = T.filter(t => t.prio === "urgent").length;
   const navHtml = PAGES.filter(p => p[0] !== "reglages").map(([k, l]) => `<a href="#${k}" class="${k === onglet ? "on" : ""}" ${k === onglet ? 'aria-current="page"' : ""}>${ic(ICONES[k])}<span>${l}</span>${k === "afaire" && urg ? `<i class="badge">${urg}</i>` : ""}</a>`).join("");
   const nav = document.getElementById("nav"), bn = document.getElementById("bottomnav");
@@ -3353,7 +3371,7 @@ const icoTache = t => (ICO_TACHE.find(([p]) => t.key.startsWith(p)) || [0, "📌
 function taskHtml(t) {
   const acts = actsTache(t).map(([l, f, c]) => `<button class="small ${c || ""}" onclick="${f}">${l}</button>`).join("") + (t.done ? `<button class="small ghost" onclick="marquerFait('${t.key}')">✓ C'est fait</button>` : "");
   const pq = pourquoiTache(t);
-  return `<div class="task ${t.prio}"><span class="ico" aria-hidden="true">${icoTache(t)}</span><div><div class="t">${t.t}</div><div class="d">${t.d}</div>${pq ? `<details class="pq"><summary>Pourquoi ?</summary><p><b>La règle :</b> ${pq[0]}</p><p><b>Si tu ne le fais pas :</b> ${pq[1]}</p><p><b>Ce que tu y gagnes :</b> ${pq[2]}</p></details>` : ""}</div>${acts ? `<div class="acts">${acts}</div>` : ""}</div>`;
+  return `<div class="task ${t.prio}"><span class="ico" aria-hidden="true">${icoTache(t)}</span><div><div class="t">${t.t}</div><div class="d" onclick="if(!event.target.closest('a,button'))this.classList.toggle('tout')">${t.d}</div>${pq ? `<details class="pq"><summary>Pourquoi ?</summary><p><b>La règle :</b> ${pq[0]}</p><p><b>Si tu ne le fais pas :</b> ${pq[1]}</p><p><b>Ce que tu y gagnes :</b> ${pq[2]}</p></details>` : ""}</div>${acts ? `<div class="acts">${acts}</div>` : ""}</div>`;
 }
 /* Guide de démarrage : quoi faire, pourquoi, ce que ça rapporte */
 function etapesGuide() {
@@ -3657,7 +3675,7 @@ function pageAccueil(T) {
     </div>
   </section>
   <section><div class="sec-head"><h2 class="sec">À faire ${items.length ? `<span class="count">${items.length}</span>` : ""}</h2>${items.length > 3 ? `<a class="more" href="#afaire">Tout voir ${ic("chevR", "s")}</a>` : ""}</div>
-    ${vis.length ? `<ul class="todo">${vis.map(i => `<li class="${i.prio}${i.btn2 || (i.btn && i.btn[0].length > 8) ? " deux" : ""}"><span class="ico" aria-hidden="true">${i.ico}</span><span class="tx">${i.t}${i.s ? `<small>${i.s}</small>` : ""}</span>${i.btn || i.btn2 ? `<span class="acts-li">${i.btn2 ? `<button class="small ghost" onclick="${i.btn2[1]}">${i.btn2[0]}</button>` : ""}${i.btn ? `<button class="small ${i.prio === "urgent" ? "primary" : ""}" onclick="${i.btn[1]}">${i.btn[0]}</button>` : ""}</span>` : ""}</li>`).join("")}</ul>` : `<div class="empty party">🎉 Rien à faire, tout est en ordre.</div>`}
+    ${vis.length ? `<ul class="todo">${vis.map(i => `<li class="${i.prio}${i.btn2 || (i.btn && i.btn[0].length > 8) ? " deux" : ""}"><span class="ico" aria-hidden="true">${i.ico}</span><span class="tx">${i.t}${i.s ? `<small>${i.s}</small>` : ""}</span>${i.btn || i.btn2 ? `<span class="acts-li">${i.btn ? `<button class="small ${i.prio === "urgent" ? "primary" : ""}" onclick="${i.btn[1]}">${i.btn[0]}</button>` : ""}${i.btn2 ? `<button class="small ghost" onclick="${i.btn2[1]}">${i.btn2[0]}</button>` : ""}</span>` : ""}</li>`).join("")}</ul>` : `<div class="empty party">🎉 Rien à faire, tout est en ordre.</div>`}
   </section>
   ${!S.faits.guideMasque && etapesGuide().some(e => !e.ok) ? guideCompact() : ""}
   <section><div class="sec-head"><h2 class="sec">Locataires <span class="count">${actifs.length}</span></h2><button class="small" onclick="editBail()">➕ Ajouter</button></div>
@@ -3698,15 +3716,15 @@ const actsTache = t => (t.acts || []).filter(([l]) => !(t.done && /^✓?\s*C'est
 function corpsTaches(g) {
   const ty = t => t.key.split("-")[0], vus = new Set(), out = [];
   g.forEach(t => { const k = ty(t); if (vus.has(k)) return; const memes = g.filter(x => ty(x) === k);
-    if (memes.length >= 3 && LIB_TACHES[k]) { vus.add(k); out.push(`<details class="grp-t"><summary><span class="ico" aria-hidden="true">${icoTache(t)}</span><span class="tx"><b>${memes.length} ${LIB_TACHES[k][0]}</b>${LIB_TACHES[k][1] ? `<small>${LIB_TACHES[k][1]}</small>` : `<small>Touche pour voir le détail</small>`}</span>${ic("chevR", "chev")}</summary>${memes.map(taskHtml).join("")}</details>`); }
+    if (memes.length >= 3 && LIB_TACHES[k]) { vus.add(k); out.push(`<details class="grp-t"><summary><span class="ico" aria-hidden="true">${icoTache(t)}</span><span class="tx"><b>${memes.length} ${LIB_TACHES[k][0]}</b>${k === "q" ? (peutEnvoyer() ? `<button class="small primary grp-go" onclick="event.preventDefault();event.stopPropagation();envoyerToutesQuittances()">Envoyer les ${memes.length} quittances</button>` : `<small>Touche pour voir le détail</small>`) : LIB_TACHES[k][1] ? `<small>${LIB_TACHES[k][1]}</small>` : `<small>Touche pour voir le détail</small>`}</span>${ic("chevR", "chev")}</summary>${memes.map(taskHtml).join("")}</details>`); }
     else out.push(taskHtml(t)); });
   return out.join("");
 }
 function pageAFaire(T) {
   const groups = [["urgent", "Urgent"], ["soon", "À faire bientôt"], ["info", "À surveiller"]];
   return `<div class="head"><div><h1>À faire</h1><p>Tout ce qui demande une action, pour les locataires et pour la SCI.</p></div><div class="row"><button onclick="editRappel()">+ Rappel</button></div></div>
-  ${(() => { const ap = biensACompleterPapiers(); return ap.length ? `<div class="banner q-banner"><span>🤖 <span><b>${ap.length > 1 ? `${ap.length} fiches de logement` : "1 fiche de logement"} à compléter</b> avec tes papiers déjà rangés (DPE, baux, attestations).</span></span><button class="small primary" onclick="completerAvecPapiers()">Compléter</button></div>` : ""; })()}
-  ${(() => { const n = T.filter(t => t.key.startsWith("q-")).length; return n > 1 && peutEnvoyer() ? `<div class="banner q-banner"><span>📄 <span><b>${n} quittances à envoyer</b>, en un seul geste.</span></span><button class="small primary" onclick="envoyerToutesQuittances()">Envoyer les ${n} quittances</button></div>` : ""; })()}
+  ${(() => { const ap = biensACompleterPapiers(); return ap.length ? `<div class="banner q-banner"><span>🤖 <span class="bn-t"><b>${ap.length > 1 ? `${ap.length} fiches de logement` : "1 fiche de logement"} à compléter</b> avec tes papiers déjà rangés (DPE, baux, attestations).</span></span><button class="small primary" onclick="completerAvecPapiers()">Compléter</button></div>` : ""; })()}
+  ${(() => { const n = T.filter(t => t.key.startsWith("q-")).length, grp = ["urgent", "soon", "info"].some(k => T.filter(t => t.prio === k && t.key.split("-")[0] === "q").length >= 3); return n > 1 && !grp && peutEnvoyer() ? `<div class="banner q-banner"><span>📄 <span class="bn-t"><b>${n} quittances à envoyer</b>, en un seul geste.</span></span><button class="small primary" onclick="envoyerToutesQuittances()">Envoyer les ${n} quittances</button></div>` : ""; })()}
   <section class="tasks">${T.length ? groups.map(([k, l]) => { const g = T.filter(t => t.prio === k); const vis = view.afaireTout || g.length <= 60 ? g : g.slice(0, 40); if (!g.length) return ""; const corps = corpsTaches(vis) + (vis.length < g.length ? `<button class="ghost small" onclick="view.afaireTout=true;render()">Voir les ${g.length - vis.length} autres</button>` : "");
     // "À surveiller" : rien d'urgent, replié pour garder la page lisible (déplié s'il n'y a rien d'autre)
     return k === "info" && T.some(t => t.prio !== "info") ? `<details class="surv" ${view.survOuvert ? "open" : ""} ontoggle="view.survOuvert=this.open"><summary class="group-title">${l} (${g.length}) · rien d'urgent</summary>${corps}</details>` : `<p class="group-title">${l} (${g.length})</p>` + corps; }).join("") : `<div class="empty">Rien à faire. Tout est à jour.</div>`}</section>`;
@@ -4037,7 +4055,7 @@ function pageBien(id) {
     <div class="kpis">
       <div class="kpi"><span>Occupant</span><b>${actuel ? `<a href="#bail-${actuel.id}">${esc(nomCourt(actuel.nom))}</a>` : "Vide"}</b><small>${actuel ? "depuis le " + fds(actuel.dateEntree) : `<button class="small primary" onclick="editBail(null,'${bi.id}')">+ Mettre un locataire</button>`}</small></div>
       <div class="kpi"><span>Loyer</span><b>${l ? eur(l.hc + l.ch) : "—"}</b><small>${l ? eur(l.hc) + " HC + " + eur(l.ch) + " de charges" : ""}</small></div>
-      <div class="kpi"><span>Rentabilité brute</span><b>${r ? r.brut.toFixed(1).replace(".", ",") + " %" : "—"}</b><small>${r ? "loyers / prix d'achat" : "ajoute le prix d'achat"}</small></div>
+      ${r || LECTURE ? `<div class="kpi"><span>Rentabilité brute</span><b>${r ? r.brut.toFixed(1).replace(".", ",") + " %" : "—"}</b><small>${r ? "loyers / prix d'achat" : "ajoute le prix d'achat"}</small></div>` : `<button type="button" class="kpi kpi-go" onclick="ouvrirPrixAchat('${(immeubleDe(bi) || bi).id}')"><span>Rentabilité brute</span><b>—</b><small>+ Ajouter le prix d'achat</small></button>`}
       ${(() => { const n = rentaNette(bi); return n ? `<div class="kpi"><span>Rentabilité nette</span><b>${n.net.toFixed(1).replace(".", ",")} %</b><small>après charges, taxe, assurances, intérêts</small></div><div class="kpi ${n.cash < 0 ? "bad" : ""}"><span>Cash-flow</span><b>${n.cash >= 0 ? "+" : ""}${eur(n.cash)}</b><small>par mois, après la mensualité du prêt</small></div>` : ""; })()}
       <div class="kpi"><span>Taxe foncière${cq("teom")}</span><b>${tf ? eur(tf.total) : "—"}</b><small>${tf ? tf.annee : `<button class="small ghost" onclick="taxeFonciere('${bi.id}')">Renseigner</button>`}</small></div>
     </div>
@@ -4421,6 +4439,7 @@ function transformerImmeuble(id) {
 function defaireImmeuble(id) {
   confirmer("Cette fiche redevient un logement simple, et ses lots ne sont plus regroupés. Continuer ?", () => { const bi = bien(id); delete bi.immeuble; bi.type = "Appartement"; lotsDe(id).forEach(l => delete l.immeubleId); S.biens.filter(b => b.immeubleId === id).forEach(l => delete l.immeubleId); save(); render(); });
 }
+function ouvrirPrixAchat(id) { editBien(id); setTimeout(() => { const i = document.querySelector('#overlay [name="prixAchat"]'); if (!i) return; const d = i.closest("details"); if (d) d.open = true; i.scrollIntoView({ block: "center" }); i.focus({ preventScroll: true }); }, 80); }
 function pageBail(id) {
   const b = bail(id); if (!b) return `<div class="empty">Locataire introuvable. <a href="#locataires">Retour</a></div>`;
   const bi = bien(b.bienId), l = loyerAt(b, CUR), ech = echeancesBail(b, addM(CUR, 1)).reverse(), du = dureeBail(b);
@@ -4433,6 +4452,9 @@ function pageBail(id) {
     <div class="kpi"><span>Loyer actuel</span><b>${eur(l.hc + l.ch)}</b><small>${eur(l.hc)} + ${eur(l.ch)} de charges</small></div>
     ${(() => { const pe = planEtat(b), suit = pe && !pe.fait && pe.ok; return `<div class="kpi ${dette && !suit ? "bad" : ""}"><span>Doit</span><b>${eur(dette)}</b><small>${!dette ? (b.caf && b.caf.direct ? "rien (sa part, aide CAF déduite)" : "rien, tout est payé") : suit ? "étalé, il suit l'accord" : b.caf && b.caf.direct ? "sa part en retard (sans la CAF)" : "loyers en retard"}</small></div>`; })()}
   </div>
+  <section class="mois-bail"><h2 style="margin-bottom:10px">Loyers mois par mois</h2>
+  ${ech.length ? `<ul class="lr-list">${(view.moisTout === b.id ? ech : ech.slice(0, 6)).map(e => ligneLoyer(e, true)).join("")}</ul>${ech.length > 6 && view.moisTout !== b.id ? `<button class="ghost small lr-plus" onclick="view.moisTout='${b.id}';render()">Voir les ${ech.length - 6} mois d'avant</button>` : ""}` : `<div class="empty">Pas encore d'échéance.</div>`}
+  </section>
   ${(() => { const p = planEtat(b);
     if (!dette && !p) return "";
     return `<section class="card dette"><h2>💶 Ce qu'il doit${cq("etalement")}</h2>
@@ -4448,9 +4470,6 @@ function pageBail(id) {
   ${prochainsMois(b)}
   ${sectionEdl(b)}
   ${listeDocuments(b.bienId, b.id)}
-  <section><h2 style="margin-bottom:10px">Loyers mois par mois</h2>
-  ${ech.length ? `<ul class="lr-list">${(view.moisTout === b.id ? ech : ech.slice(0, 6)).map(e => ligneLoyer(e, true)).join("")}</ul>${ech.length > 6 && view.moisTout !== b.id ? `<button class="ghost small lr-plus" onclick="view.moisTout='${b.id}';render()">Voir les ${ech.length - 6} mois d'avant</button>` : ""}` : `<div class="empty">Pas encore d'échéance.</div>`}
-  </section>
   <details class="card rgl" ${view.ficheOuverte === b.id ? "open" : ""} ontoggle="view.ficheOuverte=this.open?'${b.id}':''"><summary><span class="rgl-ico" aria-hidden="true">📇</span><span class="tx"><b>Infos du bail</b><small>Bail de ${du.txt} · dépôt ${eur(b.depot)} · paie le ${esc(b.jourPaiement || 1)} du mois</small></span>${ic("chevR", "chev")}</summary><div class="rgl-c">
     <div class="bien"><dl>
       <dt>Bail</dt><dd>${du.txt}, depuis le ${fds(b.dateEntree)}${b.dateSortie ? " · sortie " + fds(b.dateSortie) : ""}</dd>
@@ -4502,8 +4521,9 @@ function actionsEcheance(e) {
   else if (solde(e) && e.du > 0) a.push(!e.quittance && mail ? `<button class="small primary" onclick="envoyerQuittance('${e.b.id}','${e.m}')">Envoyer la quittance</button><button class="small ghost" onclick="quittance('${e.b.id}','${e.m}')">Voir</button>` : `<button class="small ${e.quittance ? "" : "primary"}" onclick="quittance('${e.b.id}','${e.m}')">Quittance</button>`);
   if (e.paye > 0 && !solde(e)) a.push(`<button class="small" onclick="quittance('${e.b.id}','${e.m}')">Reçu partiel</button>`);
   if (e.statut === "retard") a.push(`<button class="small danger" onclick="relance('${e.b.id}','${e.m}')">Relancer</button>`);
-  if (e.statut === "avenir") a.push(`<button class="small ghost" onclick="avis('${e.b.id}','${e.m}')">Avis</button>`);
-  if (e.pays.length) a.push(`<button class="small ghost" title="Annuler le dernier paiement" aria-label="Annuler le dernier paiement" onclick="annulerPaiement('${e.b.id}','${e.m}')">↺</button>`);
+  if (e.statut === "avenir") a.push(`<button class="small ghost" onclick="avis('${e.b.id}','${e.m}')">Avis de loyer</button>`);
+  if (e.pays.length) { const recent = e.pays.some(p => p.date && daysBetween(P(p.date), TODAY) <= 60); // libellé long seulement pour un paiement récent (moins chargé sur les vieux mois)
+    a.push(`<button class="small ghost" title="Annuler le dernier paiement" aria-label="Annuler le paiement" onclick="annulerPaiement('${e.b.id}','${e.m}')">↺ ${recent ? "Annuler le paiement" : "Annuler"}</button>`); }
   return a.join("");
 }
 
@@ -4652,7 +4672,7 @@ function ligneLoyer(e, parMois) {
   const titre = parMois ? `<b style="text-transform:capitalize">${fm(e.m)}</b>` : `<b>${esc(e.b.nom)}</b>`;
   const sous = parMois ? sousTitreLoyer(e) : `${esc(bienLabel(bien(e.b.bienId)))} · ${sousTitreLoyer(e)}`;
   const acts = parMois ? actionsEcheance(e) : actionsCourtes(e);
-  return `<li class="lr"><div class="lr-main" onclick="${parMois ? `quittance('${e.b.id}','${e.m}')` : `go('bail-${e.b.id}')`}" role="link" tabindex="0">${parMois ? "" : avatar(e.b.nom)}<span class="tx">${titre}<small>${sous}</small></span><span class="lr-r"><b>${eur(e.du)}</b>${pillStatut(e)}</span></div>${acts ? `<div class="lr-acts ${parMois ? "sans-av" : ""}" onclick="event.stopPropagation()">${acts}</div>` : ""}</li>`;
+  return `<li class="lr lr-loyer"><div class="lr-main" onclick="${parMois ? `quittance('${e.b.id}','${e.m}')` : `go('bail-${e.b.id}')`}" role="link" tabindex="0">${parMois ? "" : avatar(e.b.nom)}<span class="tx">${titre}<small>${sous}</small></span><span class="lr-r"><b>${eur(e.du)}</b>${pillStatut(e)}</span></div>${acts ? `<div class="lr-acts ${parMois ? "sans-av" : ""}" onclick="event.stopPropagation()">${acts}</div>` : ""}</li>`;
 }
 const ICO_DEP = c => /prêt|emprunt|intérêt/i.test(c || "") ? "🏦" : /assurance/i.test(c || "") ? "🛡️" : /taxe|impôt/i.test(c || "") ? "🏛" : /eau|électricité|gaz|énergie/i.test(c || "") ? "💧" : /travaux|entretien|réparation/i.test(c || "") ? "🛠" : /frais bancaires/i.test(c || "") ? "💳" : /honoraires|gestion|comptable|notaire/i.test(c || "") ? "📑" : /achat/i.test(c || "") ? "🏠" : "🧾";
 /* Un libellé de banque lisible : "PRLV SEPA SAUR50 SAPR1000…" -> "Saur50" */
@@ -6166,7 +6186,7 @@ function area(label, name, value, cls = "full") { return `<label class="fl ${cls
 function modal(title, body, onSubmit, opts = {}) {
   const o = document.getElementById("overlay");
   o.innerHTML = `<div class="modal" role="dialog" aria-modal="true" aria-label="${esc(title)}"><div class="mh"><h2>${title}</h2><button class="ghost" onclick="closeOverlay()" aria-label="Fermer">✕</button></div>
-  <form class="f" id="mform">${body}<div class="full row" style="justify-content:space-between"><div class="row">${opts.del ? `<button type="button" class="danger" id="mdel">Supprimer</button>` : ""}</div><div class="row">${opts.lecture ? "" : `<button type="button" onclick="closeOverlay()">Annuler</button>`}<button class="${opts.okCls || "primary"}">${opts.ok || "Enregistrer"}</button></div></div></form></div>`;
+  <form class="f" id="mform">${body}${opts.del ? `<div class="full mdel-zone"><button type="button" class="danger" id="mdel">🗑 Supprimer</button></div>` : ""}<div class="full row" style="justify-content:flex-end"><div class="row">${opts.lecture ? "" : `<button type="button" onclick="closeOverlay()">Annuler</button>`}<button class="${opts.okCls || "primary"}">${opts.ok || "Enregistrer"}</button></div></div></form></div>`;
   o.hidden = false;
   const f = document.getElementById("mform");
   f.addEventListener("submit", ev => { ev.preventDefault(); const d = Object.fromEntries(new FormData(f).entries()); f.querySelectorAll("input[type=checkbox]").forEach(c => d[c.name] = c.checked); if ((opts.lecture ? onSubmit(d, f) : avecAnnuler(() => onSubmit(d, f))) !== false) { closeOverlay(); save(); render(); } });
@@ -6626,7 +6646,7 @@ function saisirPaiement(bailId, m) {
       const bb = bail(bailId);
       if (d.etaler && poserPlan(bb, +d.mens, d.debut)) toast(`${eur(d.montant)} enregistrés · reste étalé : ${eur(bb.plan.mensualite)} par mois pendant ${Math.ceil(bb.plan.dette / bb.plan.mensualite - 1e-9)} mois`);
       else toast(`${eur(d.montant)} enregistrés`); },
-    planActif || m > CUR ? {} : { after: f => brancherEtaler(f, () => r2(Math.max(0, aEtaler(e.b) + (e.statut === "avenir" ? e.reste : 0) - (+f.montant.value || 0)))) });
+    planActif || m > CUR ? { ok: "Enregistrer le paiement" } : { ok: "Enregistrer le paiement", after: f => brancherEtaler(f, () => r2(Math.max(0, aEtaler(e.b) + (e.statut === "avenir" ? e.reste : 0) - (+f.montant.value || 0)))) });
 }
 function annulerPaiement(bailId, m) { const p = S.paiements.filter(x => x.bailId === bailId && x.mois === m).pop(); if (!p) return; confirmer(`Annuler le paiement de ${eur(p.montant)} du ${fds(p.date)} ?`, () => { S.paiements = S.paiements.filter(x => x !== p); delete S.quittances[bailId + "|" + m]; save(); render(); }); }
 
@@ -7379,11 +7399,21 @@ let CURDOC = null;
 function showDoc(html, o = {}) {
   CURDOC = { html, base: html, o, sigs: {}, range: true };
   const ov = document.getElementById("overlay"), mail = !!o.email && peutEnvoyer();
+  const haut = !!(o.haut && o.email), tel = o.bailId && bail(o.bailId) && bail(o.bailId).tel;
+  const btSend = `<button class="primary" id="dsend">${ic("send")}<span>${haut ? "Envoyer" : "Envoyer…"}</span></button>`;
+  const actions = o.email ? `<div class="row doc-acts">${haut && mail ? btSend : ""}<button class="small" onclick="copier()">${ic("copy")} Copier le texte</button>${tel ? `<button class="small" onclick="envoyerAutrement('sms')">📱 Par SMS</button><button class="small" onclick="envoyerAutrement('wa')">💬 WhatsApp</button>` : ""}${o.onSent ? `<button class="small ghost" id="dsent">${ic("check")} ${esc(o.sentLabel || "Marquer comme envoyé")}</button>` : ""}${o.to && !peutEnvoyer() ? `<a class="btn" href="mailto:${encodeURIComponent(o.to)}?subject=${encodeURIComponent(o.email.objet)}&body=${encodeURIComponent(o.email.corps)}">Ouvrir ma messagerie</a><span class="note">Joins le PDF téléchargé au message.</span>` : ""}</div>` : "";
+  const tons = o.email && o.email.tons ? `<div class="row tons" role="group" aria-label="Ton du message">${Object.entries({ gentil: "😊 Gentil", ferme: "🙂 Ferme", officiel: "📜 Officiel" }).map(([k, l]) => `<button type="button" class="small ${o.email.corps === o.email.tons[k] ? "primary" : ""}" onclick="choisirTon(this,'${k}')">${l}</button>`).join("")}</div>` : "";
+  const dest = mail ? `<label class="fl">À<input id="maildest" type="email" value="${esc(o.to || "")}" placeholder="adresse@exemple.fr"></label>${o.to ? "" : o.bailId ? `<span class="note">Pas d'e-mail enregistré pour ce locataire : tape-le ici, il sera gardé dans sa fiche.</span>` : `<span class="note">À qui l'envoyer ? Tape l'adresse.</span>`}` : "";
+  const objet = mail ? `<label class="fl">Objet<input id="mailobjet" value="${esc(o.email.objet)}"></label>` : "";
+  const msg = o.email ? `<b>Message${o.to && !mail ? " pour " + esc(o.to) : ""}</b>` : "";
+  const gm = SB && !MCP && !GMAIL ? `<p class="note">✉️ Pour envoyer d'ici en un geste, depuis ta propre adresse : <a href="#" onclick="closeOverlay();reglage('gmail');return false">branche ton Gmail</a>.</p>` : "";
+  const txt = o.email ? `<textarea id="mailtxt"${haut ? ' rows="5"' : ""}>${esc(o.email.corps)}</textarea>` : "";
+  const papier = `<div class="paper" id="paper">${html}</div>`;
+  const boite = !o.email ? "" : haut ? `<div class="emailbox haut">${dest}${tons}${actions}${msg}${txt}${objet}${gm}</div>` : `<div class="emailbox">${dest}${objet}${msg}${tons}${txt}${actions}${gm}</div>`;
   ov.innerHTML = `<div class="docwrap"><div class="docbar"><div class="row"><button class="icon-btn fermer" onclick="fermerDoc()" aria-label="Fermer">✕</button><b class="doc-t">${esc(o.titre || "")}</b></div>
-  <div class="row">${/class="sign"/.test(html) ? `<button onclick="panneauSignature()" id="dsigner" aria-label="Signer sur l'écran">✍️<span class="lbl">Signer</span></button>` : ""}<button onclick="telechargerPdf()" aria-label="Télécharger le PDF">${ic("download")}<span class="lbl">PDF</span></button>${peutPartager() ? `<button onclick="partagerPdf()" aria-label="Partager le PDF">${ic("share")}<span class="lbl">Partager</span></button>` : ""}${mail ? `<button class="primary" id="dsend">${ic("send")}<span>Envoyer…</span></button>` : ""}</div></div>
-  <div class="paper" id="paper">${html}</div>
-  ${o.email ? `<div class="emailbox">${mail ? `<label class="fl">À<input id="maildest" type="email" value="${esc(o.to || "")}" placeholder="adresse@exemple.fr"></label>${o.to ? "" : o.bailId ? `<span class="note">Pas d'e-mail enregistré pour ce locataire : tape-le ici, il sera gardé dans sa fiche.</span>` : `<span class="note">À qui l'envoyer ? Tape l'adresse.</span>`}<label class="fl">Objet<input id="mailobjet" value="${esc(o.email.objet)}"></label>` : ""}<b>Message${o.to && !mail ? " pour " + esc(o.to) : ""}</b>${o.email.tons ? `<div class="row tons" role="group" aria-label="Ton du message">${Object.entries({ gentil: "😊 Gentil", ferme: "🙂 Ferme", officiel: "📜 Officiel" }).map(([k, l]) => `<button type="button" class="small ${o.email.corps === o.email.tons[k] ? "primary" : ""}" onclick="choisirTon(this,'${k}')">${l}</button>`).join("")}</div>` : ""}<textarea id="mailtxt">${esc(o.email.corps)}</textarea><div class="row"><button class="small" onclick="copier()">${ic("copy")} Copier le texte</button>${o.bailId && bail(o.bailId) && bail(o.bailId).tel ? `<button class="small" onclick="envoyerAutrement('sms')">📱 Par SMS</button><button class="small" onclick="envoyerAutrement('wa')">💬 WhatsApp</button>` : ""}${o.onSent ? `<button class="small ghost" id="dsent">${ic("check")} ${esc(o.sentLabel || "Marquer comme envoyé")}</button>` : ""}${o.to && !peutEnvoyer() ? `<a class="btn" href="mailto:${encodeURIComponent(o.to)}?subject=${encodeURIComponent(o.email.objet)}&body=${encodeURIComponent(o.email.corps)}">Ouvrir ma messagerie</a><span class="note">Joins le PDF téléchargé au message.</span>` : ""}</div>${SB && !MCP && !GMAIL ? `<p class="note">✉️ Pour envoyer d'ici en un geste, depuis ta propre adresse : <a href="#" onclick="closeOverlay();reglage('gmail');return false">branche ton Gmail</a>.</p>` : ""}</div>` : ""}</div>`;
-  ov.hidden = false; ov.scrollTop = 0;
+  <div class="row">${/class="sign"/.test(html) ? `<button onclick="panneauSignature()" id="dsigner" aria-label="Signer sur l'écran">✍️<span class="lbl">Signer</span></button>` : ""}<button onclick="telechargerPdf()" aria-label="Télécharger le PDF">${ic("download")}<span class="lbl">PDF</span></button>${peutPartager() ? `<button onclick="partagerPdf()" aria-label="Partager le PDF">${ic("share")}<span class="lbl">Partager</span></button>` : ""}${mail && !haut ? btSend : ""}</div></div>
+  ${haut ? boite + (o.replie ? `<details class="voir-lettre"><summary>📄 Voir la lettre</summary>${papier}</details>` : papier) : papier + boite}</div>`;
+  ov.hidden = false; ov.scrollTop = 0; try { ov.querySelector(".docbar .fermer").focus({ preventScroll: true }); } catch (e) {}
   const deja = o.to && dejaEcrit(o.to); if (deja) ov.querySelector(".docbar").insertAdjacentHTML("afterend", `<div class="deja-ecrit">${grosMsg("attention", `👥 ${esc(deja.qui)} a déjà écrit à ${esc(o.to)} ${ilYa(deja.quand)}`, `« ${esc(deja.objet || "")} ». Vérifie avant d'envoyer, pour ne pas faire de doublon.`)}</div>`);
   if (o.onSent && document.getElementById("dsent")) document.getElementById("dsent").onclick = () => { o.onSent(); save(); closeOverlay(); toast("Enregistré comme envoyé"); };
   if (mail) document.getElementById("dsend").onclick = ev => {
@@ -7407,6 +7437,7 @@ function showDoc(html, o = {}) {
     };
   };
 }
+window.addEventListener("beforeprint", () => document.querySelectorAll(".voir-lettre").forEach(d => d.open = true));
 function copierTexte(t) { try { navigator.clipboard.writeText(t).then(() => toast("Copié : " + t), () => toast(t)); } catch (e) { toast(t); } }
 function copier() { const t = document.getElementById("mailtxt"); const done = () => toast("Texte copié"); try { navigator.clipboard.writeText(t.value).then(done, () => { t.select(); document.execCommand("copy"); done(); }); } catch (e) { t.select(); document.execCommand("copy"); done(); } }
 const slug = s => String(s).normalize("NFD").replace(/[̀-ͯ]/g, "").replace(/[^a-zA-Z0-9]+/g, "-").replace(/^-|-$/g, "");
@@ -7763,7 +7794,7 @@ function pageLocataire() {
     ${docs ? `<section class="card loc-card"><h2>📄 Mes documents</h2><ul class="loc-l">${docs}</ul></section>` : ""}
     <section class="card loc-card"><h2>🔧 Signaler un problème</h2><p class="note">Fuite, panne, chauffage… Votre propriétaire est prévenu tout de suite.</p>
       <form id="loc_form" class="f" onsubmit="event.preventDefault();signalerLocataire(this)"><label class="fl full">Qu'est-ce qui ne va pas ?<textarea name="texte" id="loc_texte" required maxlength="3000" placeholder="Ex : fuite sous l'évier de la cuisine depuis ce matin"></textarea></label>
-      <label class="fl full">Photo (facultatif)<input type="file" name="photo" id="loc_photo" accept="image/*"></label><div class="full"><button class="primary" id="loc_btn">Envoyer</button></div></form>
+      <div class="full row loc-photo"><label class="btn" for="loc_photo">📷 Ajouter une photo</label><input type="file" name="photo" id="loc_photo" accept="image/*" hidden onchange="const n=document.getElementById('loc_photo_n');n.textContent=this.files[0]?'✓ Photo jointe':'';"><span class="note" id="loc_photo_n"></span></div><div class="full"><button class="primary big" id="loc_btn">Envoyer au propriétaire</button></div></form>
       ${dem ? `<h3>Mes demandes</h3><ul class="loc-l">${dem}</ul>` : ""}</section>
     <p class="note center">Mis à jour ${D.maj ? ilYa(D.maj) : ""} · Ce lien est personnel : ne le partagez pas.</p></div>`;
 }
@@ -7787,7 +7818,7 @@ async function signalerLocataire(f) {
     await appelLocataire({ action: "signaler", texte, photo: ph });
     const j = await appelLocataire({ action: "voir" }); LOC = { etat: "ok", ...j }; render();
     toast("✓ Envoyé : votre propriétaire est prévenu");
-  } catch (e) { toast(e.message); bt.disabled = false; bt.textContent = "Envoyer"; }
+  } catch (e) { toast(e.message); bt.disabled = false; bt.textContent = "Envoyer au propriétaire"; }
 }
 /* ================= L'IA lit n'importe quel papier et le range au bon endroit =================
    Taxe foncière → fiche taxe foncière (total + ordures ménagères) ; DPE → fiche du logement ; attestation d'assurance
@@ -8179,8 +8210,9 @@ function erreurConnecteur(e, nom) {
   const c = e && e.code;
   return c === "server_not_connected" || c === "needs_reauth" ? `Connecte ${nom} : claude.ai > Paramètres > Connecteurs > ${nom}.` :
     c === "not_in_manifest" || c === "approval_required" || c === "cancelled" ? `Il faut autoriser ${nom} pour cette appli.` :
-    `${nom} ne répond pas (${e && e.message || c || "erreur"}).`;
+    (noterErreur(`${nom} : ${e && e.message || c || "erreur"}`, e && e.stack), `${nom} ne répond pas pour l'instant.`);
 }
+const blocErreurDrive = () => `<div class="empty err-drive"><p>${esc(DOCS.err || "Google Drive ne répond pas pour l'instant.")}</p><div class="row"><button class="primary" onclick="indexerDrive()">↻ Réessayer</button><a class="btn" href="https://drive.google.com" target="_blank" rel="noopener">Ouvrir le Drive ↗</a></div></div>`;
 const b64Octets = b64 => { const s = atob(b64), u = new Uint8Array(s.length); for (let i = 0; i < s.length; i++) u[i] = s.charCodeAt(i); return u; };
 let FILEARGS = null;
 async function envoyerMailBrut({ to, objet, corps, pieces = [] }) {
@@ -8608,7 +8640,7 @@ function pageDocs() {
   ${sectionPropositionsDrive()}
   <form class="search" onsubmit="event.preventDefault()"><input id="docq" type="search" placeholder="Chercher : bail, Kbis, taxe, nom d'un locataire…" value="${esc(q)}" oninput="view.docQ=this.value;view.docLim=40;rafraichirDocs()" aria-label="Chercher un document"></form>
   <div class="chips" role="group" aria-label="Filtrer par dossier">${["", ...racines].map((x, i) => `<button class="chip ${x === r ? "on" : ""}" aria-pressed="${x === r}" onclick="view.docRacine=RACINES[${i}];render()">${x ? esc(x) : "Tout"}</button>`).join("")}</div>
-  ${DOCS.etat === "chargement" || DOCS.etat === "attente" ? `<p class="note">⏳ Lecture du Drive… ${DOCS.n || 0} documents trouvés</p>` : DOCS.etat === "erreur" ? `<div class="empty">${esc(DOCS.err)} <button class="small" onclick="indexerDrive()">Réessayer</button></div>` : ""}
+  ${DOCS.etat === "chargement" || DOCS.etat === "attente" ? `<p class="note">⏳ Lecture du Drive… ${DOCS.n || 0} documents trouvés</p>` : DOCS.etat === "erreur" ? blocErreurDrive() : ""}
   <div id="docres">${listeDocs(res, lim)}</div>`;
 }
 /* ================= Dossiers Drive PARTAGÉS avec l'appli (méthode principale) =================
@@ -9107,7 +9139,7 @@ function pageDocsDrive() {
   if (cur && cur !== "_seuls" && !dcur && !(DOCS.etat === "chargement" || DOCS.etat === "attente")) view.docDossier = "";
   const charge = DOCS.etat === "chargement" || DOCS.etat === "attente";
   const nbDans = id => DOCS.fichiers.filter(f => racineDe(f) === id).length, seuls = DOCS.fichiers.filter(f => !racineDe(f));
-  const etat = charge && !driveAttendu() ? "" : charge ? `<p class="note">⏳ Lecture de ton Drive… ${DOCS.n || 0} document${(DOCS.n || 0) > 1 ? "s" : ""}</p>` : DOCS.etat === "erreur" ? `<div class="empty">${esc(DOCS.err)} <button class="small" onclick="indexerDrive()">Réessayer</button></div>` : DOCS.errPartage ? `<div class="empty">Dossiers partagés : ${esc(DOCS.errPartage)} <button class="small" onclick="indexerDrive()">Réessayer</button></div>` : "";
+  const etat = charge && !driveAttendu() ? "" : charge ? `<p class="note">⏳ Lecture de ton Drive… ${DOCS.n || 0} document${(DOCS.n || 0) > 1 ? "s" : ""}</p>` : DOCS.etat === "erreur" ? blocErreurDrive() : DOCS.errPartage ? `<div class="empty">Dossiers partagés : ${esc(DOCS.errPartage)} <button class="small" onclick="indexerDrive()">Réessayer</button></div>` : "";
   const recherche = ph => `<form class="search" onsubmit="event.preventDefault()"><input id="docq" type="search" placeholder="${ph}" value="${esc(q)}" oninput="view.docQ=this.value;view.docLim=40;rafraichirDocs()" aria-label="Chercher un document"></form>`;
   const ajouter = (cls = "primary") => `<button class="${cls}" onclick="${pret ? "ajouterDossierPartage()" : "choisirDossierDrive()"}">+ Ajouter un dossier</button>`;
   const unParUn = `<button class="small ghost" onclick="${DRIVEG.etat === "oui" ? "choisirFichiersDrive()" : "connecterDrive('choix')"}">📄 Des fichiers un par un</button>`;
@@ -9500,7 +9532,7 @@ function docQuittance(bailId, m) {
   <p class="small" style="margin-top:30px">Cette quittance annule tous les reçus qui auraient pu être établis précédemment en cas de paiement partiel du montant du présent terme. Elle est à conserver pendant 3 ans par le locataire (loi n° 89-462 du 6 juillet 1989, art. 21).</p>`;
   return { html, o: { titre: total ? "Quittance" : "Reçu partiel", fichier: `Quittance-${slug(b.nom)}-${m}`, to: emailDe(b), bailId: b.id,
     email: { objet: `Quittance de loyer – ${fm(m)}`, corps: `Bonjour,\n\nVous trouverez ci-joint votre ${total ? "quittance de loyer" : "reçu"} pour ${fm(m)} (${eur(montant)}).\n\nBonne journée,\n${S.sci.gerant || ""}\n${S.sci.nom || ""}` },
-    onSent: total ? () => { S.quittances[b.id + "|" + m] = iso(TODAY); } : null, sentLabel: "Déjà envoyée autrement" } };
+    onSent: total ? () => { S.quittances[b.id + "|" + m] = iso(TODAY); } : null, sentLabel: "Déjà envoyée autrement", haut: true } };
 }
 function quittance(bailId, m) { const e = bail(bailId) && echeance(bail(bailId), m); if (e && !e.paye && !solde(e)) return avis(bailId, m); const d = docQuittance(bailId, m); if (!d) return toast("Pas de loyer suivi pour ce mois-là."); showDoc(d.html, d.o); }
 const ENVOIS = new Set();
@@ -9565,7 +9597,7 @@ function avis(bailId, m) {
   ${lignesMontants(e)}${e.caf && e.caf.attendu > 0 ? `<p>Dont aide au logement versée directement par la CAF : ${eur(e.caf.attendu)}${e.caf.inconnu ? " (montant à confirmer)" : ""} · <b>à votre charge : ${eur(e.duLoc)}</b></p>` : ""}${e.paye && !e.caf ? `<p>Déjà reçu : ${eur(e.paye)} · <b>reste à payer : ${eur(e.reste)}</b></p>` : e.caf && e.payeLoc > 0 ? `<p>Déjà reçu de votre part : ${eur(e.payeLoc)} · <b>reste à payer : ${eur(e.reste)}</b></p>` : ""}
   ${S.sci.iban ? `<p>Paiement par virement sur le compte : <b>${esc(S.sci.iban)}</b> (au nom de ${esc(S.sci.nom)})</p>` : ""}
   ${faitA()}<p class="small" style="margin-top:30px">Ce document n'est pas une quittance.</p>`,
-    { titre: "Avis d'échéance", fichier: `Avis-echeance-${slug(b.nom)}-${m}`, to: emailDe(b), bailId: b.id, email: { objet: `Loyer ${deM(m)}`, corps: `Bonjour,\n\nVoici l'avis d'échéance pour le loyer ${deM(m)} : ${eur(e.reste)} à régler avant le ${fds(e.dueDate)}.\n\nMerci et bonne journée,\n${S.sci.gerant || ""}` } });
+    { titre: "Avis d'échéance", fichier: `Avis-echeance-${slug(b.nom)}-${m}`, to: emailDe(b), bailId: b.id, haut: true, email: { objet: `Loyer ${deM(m)}`, corps: `Bonjour,\n\nVoici l'avis d'échéance pour le loyer ${deM(m)} : ${eur(e.reste)} à régler avant le ${fds(e.dueDate)}.\n\nMerci et bonne journée,\n${S.sci.gerant || ""}` } });
 }
 function relance(bailId, m) {
   const b = bail(bailId), e = echeance(b, m), bi = bien(b.bienId), niv = Math.min(e.relances.length, 2), N = NIVEAUX[niv];
@@ -9579,7 +9611,7 @@ function relance(bailId, m) {
   showDoc(`<div class="two-col">${enTeteBailleur()}${enTeteLocataire(b)}</div>${faitA()}<p><b>Objet : ${N.titre}</b></p>${corps}<p>Veuillez agréer, Madame, Monsieur, l'expression de nos salutations distinguées.</p>${signature()}`,
     { titre: N.court + " (" + (niv + 1) + "/3)", fichier: `${slug(N.court)}-${slug(b.nom)}-${m}`, to: emailDe(b), bailId: b.id,
       email: { objet: N.titre, corps: niv === 0 ? tonsRelance(b, m, e, totalDette).gentil : tonsRelance(b, m, e, totalDette).officiel, tons: tonsRelance(b, m, e, totalDette) },
-      onSent: () => S.relances.push({ id: uid(), bailId, mois: m, niveau: niv, date: iso(TODAY) }), sentLabel: "Marquer la relance comme envoyée" });
+      onSent: () => S.relances.push({ id: uid(), bailId, mois: m, niveau: niv, date: iso(TODAY) }), sentLabel: "Marquer la relance comme envoyée" , haut: true, replie: true });
 }
 function docRevisionOpen(id, i, secours) {
   const b = bail(id), r = ((b && b.revisions) || [])[i] || secours, bi = b && bien(b.bienId);
