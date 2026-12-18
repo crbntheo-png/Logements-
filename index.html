@@ -11789,7 +11789,7 @@ const TYPES_NOTIF = [
   ["signature", "✍️", "Document signé à distance", "Un locataire signe un document depuis son espace", true, true],
   ["candidature", "🙋", "Nouvelle candidature", "Un candidat dépose son dossier depuis le lien de ton annonce", true, true],
   ["boite", "📨", "Document reçu par e-mail", "Dans ta boîte à documents, à ranger", true, false],
-  ["resume", "📊", "Point du mois", "Le 1er et le 5 : qui a payé, qui est en retard", true, false],
+  ["resume", "📊", "Point du mois", "Qui a payé, qui est en retard (téléphone le 1er et le 5, e-mail le 5)", true, true],
   ["banque", "🏦", "Banque à vérifier", "Accès qui expire, banque ou Pennylane qui ne répond plus", true, true],
   ["echeances", "🛡️", "Rappels et échéances", "Tes rappels du jour, assurances des locataires qui finissent", true, false],
 ];
@@ -11812,7 +11812,7 @@ function blocNotif() {
     <div class="notif-raccourcis" role="group" aria-label="Choix rapide"><button type="button" class="small" onclick="prefNotifTout('tout')">✅ Tout</button><button type="button" class="small" onclick="prefNotifTout('essentiel')">⭐ L'essentiel</button><button type="button" class="small" onclick="prefNotifTout('rien')">🔕 Rien</button></div>
     <div class="notif-tab"><div class="notif-l notif-h"><span></span><span>📱</span><span>✉️</span></div>
       ${TYPES_NOTIF.map(([k, ico, t, d]) => `<div class="notif-l"><div class="notif-t"><span class="notif-ico" aria-hidden="true">${ico}</span><div><b>${t}</b><small>${d}</small></div></div>${inter(k, "push")}${inter(k, "mail")}</div>`).join("")}</div>
-    <p class="note small">📱 sur tes téléphones où les alertes sont activées. ✉️ envoyé à <b>${moi}</b>, depuis ton Gmail${gm ? "" : " (pas encore branché : depuis celui du propriétaire de l'espace s'il l'est)"}. Les alertes du matin arrivent vers 8 h.</p>`;
+    <p class="note small">📱 sur tes téléphones où les alertes sont activées. ✉️ envoyé à <b>${moi}</b>, depuis ton Gmail${gm ? "" : " (pas branché : depuis l'adresse de l'appli)"}. Les alertes du matin arrivent vers 8 h.</p>`;
 }
 async function enregistrerPrefsNotif(types) {
   const p = Object.assign({ push: true, resume: false }, NOTIF.prefs || {}, { types }); delete p.user_id; delete p.maj_le;

@@ -1,4 +1,4 @@
-// Tous les matins : alertes sur le téléphone (virement reçu, loyer en retard) et, le 1er et le 5 du mois, résumé par e-mail (depuis le Gmail branché de chacun, à lui-même).
+// Tous les matins : alertes sur le téléphone (virement reçu, loyer en retard) ; le 1er et le 5 du mois, point du mois sur le téléphone, et le 5 par e-mail (depuis le Gmail branché de chacun, sinon depuis l'adresse de l'appli, à lui-même).
 // Aussi : problème signalé par un locataire ({ demande: id }, en-tête x-cle-cron) -> notification aux membres, e-mail au propriétaire.
 // Aussi : nouveau signalement ({ signalement: id }, en-tête x-cle-cron) -> alerte et e-mail à l'administrateur, depuis son propre Gmail.
 // Appelée par la tâche planifiée « notifier » (en-tête x-cle-cron), ou par un membre connecté pour un essai ({ essai: true }).
@@ -56,7 +56,22 @@ function planRelances(baux: any[], pays: any[], relances: any[], sci: any, auj: 
   return out;
 }
 
-// ---- Envoi depuis le Gmail branché de la personne (droit "envoyer" seulement). Aucun envoi par un serveur commun. ----
+// ---- Envoi depuis le Gmail branché de la personne (droit "envoyer" seulement). ----
+// Sans Gmail branché : les alertes destinées AU MEMBRE LUI-MÊME (point du mois, problème signalé…) partent depuis l'adresse de l'appli
+// (Brevo, comme les codes de connexion). Jamais vers un locataire : les relances restent depuis le Gmail du propriétaire.
+async function envoyerParAppli(a: string, objet: string, texte: string) {
+  if (A_BLANC) return;
+  const cle = Deno.env.get("BREVO_API_KEY"), exp = Deno.env.get("BREVO_SENDER"); if (!cle || !exp) throw new Error("envoi de l'appli pas réglé");
+  const m = /^(.*)<([^>]+)>\s*$/.exec(exp), sender = m ? { name: m[1].trim().replace(/^"|"$/g, "") || "Gestion locative", email: m[2].trim() } : { name: "Gestion locative", email: exp.trim() };
+  const r = await fetch("https://api.brevo.com/v3/smtp/email", { method: "POST", headers: { "api-key": cle, "Content-Type": "application/json", accept: "application/json" },
+    body: JSON.stringify({ sender, to: [{ email: a }], subject: objet, textContent: texte }) });
+  if (!r.ok) throw new Error("envoi de l'appli refusé (" + r.status + ")");
+}
+async function envoyerAuMembre(admin: any, m: any, pr: any, objet: string, texte: string) {
+  try { await envoyerParGmail(admin, m.user_id, [m.email], objet, texte); return true; } catch (_) { /* pas de Gmail branché */ }
+  if (pr && pr.user_id !== m.user_id) { try { await envoyerParGmail(admin, pr.user_id, [m.email], objet, texte); return true; } catch (_) { /* idem */ } }
+  try { await envoyerParAppli(m.email, objet, texte); return true; } catch (_) { return false; }
+}
 const enTete = (s: string) => /^[\x20-\x7e]*$/.test(s) ? s : "=?UTF-8?B?" + b64u8(new TextEncoder().encode(s)) + "?=";
 function b64u8(u8: Uint8Array) { let s = ""; for (let i = 0; i < u8.length; i += 0x8000) s += String.fromCharCode(...u8.subarray(i, i + 0x8000)); return btoa(s); }
 const l76 = (s: string) => s.replace(/.{1,76}/g, "$&\r\n");
@@ -82,12 +97,12 @@ let A_BLANC = false; // tournée « à blanc » (essai technique) : tout est cal
 // ---- Préférences de chacun : par type d'alerte, sur le téléphone (push) et/ou par e-mail (mail) ----
 const TYPES_NOTIF: Record<string, { push: boolean; mail: boolean }> = {
   loyer_recu: { push: true, mail: false }, retard: { push: true, mail: false }, relance_auto: { push: true, mail: false }, demande: { push: true, mail: true },
-  candidature: { push: true, mail: true }, signature: { push: true, mail: true }, depot: { push: true, mail: false }, nouveautes: { push: true, mail: false }, boite: { push: true, mail: false }, resume: { push: true, mail: false }, banque: { push: true, mail: true }, echeances: { push: true, mail: false },
+  candidature: { push: true, mail: true }, signature: { push: true, mail: true }, depot: { push: true, mail: false }, nouveautes: { push: true, mail: false }, boite: { push: true, mail: false }, resume: { push: true, mail: true }, banque: { push: true, mail: true }, echeances: { push: true, mail: false },
 };
 function veutDe(p: any, type: string, canal: "push" | "mail") {
   if (canal === "push" && p && p.push === false) return false; // interrupteur général du téléphone
   const t = p && p.types && p.types[type]; if (t && typeof t[canal] === "boolean") return t[canal];
-  if (type === "resume" && canal === "mail" && p) return !!p.resume; // ancien réglage
+  if (type === "resume" && canal === "mail" && p && p.resume) return true; // ancien réglage (resume:false ne veut plus dire "non" : c'était la valeur par défaut)
   return !!(TYPES_NOTIF[type] && TYPES_NOTIF[type][canal]);
 }
 // Envoie une alerte d'un type aux membres d'un espace (ou à une liste), selon les préférences de chacun.
@@ -104,9 +119,8 @@ async function alerter(admin: any, espaceId: string, type: string, msg: { titre:
     for (const x of subs || []) { try { await webpush.sendNotification({ endpoint: x.endpoint, keys: { p256dh: x.p256dh, auth: x.auth } }, JSON.stringify({ url: "./", ...msg })); n++; }
       catch (e: any) { if (e.statusCode === 404 || e.statusCode === 410) await admin.from("push_abonnements").delete().eq("endpoint", x.endpoint); } } }
   if (mail) for (const m of L.filter((m: any) => m.email && veutDe(P(m.user_id), type, "mail"))) {
-    // depuis le Gmail de la personne, sinon depuis celui du propriétaire de l'espace
-    try { await envoyerParGmail(admin, m.user_id, [m.email], mail.titre, mail.texte); n++; }
-    catch (_) { if (pr && pr.user_id !== m.user_id) { try { await envoyerParGmail(admin, pr.user_id, [m.email], mail.titre, mail.texte); n++; } catch (_) { /* pas de Gmail branché */ } } }
+    // depuis le Gmail de la personne, sinon celui du propriétaire de l'espace, sinon l'adresse de l'appli (à elle-même seulement)
+    if (await envoyerAuMembre(admin, m, pr, mail.titre, mail.texte)) n++;
   }
   return n;
 }
@@ -230,11 +244,13 @@ Deno.serve(async (req) => {
     if (resumeDuJour || seulUser) {
       const recus = L.filter((x: any) => x.e.statut === "paye").length, att = L.reduce((s: number, x: any) => s + x.e.du, 0), rec = L.reduce((s: number, x: any) => s + Math.min(x.e.paye, x.e.du), 0);
       const ligne = (x: any) => `• ${x.b.nom} : ${x.e.statut === "paye" ? "payé ✓" : x.e.statut === "retard" ? `en retard de ${x.e.jours} j (${eur(x.e.reste)})` : x.e.statut === "etale" ? "étalé (accord en cours)" : x.e.statut === "partiel" ? `${eur(x.e.paye)} reçus sur ${eur(x.e.du)}` : `attendu le ${x.e.due.getDate()}`}`;
-      const titre = `Loyers de ${MOIS[auj.getMonth()]} : ${recus} sur ${L.length} reçus`, texte = `${titre} (${eur(rec)} / ${eur(att)}) · ${nomEsp}\n\n${L.map(ligne).join("\n")}\n\nOuvrir l'appli : ${APP}\n\nTu reçois ce résumé le 1er et le 5 du mois. Pour l'arrêter : Réglages › Notifications.`;
+      const titre = `Loyers de ${MOIS[auj.getMonth()]} : ${recus} sur ${L.length} reçus`, texte = `${titre} (${eur(rec)} / ${eur(att)}) · ${nomEsp}\n\n${L.map(ligne).join("\n")}\n\nOuvrir l'appli : ${APP}\n\nTu reçois ce point le 5 de chaque mois. Pour l'arrêter : Réglages › Notifications.`;
       if (seulUser || !(await dejaEnvoye(`res-${esp.id}-${CUR}-${jour}`))) {
         nPush += await envoyerPush(users, { titre: `📊 ${titre}`, texte: `${eur(rec)} reçus sur ${eur(att)} · ${nomEsp}`, url: "./#locataires", tag: "res-" + esp.id }, "resume");
-        for (const m of (membres || []).filter((m: any) => users.includes(m.user_id) && veutDe(pref(m.user_id), "resume", "mail") && m.email))
-          await envoyerParGmail(admin, m.user_id, [m.email], titre + " · " + nomEsp, texte).catch(() => {}); // sans Gmail branché : pas d'e-mail, l'alerte sur le téléphone suffit
+        // e-mail : le 5 seulement (le 1er, le téléphone suffit), depuis son Gmail ou l'adresse de l'appli
+        if (jour === 5 || seulUser) { const prE = (membres || []).find((x: any) => x.role === "proprietaire");
+          for (const m of (membres || []).filter((m: any) => users.includes(m.user_id) && veutDe(pref(m.user_id), "resume", "mail") && m.email))
+            await envoyerAuMembre(admin, m, prE, titre + " · " + nomEsp, texte); }
       }
     }
     // 4. Relances automatiques, envoyées depuis le Gmail du propriétaire (option dans Réglages)
