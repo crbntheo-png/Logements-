@@ -86,6 +86,12 @@ Payant, seulement si les demandes d'intégration le justifient : Bridge/Powens (
 
 ## Historique
 
+### 18/12/2026 (suite) : CRL, annexes de la liasse, frais d'achat (en ligne)
+- Expert compta : CRL (CGI 234 nonies et s., 2,5 % des loyers encaissés, IS, locaux de 15 ans et plus, exonération ≤ 1 830 € par local ; 2065 cadre E ; acompte 15/12 (2571), solde 15/05 (2572)) par logement, dans résultat (case 244, 63518 ; déductible : CGI 39-1-4°, à confirmer avec le comptable), IS, bilan (172), FEC, clôture, liasse, tâches. Année de construction : base DPE ADEME (avec repli), DPE lu, sinon tâche ; inconnue = comptée "à confirmer". Mois couverts par un bail mais pas dans l'appli = "année incomplète" ; mois sans bail = sans loyer + "+ Ancien locataire" ; tâche "date d'achat ?". 2065 p.1 / 2065 bis, 2033-D (déficits), 2033-E (seuil), 2033-F, 2033-G. Option frais d'achat en charges (`fraisAcqDepuis`), défaut dans le prix comme le comptable.
+- GTP 2026 : 231 € (182 € une fois la date d'achat de Beauchamps notée), sous-estimé (anciens locataires d'Agon pas saisis). Comptable 2025 : aucune CRL dans son bilan → question posée à Théo.
+- Relecteur : 3 passages, OK. test136 + test119/123/125 (bien de 2015), test117, test127, test111, test42, test29, test5, test134, test135 ; avant_apres : 4 tâches GTP en plus (Beauchamps : construit avant 2011 ?, date d'achat ?). plur ne double plus le s ("mois").
+- Restes : paiement 2571/2572 en 444 (447 jamais soldé dans le FEC) ; 2033-E valeur ajoutée au-dessus du seuil ; case 195 ; autres exonérations CRL ; exercice de moins de 12 mois.
+
 ### 18/12/2026 (suite) : point du mois par e-mail sans Gmail (en ligne, notifier v28)
 - Validé par Théo. notifier : `envoyerParAppli` (Brevo, BREVO_API_KEY / BREVO_SENDER) et `envoyerAuMembre` (Gmail de la personne, sinon adresse de l'appli ; plus par le Gmail du propriétaire), seulement vers les membres de l'espace, jamais vers un locataire (relances = Gmail du propriétaire seul). Point du mois : push le 1er et le 5, e-mail le 5, activé par défaut (types.resume.mail=false respecté ; ancien resume:false ignoré), rien si aucun loyer suivi, rien vers @gestion-test.fr. simulerRelances sans espace → 400.
 - Relecteur : OK après corrections. test60 (11 OK, nouvelle version), test5, test135. Le 5 janvier : environ 5 e-mails (dont les 2 associés GTP sans Gmail, par l'adresse de l'appli ; Théo a coupé l'e-mail pour lui).
