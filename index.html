@@ -2012,6 +2012,7 @@ let MEMBRES = null;
 async function chargerMembres() {
   const [m, i] = await Promise.all([SB.from("membres").select("user_id, email, role").eq("espace_id", ESPACE), SB.from("invitations").select("*").eq("espace_id", ESPACE)]);
   if (m.error) return; MEMBRES = { membres: m.data || [], invitations: i.data || [] }; ecrireCache("membres", ESPACE, MEMBRES); majRole();
+  if (estIS()) setTimeout(() => anneesDepuisDpe().then(n => { if (n) render(); }).catch(() => {}), 5000); // année de construction lue dans la base des DPE (contribution sur les loyers)
   const el = document.getElementById("membres"); if (el) el.innerHTML = listeMembres();
 }
 function listeMembres() {
@@ -2833,6 +2834,15 @@ function taches() {
   // 10. SCI à l'IS sans bilan de départ : les acomptes ne peuvent pas être calculés, on le dit aux dates d'acompte
   if (estIS() && !ouvertureIS() && !estPerso()) { const y = TODAY.getFullYear(); [3, 6, 9, 12].forEach((mo, i) => { const lim = new Date(y, mo - 1, 15), key = `isac-x-${y}-${i + 1}`;
     if (TODAY >= addDays(lim, -20) && TODAY <= addDays(lim, 5) && !fait(key)) add({ key, prio: "soon", date: lim, done: true, t: `Acompte d'impôt sur les sociétés du ${fds(iso(lim))} : à vérifier`, d: "Dû si l'impôt de l'an dernier dépasse 3 000 €. L'appli le calcule avec le bilan du comptable.", acts: [["📋 Lire le bilan du comptable", "ouvertureComptes()", "primary"], ["Espace professionnel ↗", "window.open('https://cfspro.impots.gouv.fr','_blank','noopener')"]] }); }); }
+  // 10. SCI à l'IS : contribution sur les revenus locatifs (acompte le 15/12, solde le 15/05) et année de construction qui manque
+  if (estIS()) { try {
+    const y = TODAY.getFullYear(), esp = ["Espace professionnel ↗", "window.open('https://cfspro.impots.gouv.fr','_blank','noopener')"];
+    crlAnneeManque().forEach(bi => { const k = "crlan-" + bi.id; if (!fait(k)) add({ key: k, prio: "soon", date: TODAY, t: `${esc(bi.nom)} : construit avant ${y - 15} ?`, d: "Si oui, la SCI paie 2,5 % de ses loyers (contribution sur les revenus locatifs). L'appli le calcule.", acts: [[`Oui, avant ${y - 15}`, `crlAnneeVite('${bi.id}')`, "primary"], ["Autre année", `anneeConstruction('${bi.id}')`]] }); });
+    const c = crlAnnee(y), lim = new Date(y, 11, 15), ka = `crlac-${y}`;
+    if (c && c.acompte > 0 && TODAY >= addDays(lim, -20) && TODAY <= addDays(lim, 30) && !fait(ka)) add({ key: ka, prio: TODAY > lim ? "urgent" : "soon", date: lim, done: true, t: `Acompte de contribution sur les loyers : ${eur(c.acompte)}`, d: `Avant le ${fd(lim)}, avec le dernier acompte d'impôt (relevé 2571). 2,5 % des loyers ${y - 1} des logements de plus de 15 ans (${eur(c.base0)}).`, acts: [esp.concat("primary"), ["Détail", `docCRL(${y})`]] });
+    const c1 = crlAnnee(y - 1), lim1 = new Date(y, 4, 15), ks = `crlso-${y - 1}`, s1 = c1 && (y - 1 > anDepartComptes() ? c1.solde : 0);
+    if (s1 > 0 && TODAY >= new Date(y, 3, 15) && TODAY <= addDays(lim1, 30) && !fait(ks)) add({ key: ks, prio: TODAY > lim1 ? "urgent" : "soon", date: lim1, done: true, t: `Solde de contribution sur les loyers ${y - 1} : ${eur(s1)}`, d: `Avant le ${fd(lim1)}, sur le relevé de solde 2572 avec l'impôt sur les sociétés. Montant des loyers à déclarer sur la 2065 (cadre E) : ${eur(c1.base)}.`, acts: [["Détail", `docCRL(${y - 1})`, "primary"], esp] });
+  } catch (e) {} }
   // 10. Société : registre des décisions, bénéficiaires effectifs
   if (!estPerso() && S.sci && (S.sci.associes || []).some(a => a.nom)) {
     const y = TODAY.getFullYear(), agFait = fait("fisc-ag-" + y), pvRange = S.fichiers.some(f => /proc[eè]s.verbal|\bPV\b|assembl[ée]e/i.test(f.nom || "") && String(f.date || "") >= `${y}-01-01`), kr = `registre-${y}`;
@@ -3393,7 +3403,7 @@ function render0() {
 
 /* ================= Pages ================= */
 
-const ICO_TACHE = [["imp-", "💶"], ["proc-", "⚠"], ["q-", "📄"], ["av-", "⏳"], ["rev-", "📈"], ["ass-", "🛡"], ["edl-", "🔑"], ["fin-", "🗓"], ["dep-", "🔑"], ["regul-", "🧾"], ["vac-", "🏠"], ["dpe", "⚠"], ["pno", "🛡"], ["fisc-", "🏛"], ["teom-", "🗑"], ["rap-", "⏰"]];
+const ICO_TACHE = [["crl", "🏘"], ["imp-", "💶"], ["proc-", "⚠"], ["q-", "📄"], ["av-", "⏳"], ["rev-", "📈"], ["ass-", "🛡"], ["edl-", "🔑"], ["fin-", "🗓"], ["dep-", "🔑"], ["regul-", "🧾"], ["vac-", "🏠"], ["dpe", "⚠"], ["pno", "🛡"], ["fisc-", "🏛"], ["teom-", "🗑"], ["rap-", "⏰"]];
 const icoTache = t => (ICO_TACHE.find(([p]) => t.key.startsWith(p)) || [0, "📌"])[1];
 function taskHtml(t) {
   const acts = actsTache(t).map(([l, f, c]) => `<button class="small ${c || ""}" onclick="${f}">${l}</button>`).join("") + (t.done ? `<button class="small ghost" onclick="marquerFait('${t.key}')">✓ C'est fait</button>` : "");
@@ -6368,7 +6378,7 @@ async function situerBien(bi) {
   return a && a.score >= 0.6 ? { ...a, sur: false } : null;
 }
 /* ----- DPE (ADEME) ----- */
-const CHAMPS_DPE = "numero_dpe,etiquette_dpe,etiquette_ges,date_etablissement_dpe,date_fin_validite_dpe,adresse_ban,complement_adresse_logement,type_batiment,surface_habitable_logement";
+const CHAMPS_DPE = "numero_dpe,etiquette_dpe,etiquette_ges,date_etablissement_dpe,date_fin_validite_dpe,adresse_ban,complement_adresse_logement,type_batiment,surface_habitable_logement,annee_construction,periode_construction";
 async function dpeListe(qs) {
   const r = await fetch("https://data.ademe.fr/data-fair/api/v1/datasets/dpe03existant/lines?" + new URLSearchParams({ size: "30", qs, select: CHAMPS_DPE, sort: "-date_etablissement_dpe" }));
   if (!r.ok) throw new Error("La base des DPE de l'ADEME ne répond pas");
@@ -6401,6 +6411,7 @@ async function trouverDpe(bienId, numero) {
       const avantDpe = bi.dpe; setTimeout(() => revisionDebloquee(bi.id, avantDpe), 300);
       Object.assign(bi, { dpe: x.etiquette_dpe || "", dpeGes: x.etiquette_ges || "", dpeValidite: x.date_fin_validite_dpe || "", dpeDate: x.date_etablissement_dpe || "", dpeNumero: x.numero_dpe });
       if (!(+bi.surface > 0) && +x.surface_habitable_logement > 0) bi.surface = Math.round(+x.surface_habitable_logement * 10) / 10;
+      if (!anAchevement(bi) && anneeDpeAdeme(x)) { bi.annee = anneeDpeAdeme(x); bi.anneeSrc = "DPE " + x.numero_dpe; }
       toast(`✓ DPE ${x.etiquette_dpe} noté pour ${bi.nom}`); },
     { ok: L.length ? "Utiliser ce DPE" : "Fermer" });
 }
@@ -6523,7 +6534,7 @@ async function dpeDansFormulaire(banId) {
 function utiliserDpeForm(i, bt) {
   const x = DPE_F[i], f = document.getElementById("mform"); if (!x || !f) return;
   const t = /maison/i.test(x.type_batiment || "") ? "Maison" : /appartement/i.test(x.type_batiment || "") && f.type.value !== "Studio" ? "Appartement" : "";
-  surligner(f, [["surface", +x.surface_habitable_logement > 0 ? Math.round(+x.surface_habitable_logement * 10) / 10 : ""], ["dpe", x.etiquette_dpe || ""], ["dpeValidite", x.date_fin_validite_dpe || ""], ["dpeNumero", x.numero_dpe || ""], ["type", t]]);
+  surligner(f, [["surface", +x.surface_habitable_logement > 0 ? Math.round(+x.surface_habitable_logement * 10) / 10 : ""], ["dpe", x.etiquette_dpe || ""], ["dpeValidite", x.date_fin_validite_dpe || ""], ["dpeNumero", x.numero_dpe || ""], ["type", t], ["annee", f.annee && !f.annee.value ? anneeDpeAdeme(x) || "" : ""]]);
   f.dpeGes.value = x.etiquette_ges || ""; f.dpeDate.value = x.date_etablissement_dpe || "";
   if (t && f.nom.classList.contains("auto")) f.nom.value = nomAuto(t, f.ville.value, f.adresse.value);
   document.querySelectorAll(".dpe-chip.on").forEach(c => c.classList.remove("on")); if (bt) bt.classList.add("on");
@@ -8015,7 +8026,13 @@ function lireDpeTexte(t) {
   const fait = /(?:établi|etabli|réalisé|realise|date\s+(?:de\s+)?(?:visite|réalisation|établissement|du\s+diagnostic))\s*(?:le\s*)?:?\s*(\d{1,2}\/\d{1,2}\/\d{4})/i.exec(T); if (fait) r.dpeDate = dateFrTxt(fait[1]);
   const val = /valable\s+jusqu['’]\s*au\s*:?\s*(\d{1,2}\/\d{1,2}\/\d{4})/i.exec(T); if (val) r.dpeValidite = dateFrTxt(val[1]); else if (r.dpeDate) r.dpeValidite = plusAns(r.dpeDate, 10);
   const s = surfaceTexte(T); if (s) r.surface = s;
+  const an = anneeConstructionTexte(T); if (an) r.annee = an;
   return r;
+}
+/* "Année de construction : 1975", "Période de construction : avant 1948 / 1948-1974" (DPE) : la dernière année possible, ou 1947 pour "avant 1948" */
+function anneeConstructionTexte(T) {
+  const m = /(?:ann[ée]e|p[ée]riode)\s+de\s+construction\s*:?\s*(avant\s+(\d{4})|(\d{4})(?:\s*(?:-|–|à|et)\s*(\d{4}))?)/i.exec(String(T || "")); if (!m) return 0;
+  const a = m[2] ? +m[2] - 1 : +(m[4] || m[3]); return a > 1500 && a <= TODAY.getFullYear() ? a : 0;
 }
 function lireAssuranceTexte(t) {
   const T = String(t || "").replace(/\s+/g, " "); if (!/assurance|assuré|habitation|risques locatifs/i.test(T)) return {};
@@ -8240,6 +8257,7 @@ async function completerAvecPapiers(bienId, opts = {}) {
       const src = t.f.nom || "document", bi = t.bi, b = t.b;
       const ajoute = (cible, id, champ, label, valeur, affiche) => { if (valeur === "" || valeur === undefined || valeur === null || (typeof valeur === "number" && !(valeur > 0))) return; const o = cible === "bien" ? bien(id) : bail(id); if (!o || (o[champ] && champ !== "taxe") || COMPL.props.concat(P0).some(x => x.cible === cible && x.id === id && x.champ === champ)) return; P0.push({ cible, id, champ, label, valeur, affiche: affiche || String(valeur), src }); };
       if (t.quoi === "dpe" || t.quoi === "bail") ajoute("bien", bi.id, "surface", "Surface", +r.surface || "", String(r.surface).replace(".", ",") + " m²");
+      if (t.quoi === "dpe" && !anAchevement(bi)) ajoute("bien", bi.id, "annee", "Année de construction", +r.annee || "", +r.annee === 1947 ? "avant 1948" : String(r.annee));
       if (t.quoi === "dpe" && /^[A-G]$/.test(r.dpe || "")) { ajoute("bien", bi.id, "dpe", "Classe DPE", r.dpe); ["dpeGes", "dpeNumero", "dpeDate", "dpeValidite"].forEach(k => r[k] && !bi[k] && P0.push({ cible: "bien", id: bi.id, champ: k, label: "", valeur: r[k], cache: true, src })); if (r.dpeValidite) P0.find(x => x.champ === "dpe") && (P0.find(x => x.champ === "dpe").affiche += ` · valable jusqu'au ${fds(r.dpeValidite)}`); }
       if (t.quoi === "bail" && b) { ajoute("bail", b.id, "email", `E-mail de ${prenomBrut(b.nom)}`, String(r.email || "").trim().toLowerCase()); ajoute("bail", b.id, "tel", `Téléphone de ${prenomBrut(b.nom)}`, String(r.tel || "").trim()); ajoute("bail", b.id, "depot", "Dépôt de garantie", +r.depot || "", eur(+r.depot || 0)); }
       if (t.quoi === "assurance" && b && r.assuranceFin) ajoute("bail", b.id, "assuranceFin", `Assurance de ${prenomBrut(b.nom)} jusqu'au`, r.assuranceFin, fds(r.assuranceFin));
@@ -10163,12 +10181,20 @@ const estIS = () => !estPerso() && S.sci.regime === "IS";
 const j360 = (a, b) => (b.getFullYear() - a.getFullYear()) * 360 + (b.getMonth() - a.getMonth()) * 30 + (Math.min(b.getDate(), 30) - Math.min(a.getDate(), 30));
 const biensImmo = () => S.biens.filter(b => !immeubleDe(b)); /* biens seuls et immeubles (pas les lots d'un immeuble) */
 /* les lignes : celles saisies + les travaux d'amélioration des dépenses faites après la reprise */
-function immos() {
-  const L = (S.immos || []).slice(), deja = new Set(L.map(i => i.depId).filter(Boolean)), rep = +S.sci.repriseAmort || 0;
+function immos(avecFraisCharges) {
+  const L = (S.immos || []).filter(l => avecFraisCharges || !estFraisCharge(l)), deja = new Set(L.map(i => i.depId).filter(Boolean)), rep = +S.sci.repriseAmort || 0;
   if (estIS()) S.depenses.filter(d => d.categorie === "Travaux d'amélioration" && d.date && +d.date.slice(0, 4) > rep && !deja.has(d.id) && +d.montant > 0)
     .forEach(d => L.push({ id: "dep" + d.id, depId: d.id, auto: true, bienId: d.bienId || "", nature: "travaux", libelle: libelleLisible(d.libelle) || "Travaux", valeur: +d.montant, date: d.date, duree: NATURES_IMMO.travaux.duree }));
   return L;
 }
+/* Frais d'achat d'un bien (droits de mutation, notaire, agence) : ajoutés au prix du bien (amortis, choix par défaut, celui du comptable de la SCI)
+   ou déduits en charges l'année de l'achat. Option de la société, la même pour tous ses biens, irrévocable (CGI ann. III art. 38 quinquies ;
+   BOFiP BOI-BIC-CHG-20-20-10 § 140-170 ; PCG art. 213-8). S.sci.fraisAcq = "charges" ; ne touche jamais une année du comptable ni un exercice clôturé. */
+const fraisEnCharges = () => estIS() && S.sci.fraisAcq === "charges";
+const estFraisCharge = l => fraisEnCharges() && l.nature === "frais" && !!l.date && +l.date.slice(0, 4) > anDepartComptes() && !(S.sci.exercices || {})[+l.date.slice(0, 4)];
+const fraisAcqCharges = y => (S.immos || []).filter(l => estFraisCharge(l) && l.date.startsWith(String(y)) && +l.valeur > 0);
+const fraisAcqCase = l => /droit|mutation|enregistr|taxe|publicit[ée] fonci/i.test(l.libelle || "") ? 244 : 242; /* droits de mutation : impôts (6354) ; notaire, agence : charges externes (6226, 6222) */
+const fraisAcqCompte = l => fraisAcqCase(l) === 244 ? ["6354", "Droits d'enregistrement et de timbre"] : ["6226", "Honoraires"];
 /* déjà amorti à la fin de l'année y (31/12), sans arrondi */
 function cumulImmo(L, y) {
   const v = +L.valeur || 0, n = +L.duree || 0; if (!(v > 0) || !(n > 0) || !L.date) return 0;
@@ -10182,7 +10208,7 @@ const dotationsAnnee = y => estIS() ? r2(immos().reduce((s, l) => s + dotImmo(l,
 function sectionAmort(y) {
   if (!estIS()) return "";
   const rep = +S.sci.repriseAmort || 0, nom = id => id && bien(id) ? bien(id).nom : "La SCI";
-  const L = immos().map(l => ({ l, dot: dotImmo(l, y), cum: r2(cumulImmo(l, y)) })).sort((a, b) => nom(a.l.bienId).localeCompare(nom(b.l.bienId)) || String(a.l.date).localeCompare(String(b.l.date)));
+  const L = immos(true).map(l => estFraisCharge(l) ? { l: { ...l, duree: 0 }, dot: 0, cum: 0, ch: true } : { l, dot: dotImmo(l, y), cum: r2(cumulImmo(l, y)) }).sort((a, b) => nom(a.l.bienId).localeCompare(nom(b.l.bienId)) || String(a.l.date).localeCompare(String(b.l.date)));
   if (!L.length) return `<section class="card" id="amort"><h2>🧱 Amortissements${cq("amortissement")}</h2>
     <p class="note">Le prix des murs et des gros travaux se déduit petit à petit, chaque année. Sans ça, la SCI paie trop d'impôt.</p>
     <div class="row"><button class="primary" onclick="repriseComptable()">📋 Repartir du tableau du comptable</button><button onclick="amortDepuisAchat()">🧮 Calculer depuis le prix d'achat</button></div>
@@ -10190,7 +10216,7 @@ function sectionAmort(y) {
   const tot = r2(L.reduce((s, x) => s + x.dot, 0)), reste = r2(L.reduce((s, x) => s + (+x.l.duree > 0 && x.l.date && +x.l.date.slice(0, 4) <= y ? (+x.l.valeur || 0) - x.cum : 0), 0));
   return `<details class="card rgl" id="amort" ${view.amortOuvert ? "open" : ""} ontoggle="view.amortOuvert=this.open"><summary><span class="rgl-ico" aria-hidden="true">🧱</span><span class="tx"><b>Amortissements</b><small>Déduit en ${y} : ${eur(tot)} · reste à amortir ${eur(reste)}</small></span>${ic("chevR", "chev")}</summary><div class="rgl-c">
     ${rep ? `<p class="note">Repris du tableau du comptable au 31/12/${rep}.</p>` : ""}
-    <ul class="lr-list">${L.map(({ l, dot, cum }) => `<li class="lr"><div class="lr-main" onclick="editImmo('${l.id}')" role="button" tabindex="0"><span class="ico-cat" aria-hidden="true">${l.nature === "terrain" ? "🌱" : l.auto || l.nature === "travaux" ? "🛠️" : l.nature === "mobilier" ? "🛋️" : "🧱"}</span><span class="tx"><b>${esc(l.libelle || (NATURES_IMMO[l.nature] || NATURES_IMMO.autre).t)}</b><small>${esc(nom(l.bienId))} · ${eur(+l.valeur || 0)} · ${+l.duree > 0 ? `${l.duree} ans` : "jamais amorti"} · depuis ${l.date ? fds(l.date) : "?"}${l.auto ? " · vient de tes dépenses" : ""}</small></span><span class="lr-r"><b>${+l.duree > 0 ? eur(dot) : "—"}</b><small>${+l.duree > 0 ? `reste ${eur(Math.max(0, (+l.valeur || 0) - cum))}` : "terrain"}</small></span></div></li>`).join("")}</ul>
+    <ul class="lr-list">${L.map(({ l, dot, cum }) => `<li class="lr"><div class="lr-main" onclick="editImmo('${l.id}')" role="button" tabindex="0"><span class="ico-cat" aria-hidden="true">${l.nature === "terrain" ? "🌱" : l.auto || l.nature === "travaux" ? "🛠️" : l.nature === "mobilier" ? "🛋️" : "🧱"}</span><span class="tx"><b>${esc(l.libelle || (NATURES_IMMO[l.nature] || NATURES_IMMO.autre).t)}</b><small>${esc(nom(l.bienId))} · ${eur(+l.valeur || 0)} · ${+l.duree > 0 ? `${l.duree} ans` : l.nature === "frais" ? "déduit en charges" : "jamais amorti"} · depuis ${l.date ? fds(l.date) : "?"}${l.auto ? " · vient de tes dépenses" : ""}</small></span><span class="lr-r"><b>${+l.duree > 0 ? eur(dot) : "—"}</b><small>${+l.duree > 0 ? `reste ${eur(Math.max(0, (+l.valeur || 0) - cum))}` : l.nature === "frais" ? `en charges ${String(l.date || "").slice(0, 4)}` : "terrain"}</small></span></div></li>`).join("")}</ul>
     <div class="kpis"><div class="kpi"><span>Déduit en ${y}</span><b>${eur(tot)}</b><small>dotation aux amortissements</small></div><div class="kpi"><span>Résultat ${y}</span><b class="${resultatAnnee(y) < 0 ? "bad-txt" : ""}">${eur(resultatAnnee(y))}</b><small>après amortissements</small></div></div>
     <div class="row"><button class="small primary" onclick="editImmo()">+ Ligne</button><button class="small" onclick="amortDepuisAchat()">🧮 Depuis le prix d'achat</button><button class="small" onclick="tableauAmort(${y})">📄 Tableau complet</button>${rep ? "" : `<button class="small ghost" onclick="repriseComptable()">📋 Repartir du comptable</button>`}</div>
     <details class="pli-mini"><summary>Pourquoi ?</summary><p class="note">À l'impôt sur les sociétés, un bien et ses gros travaux ne sont pas une dépense de l'année : on en déduit une part chaque année, selon la durée pendant laquelle ils servent. Le terrain ne s'use pas, il n'est jamais déduit. La 1re année, on compte à partir de la date d'achat ou de fin des travaux.</p></details>
@@ -10198,7 +10224,7 @@ function sectionAmort(y) {
 }
 function dureeNature(s) { const n = NATURES_IMMO[s.value], f = s.form; if (n && f && f.duree) f.duree.value = n.duree; if (n && f && f.libelle && !f.libelle.value) f.libelle.placeholder = n.t; }
 function editImmo(id, pre) {
-  const base = id ? immos().find(x => x.id === id) : null, rep = +S.sci.repriseAmort || 0, fx = dernierExoFige();
+  const base = id ? immos(true).find(x => x.id === id) : null, rep = +S.sci.repriseAmort || 0, fx = dernierExoFige();
   /* ligne qui compte dans un exercice clôturé : elle ne change plus ; la correction se note sur l'année ouverte (PCG art. 1031-4) */
   if (base && fx && base.date && +base.date.slice(0, 4) <= fx) { toastActions(`Cette ligne compte dans l'exercice ${fx}, clôturé : elle ne se modifie plus.`, [[`+ Correction en ${fx + 1}`, `editImmo(null,{bienId:'${base.bienId || ""}',nature:'${base.nature}',duree:${+base.duree || 0},date:'${fx + 1}-01-01',libelle:'Correction : ${esc(base.libelle || "").replace(/'/g, "")}'})`]]); return; }
 
@@ -10236,6 +10262,7 @@ function amortDepuisAchat(bienId) {
     ${sel("Bien", "bienId", b0.id, B.map(b => [b.id, b.nom]), "full", 'onchange="prixPourAmort(this)"')}
     ${fld("Prix d'achat, frais compris (€)", "prix", +b0.prixAchat || "", "number", "", "required")}
     ${fld("Date d'achat", "date", b0.dateAchat || "", "date", "", "required")}
+    ${fraisEnCharges() ? fld("Dont frais d'achat : notaire, agence, droits (€), déduits cette année-là", "frais", "", "number", "full", 'min="0"') : ""}
     ${fld("Part du terrain (%)", "terrain", 15, "number", "", 'step="1" min="0" max="80"')}
     <details class="pli-mini full"><summary>Comment c'est découpé ?</summary><p class="note">Terrain : 15 % en général (plus en centre-ville), jamais amorti. Le reste : gros œuvre 60 % sur 50 ans, toiture et façade 15 % sur 25 ans, installations 15 % sur 20 ans, agencements 10 % sur 10 ans. Ce sont des durées courantes, admises par les impôts. Chaque ligne se modifie ensuite.</p></details>`,
     d => { const prix = r2(+d.prix), t = Math.min(80, Math.max(0, +d.terrain || 0)), b = bien(d.bienId);
@@ -10243,11 +10270,12 @@ function amortDepuisAchat(bienId) {
       if (dernierExoFige() && +d.date.slice(0, 4) <= dernierExoFige()) { toast(`${dernierExoFige()} est clôturé : ajoute plutôt chaque ligne avec "+ Ligne", datée de ${dernierExoFige() + 1}.`); return false; }
       if ((S.immos || []).some(x => x.bienId === b.id && !x.depId)) { setTimeout(() => toastActions(`${b.nom} a déjà des lignes : modifie-les une par une.`, [["Voir", "ouvrirAmort()"]]), 60); return; }
       if (!(+b.prixAchat > 0)) b.prixAchat = prix; b.dateAchat = d.date;
-      const terrain = r2(prix * t / 100), bati = r2(prix - terrain); let mis = 0;
-      const L = [{ nature: "terrain", valeur: terrain }, ...GRILLE_IMMO.map(([k, pc], i) => { const v = i === GRILLE_IMMO.length - 1 ? r2(bati - mis) : r2(bati * pc / 100); mis = r2(mis + v); return { nature: k, valeur: v }; })];
+      const frais = fraisEnCharges() ? Math.min(prix, Math.max(0, r2(+d.frais || 0))) : 0, net = r2(prix - frais);
+      const terrain = r2(net * t / 100), bati = r2(net - terrain); let mis = 0;
+      const L = [...(frais ? [{ nature: "frais", valeur: frais }] : []), { nature: "terrain", valeur: terrain }, ...GRILLE_IMMO.map(([k, pc], i) => { const v = i === GRILLE_IMMO.length - 1 ? r2(bati - mis) : r2(bati * pc / 100); mis = r2(mis + v); return { nature: k, valeur: v }; })];
       S.immos = S.immos || [];
-      L.filter(l => l.valeur > 0).forEach(l => S.immos.push({ id: uid(), bienId: b.id, nature: l.nature, libelle: NATURES_IMMO[l.nature].t, valeur: l.valeur, date: d.date, duree: NATURES_IMMO[l.nature].duree }));
-      view.amortOuvert = true; setTimeout(() => toast(`✓ ${b.nom} : déduit chaque année ${eur(r2(L.reduce((s, l) => s + (NATURES_IMMO[l.nature].duree ? l.valeur / NATURES_IMMO[l.nature].duree : 0), 0)))}`), 60); });
+      L.filter(l => l.valeur > 0).forEach(l => S.immos.push({ id: uid(), bienId: b.id, nature: l.nature, libelle: NATURES_IMMO[l.nature].t, valeur: l.valeur, date: d.date, duree: l.nature === "frais" ? 0 : NATURES_IMMO[l.nature].duree }));
+      view.amortOuvert = true; setTimeout(() => toast(`✓ ${b.nom} : déduit chaque année ${eur(r2(L.reduce((s, l) => s + (NATURES_IMMO[l.nature].duree && l.nature !== "frais" ? l.valeur / NATURES_IMMO[l.nature].duree : 0), 0)))}`), 60); });
 }
 function ouvrirAmort() { view.comptaOnglet = "comptable"; view.amortOuvert = true; if (location.hash !== "#compta") go("compta"); else render(); setTimeout(() => { const e = document.getElementById("amort"); if (e) e.scrollIntoView({ block: "start", behavior: "smooth" }); }, 250); }
 function tableauAmort(y) {
@@ -10384,6 +10412,79 @@ const exoFige = y => (!SANS_FIGE && estIS() && (S.sci.exercices || {})[y]) || nu
 const dernierExoFige = () => estIS() ? Math.max(0, ...Object.keys(S.sci.exercices || {}).map(Number).filter(n => n > 0)) : 0;
 const ligne2033 = c => { const k = (COMPTE_CAT[c] || COMPTE_CAT.Autre)[0]; return k.startsWith("63") ? 244 : k.startsWith("66") ? 294 : k.startsWith("64") ? 252 : 242; };
 const HORS_IS = new Set([CAT_IS, CAT_DIV, CAT_CCA, "Travaux d'amélioration"]);
+/* ===== Contribution sur les revenus locatifs (CRL), sociétés à l'IS : CGI art. 234 nonies à 234 quindecies (Légifrance, en vigueur au 18/12/2026) =====
+   2,5 % (234 quindecies) des recettes nettes (art. 29 : loyers, sans les charges remboursées par le locataire) ENCAISSÉES dans l'exercice (234 duodecies I),
+   pour les locaux d'immeubles achevés depuis 15 ans au moins au 1er janvier (234 nonies I). Année de construction pas connue : pas comptée, signalée (tâche "construit avant … ?"). Exonéré : local dont les sommes encaissées dans l'année
+   n'excèdent pas 1 830 € (234 nonies III 1° ; BOI-RFPI-CTRL-20-20 § 20 : par local, tout ce qui est encaissé, pas de prorata pour une location plus courte).
+   Déclarée sur la 2065 (cadre E) ; acompte = 2,5 % des recettes de l'exercice précédent, avec le dernier acompte d'IS (15/12), dispensé s'il n'excède pas
+   100 € (CGI ann. III art. 376 ; BOI-RFPI-CTRL-20-30 § 130-140) ; solde au 15 mai (relevé 2572). Montants arrondis à l'euro (§ 130, § 150).
+   Charge de l'exercice (impôt, case 244) ; le solde non payé au 31/12 est une dette fiscale (172). */
+const CRL = { taux: 0.025, seuil: 1830, acompteMin: 100 };
+const anAchevement = bi => { const v = +(bi && bi.annee) || +((immeubleDe(bi) || {}).annee) || 0; return v > 1000 ? v : 0; };
+/* Chaque local loué de l'année : encaissé (loyers + charges), base (loyers seuls), année de construction, concerné ou pas (et pourquoi) */
+function crlLocaux(y) {
+  const rec = recettes(y);
+  return Object.entries(rec).map(([id, r]) => { const bi = bien(id); if (!bi) return null;
+    const enc = r2((r.loyers || 0) + (r.charges || 0)), base = Math.round(r.loyers || 0), an = anAchevement(bi);
+    const pourquoi = enc <= CRL.seuil ? "seuil" : !an ? "inconnu" : an > y - 16 ? "recent" : "";
+    return { bienId: id, nom: bi.nom, enc, base, an, inconnu: pourquoi === "inconnu", pourquoi };
+  }).filter(Boolean).sort((a, b) => a.nom.localeCompare(b.nom));
+}
+function crlAnnee(y) {
+  if (!estIS()) return null;
+  const fg = exoFige(y); if (fg) return fg.cr.crl || null; /* exercice clôturé : ce qui a été figé (rien si clôturé avant la CRL dans l'appli) */
+  return memo("crl|" + y, () => {
+    const L = crlLocaux(y), T = L.filter(l => !l.pourquoi), base = T.reduce((s, l) => s + l.base, 0), total = Math.round(base * CRL.taux);
+    const f0 = exoFige(y - 1), base0 = f0 ? (f0.cr.crl ? f0.cr.crl.base : null) : crlLocaux(y - 1).filter(l => !l.pourquoi).reduce((s, l) => s + l.base, 0);
+    const ac = base0 === null ? 0 : Math.round(base0 * CRL.taux), acompte = ac > CRL.acompteMin ? ac : 0;
+    return { y, locaux: L, base, total, base0, acompte, solde: total - acompte, inconnus: L.filter(l => l.inconnu).length };
+  });
+}
+/* Logements loués d'une SCI à l'IS dont on ne connaît pas l'année de construction et qui dépassent 1 830 € de loyers par an */
+const crlAnneeManque = () => estIS() ? S.biens.filter(bi => !bi.immeuble && !anAchevement(bi) && (ANNEES_DPE_ESSAI || !/^[0-9A-Z]{13}$/.test(String(bi.dpeNumero || ""))) && S.baux.some(b => b.bienId === bi.id && isActive(b)) && (() => { const b = bailActifDuBien(bi.id), l = b ? loyerAt(b, CUR) : null; return l && (l.hc + l.ch) * 12 > CRL.seuil; })()) : [];
+function crlAnneeVite(bienId) { const bi = bien(bienId); if (!bi) return; bi.annee = TODAY.getFullYear() - 16; bi.anneeSrc = "saisi"; save(); render(); toastActions(`✓ ${bi.nom} : plus de 15 ans`, [["Année exacte", `anneeConstruction('${bi.id}')`]]); }
+function anneeConstruction(bienId) {
+  const bi = bien(bienId); if (!bi) return;
+  const y = TODAY.getFullYear();
+  modal(`🏗️ ${esc(bi.nom)} : construit en quelle année ?`, `<p class="full note">Si l'immeuble a plus de 15 ans, la SCI paie 2,5 % de ses loyers (contribution sur les revenus locatifs). Une année approximative suffit (elle est sur le DPE ou l'acte d'achat).</p>
+    <div class="full row"><button type="button" class="primary" onclick="document.getElementById('mform').annee.value=${y - 16};document.getElementById('mform').requestSubmit()">Avant ${y - 15}</button>${bi.dpeNumero || bi.adresse ? `<button type="button" onclick="closeOverlay();trouverDpe('${bi.id}')">🔎 Lire le DPE</button>` : ""}</div>
+    ${fld("Ou l'année exacte", "annee", bi.annee || "", "number", "full", `step="1" min="1500" max="${y}"`)}
+    <details class="pli-mini full"><summary>Pourquoi ?</summary><p class="note">Contribution sur les revenus locatifs (CGI art. 234 nonies) : due par les sociétés à l'impôt sur les sociétés pour les logements d'immeubles achevés depuis 15 ans au moins au 1er janvier. "Avant ${y - 15}" note ${y - 16} : il suffit de savoir que c'est plus vieux.</p></details>`,
+    d => { const a = Math.round(+d.annee); if (!(a >= 1500 && a <= y)) { toast("Indique une année."); return false; } bi.annee = a; bi.anneeSrc = "saisi"; toast(`✓ ${bi.nom} : ${a}`); });
+}
+/* Année de construction lue dans la base publique des DPE (ADEME) pour les logements qui ont un numéro de DPE : remplie toute seule, une fois */
+const anneeDpeAdeme = x => +x.annee_construction > 1000 ? (/avant\s*1948/i.test(x.periode_construction || "") ? 1947 : +x.annee_construction) : (() => { const m = /(\d{4})\s*$/.exec(String(x.periode_construction || "")); return /avant\s*1948/i.test(x.periode_construction || "") ? 1947 : m ? +m[1] : 0; })();
+let ANNEES_DPE_FAIT = false, ANNEES_DPE_ESSAI = false; /* ESSAI : la base des DPE a été interrogée (avant, on ne demande pas l'année d'un logement qui a un numéro de DPE) */
+async function anneesDepuisDpe() {
+  if (ANNEES_DPE_FAIT || MCP || LECTURE || !estProprio()) return 0;
+  const L = S.biens.filter(bi => !bi.immeuble && !anAchevement(bi) && /^[0-9A-Z]{13}$/.test(String(bi.dpeNumero || "")));
+  if (!L.length) { ANNEES_DPE_ESSAI = true; return 0; } ANNEES_DPE_FAIT = true; let n = 0;
+  try { const r = await fetch("https://data.ademe.fr/data-fair/api/v1/datasets/dpe03existant/lines?" + new URLSearchParams({ size: "30", qs: L.map(bi => `numero_dpe:"${bi.dpeNumero}"`).join(" OR "), select: "numero_dpe,annee_construction,periode_construction" }));
+    if (!r.ok) return 0; const R = (await r.json()).results || [];
+    L.forEach(b0 => { const bi = bien(b0.id), x = R.find(z => z.numero_dpe === b0.dpeNumero), a = x ? anneeDpeAdeme(x) : 0; if (bi && a && !anAchevement(bi)) { bi.annee = a; bi.anneeSrc = "DPE " + bi.dpeNumero; n++; } });
+    if (n) saveAuto();
+  } catch (e) { ANNEES_DPE_FAIT = false; } finally { ANNEES_DPE_ESSAI = true; }
+  return n;
+}
+function fraisAcqChoix() {
+  if (!estIS()) { toast("Ce choix ne concerne que les SCI à l'impôt sur les sociétés."); return; }
+  const ch = S.sci.fraisAcq === "charges", deja = !!(ouvertureIS() || S.sci.repriseAmort); /* un comptable est passé : ses biens portent déjà les frais dans leur prix */
+  modal("🏠 Frais d'achat des biens", `<p class="full note">Droits de mutation, notaire, agence : ajoutés au prix du bien (déduits petit à petit) ou déduits tout de suite, l'année de l'achat.</p>
+    ${deja ? `<div class="full">${grosMsg("attention", "Garde le choix de ton comptable", "Il les a ajoutés au prix des biens. Ce choix vaut pour tous les biens de la SCI et ne se change pas d'une année à l'autre.")}</div>` : ""}
+    <label class="fl chk full"><input type="radio" name="fa" value="actif" ${ch ? "" : "checked"}> <span><b>Ajoutés au prix du bien</b> (choix habituel des comptables)</span></label>
+    <label class="fl chk full"><input type="radio" name="fa" value="charges" ${ch ? "checked" : ""}> <span><b>Déduits l'année de l'achat</b> (moins d'impôt tout de suite)</span></label>
+    <details class="pli-mini full"><summary>Pourquoi ?</summary><p class="note">Règle : CGI annexe III art. 38 quinquies, BOFiP BOI-BIC-CHG-20-20-10 § 140 à 170. Un seul choix pour tous les biens de la société, sans retour en arrière. "Déduits" : mets les frais sur une ligne "Frais d'achat" des amortissements (ou dans "Calculer depuis le prix d'achat"). Les années du comptable et les exercices clôturés ne changent pas.</p></details>`,
+    d => { const v = d.fa === "charges" ? "charges" : ""; if (v) S.sci.fraisAcq = v; else delete S.sci.fraisAcq; toast(v ? "✓ Frais d'achat déduits l'année de l'achat" : "✓ Frais d'achat ajoutés au prix des biens"); });
+}
+function docCRL(y) {
+  const c0 = crlAnnee(y); if (!c0) return; const c = { locaux: [], base0: null, ...c0 };
+  const motif = l => l.pourquoi === "seuil" ? `exonéré : ${eur(l.enc)} encaissés, pas plus de ${eur(CRL.seuil)}` : l.pourquoi === "recent" ? `exonéré : construit en ${l.an}, moins de 15 ans au 1er janvier ${y}` : l.inconnu ? "<b>⚠️ année de construction pas connue : pas comptée, à indiquer sur la fiche du logement</b>" : `construit en ${l.an === 1947 ? "avant 1948" : l.an}`;
+  showDoc(`<h1>Contribution sur les revenus locatifs ${y}</h1><p>${esc(S.sci.nom || "")}${S.sci.siren ? " · SIREN " + esc(S.sci.siren) : ""} · exercice du 01/01/${y} au 31/12/${y}${y >= TODAY.getFullYear() ? " · <b>provisoire</b>" : ""}</p>
+    <table><thead><tr><th>Logement</th><th class="right">Encaissé</th><th class="right">Loyers (base)</th></tr></thead><tbody>${c.locaux.map(l => `<tr><td>${esc(l.nom)}<div class="sub">${motif(l)}</div></td><td class="right">${eur(l.enc)}</td><td class="right">${l.pourquoi ? "—" : eur(l.base)}</td></tr>`).join("")}
+    <tr><td><b>Recettes nettes soumises à la contribution (2065, cadre E)</b></td><td></td><td class="right"><b>${eur(c.base)}</b></td></tr></tbody></table>
+    <table><tbody><tr><td>Contribution (2,5 %, arrondie à l'euro)</td><td class="right"><b>${eur(c.total)}</b></td></tr><tr><td>Acompte du 15/12/${y} (2,5 % des loyers ${y - 1} soumis${c.base0 === null ? " : pas connus" : ` : ${eur(c.base0)}`} ; pas d'acompte s'il ne dépasse pas ${eur(CRL.acompteMin)})</td><td class="right">${eur(c.acompte)}</td></tr><tr><td>${c.solde >= 0 ? `Solde à payer avant le 15 mai ${y + 1} (relevé de solde 2572, avec l'impôt sur les sociétés)` : "Trop versé, remboursé (relevé de solde 2572)"}</td><td class="right"><b>${eur(Math.abs(c.solde))}</b></td></tr></tbody></table>
+    <p class="small">Règles : CGI art. 234 nonies à 234 quindecies ; BOFiP BOI-RFPI-CTRL-20. Base : loyers encaissés dans l'année (les charges remboursées par le locataire n'en font pas partie). Le seuil de ${eur(CRL.seuil)} compte tout ce qui est encaissé pour le local. Comptée dans les charges (impôts et taxes, case 244). Locations soumises à la TVA, à l'État ou à vie : exonérées, pas gérées ici.</p>`, { titre: "CRL " + y, fichier: `CRL-${y}` });
+}
 function compteResultat(y) {
   const fg = exoFige(y); if (fg) return fg.cr;
   return memo("cr|" + y, () => {
@@ -10399,10 +10500,14 @@ function compteResultat(y) {
     if (rg0.depart) bouge("Autre", r2(rg0.cca - rg0.cap)); else rg0.lignes.forEach(l => bouge(l.cat, l.type === "cca" ? l.montant : -l.montant));
     /* intérêts des tableaux de prêt : seulement pour les années tenues par l'appli (après le bilan du comptable) */
     const it = y > anDepartComptes() ? r2([...S.biens.map(b => b.id), ""].reduce((s, id) => s + interetsTableaux(y, id), 0)) : 0; L[294] = r2(L[294] + it); if (it) detail["Intérêts d'emprunt (tableaux de prêt)"] = it;
+    /* contribution sur les revenus locatifs (impôt, case 244) : seulement pour les années tenues par l'appli, comme les intérêts */
+    const fx = (S.sci.exercices || {})[y], crl = y > anDepartComptes() && !(fx && fx.cr && !("crl" in fx.cr)) ? crlAnnee(y) : null; /* exercice clôturé avant la CRL dans l'appli : recalculé sans elle (pas de faux "a changé après la clôture") */ if (crl && crl.total) { L[244] = r2(L[244] + crl.total); detail["Contribution sur les revenus locatifs (2,5 %)"] = crl.total; }
+    /* frais d'achat d'un bien mis en charges (option de la SCI) : charges de l'année d'achat */
+    fraisAcqCharges(y).forEach(l => { const k = fraisAcqCase(l); L[k] = r2(L[k] + +l.valeur); detail["Frais d'achat d'un bien (en charges)"] = r2((detail["Frais d'achat d'un bien (en charges)"] || 0) + +l.valeur); });
     const dot = dotationsAnnee(y), chExpl = r2(L[242] + L[244] + L[252] + dot), expl = r2(produits - chExpl), avantIS = r2(expl - L[294]);
     const nonVentilees = S.depenses.filter(d => String(d.date || "").startsWith(String(y)) && d.categorie === "Échéance de prêt (capital + intérêts, à ventiler)" && !couv.has(d.id)).length;
     return { y, enc, creances: c1.creances, creances0: c0.creances, avances: c1.avances, avances0: c0.avances, produits, L, dot, chExpl, expl, avantIS, detail, nonVentilees,
-      regul: { cca: rg.cca, cap: rg.cap, lignes: rg.lignes }, regul0: { cca: rg0.cca, cap: rg0.cap } };
+      regul: { cca: rg.cca, cap: rg.cap, lignes: rg.lignes }, regul0: { cca: rg0.cca, cap: rg0.cap }, ...(crl && crl.total ? { crl: { base: crl.base, total: crl.total, acompte: crl.acompte, solde: crl.solde } } : crl ? { crl: { base: crl.base, total: 0, acompte: crl.acompte, solde: crl.solde } } : {}) };
   });
 }
 /* Impôt d'une année, avec les déficits reportés depuis la reprise du comptable */
@@ -10441,7 +10546,8 @@ function bilanIS(y) {
     const emprunts = (S.prets || []).length ? (fp ? r2(fp.bl.passif.emprunts + crdAu(y) - crdAu(y - 1)) : crdAu(y)) : r2(Math.max(0, p.emprunts - capRemb));
     const depots = fp ? r2(fp.bl.passif.depots + S.baux.filter(b => +b.depot > 0).reduce((s, b) => s + (dansY(b.dateEntree) ? +b.depot : 0) - (dansY(b.depotRestitue) ? +b.depot : 0), 0)) : depotsAu(y);
     const banque = soldeBanqueAu(y), saisi = (S.sci.dispoFin || {})[y], dispo = saisi !== undefined && saisi !== "" ? +saisi : banque;
-    const report = r2(p.report + p.resultat - div), dettesFisc = Math.max(0, imp.solde), creanceIS = Math.max(0, -imp.solde);
+    const crlS = cr.crl ? cr.crl.solde : 0; /* solde de la contribution sur les revenus locatifs (l'acompte de décembre est compté comme payé, comme ceux de l'impôt) */
+    const report = r2(p.report + p.resultat - div), dettesFisc = r2(Math.max(0, imp.solde) + Math.max(0, crlS)), creanceIS = r2(Math.max(0, -imp.solde) + Math.max(0, -crlS));
     const rgB = cr.regul || { cca: 0, cap: 0 };
     const actif = { brut, amort, net: r2(brut - amort), clients: cr.creances, autres: r2(p.autresCreances + creanceIS), cca: rgB.cca, dispo: dispo === null || dispo === undefined ? null : r2(dispo) };
     const passif = { capital: p.capital, reserves: p.reserves, report, resultat: imp.net, emprunts, fournisseurs: rgB.cap, dettesFisc, cca, autresDettes: r2(p.autresDettes + depots), depots, pca: cr.avances };
@@ -10485,8 +10591,10 @@ function sectionComptesIS(y) {
   return `<section class="card" id="comptesIS"><h2>🧾 Comptes ${y}${encours ? " (provisoires)" : ""}${cq("comptesIS")}</h2>
     ${o ? `<p class="note">Repris du bilan du comptable au 31/12/${o.an}.</p>${eq || clo ? `<div class="row">${eq}${clo}</div>` : ""}${bouge}` : `<p class="note">Pour faire tes comptes et ta déclaration sans comptable, l'appli part de son dernier bilan.</p>`}
     <div class="kpis"><div class="kpi"><span>Résultat avant impôt</span><b class="${cr.avantIS < 0 ? "bad-txt" : ""}">${eur(cr.avantIS)}</b><small>loyers ${eur(cr.produits)} − charges</small></div><div class="kpi"><span>Impôt sur les sociétés</span><b>${eur(imp.is)}</b><small>${imp.impute ? `après ${eur(imp.impute)} de déficits · ` : ""}${imp.acomptes ? `acomptes ${eur(imp.acomptes)} · ${imp.solde >= 0 ? "solde " + eur(imp.solde) : "trop versé " + eur(-imp.solde)}` : imp.is ? "à payer avant le 15 mai " + (y + 1) : "rien à payer"}</small></div></div>
+    ${(() => { const c = crlAnnee(y); if (!c || !(c.locaux || []).length) return ""; const t = c.locaux.filter(l => !l.pourquoi).length;
+      return `<div class="lr-list"><div class="lr"><div class="lr-main" onclick="docCRL(${y})" role="button" tabindex="0"><span class="ico-cat" aria-hidden="true">🏘️</span><span class="tx"><b>Contribution sur les loyers : ${eur(c.total)}</b><small>${t ? `2,5 % de ${eur(c.base)} de loyers (${plur(t, "logement")} de plus de 15 ans)` : "aucun logement concerné"}${c.inconnus ? ` · ⚠️ ${plur(c.inconnus, "année")} de construction à indiquer` : ""}${c.acompte ? ` · acompte ${eur(c.acompte)} le 15/12` : ""}</small></span>${ic("chevR", "chev")}</div></div></div>`; })()}
     ${M.length ? `<ul class="todo plat">${M.map(([t, f]) => `<li><span class="tx">⚠️ ${t}</span><button class="small" onclick="${f}">Faire</button></li>`).join("")}</ul>` : ""}
-    <div class="row">${o ? `<button class="primary" onclick="liasseIS(${y})">📄 Liasse 2065 + 2033</button>` : `<button class="primary" onclick="ouvertureComptes()">📋 Repartir du bilan du comptable</button>`}<button onclick="docCompteResultat(${y})">Compte de résultat</button>${o ? `<button onclick="docBilan(${y})">Bilan</button>` : ""}${menuPlus([o ? ["📋 Bilan de départ (comptable)", "ouvertureComptes()"] : null, o && y > +o.an && !fg ? ["🧾 Fin d'année (payé d'avance, à payer)", `regulFinAnnee(${y})`] : null, fg ? ["📦 Archive de l'exercice (à garder 10 ans)", `archiveExercice(${y})`] : null, ["🏦 Solde de la banque au 31/12", `dispoFin(${y})`], ["💶 Dividendes votés", `dividendesAnnee(${y})`], ["⚙️ Taux réduit de 15 %", "tauxReduitIS()"]])}</div>
+    <div class="row">${o ? `<button class="primary" onclick="liasseIS(${y})">📄 Liasse 2065 + 2033</button>` : `<button class="primary" onclick="ouvertureComptes()">📋 Repartir du bilan du comptable</button>`}<button onclick="docCompteResultat(${y})">Compte de résultat</button>${o ? `<button onclick="docBilan(${y})">Bilan</button>` : ""}${menuPlus([o ? ["📋 Bilan de départ (comptable)", "ouvertureComptes()"] : null, o && y > +o.an && !fg ? ["🧾 Fin d'année (payé d'avance, à payer)", `regulFinAnnee(${y})`] : null, fg ? ["📦 Archive de l'exercice (à garder 10 ans)", `archiveExercice(${y})`] : null, ["🏦 Solde de la banque au 31/12", `dispoFin(${y})`], ["💶 Dividendes votés", `dividendesAnnee(${y})`], ["⚙️ Taux réduit de 15 %", "tauxReduitIS()"], ["🏠 Frais d'achat des biens", "fraisAcqChoix()"]])}</div>
     <details class="pli-mini"><summary>Pourquoi ?</summary><p class="note">Une SCI à l'impôt sur les sociétés dépose chaque année en mai la déclaration 2065 et ses annexes 2033 (bilan, compte de résultat, immobilisations). Elle peut le faire elle-même, gratuitement, sur son espace professionnel impots.gouv (saisie en ligne), tant qu'elle est au régime simplifié (recettes jusqu'à 286 000 € par an en 2026). L'appli calcule chaque case. Le bilan sert de contrôle : s'il ne s'équilibre pas, une opération manque. Une fois les comptes approuvés, "Clôturer l'exercice" les fige pour de bon, comme chez un comptable.</p></details></section>`;
 }
 function ouvertureComptes(lu) {
@@ -10771,6 +10879,42 @@ function tauxReduitIS() {
 }
 const caseL = (code, lib, v, gras) => `<tr><td class="num">${code || ""}</td><td>${gras ? "<b>" + lib + "</b>" : lib}</td><td class="right">${v === null || v === undefined ? "—" : gras ? "<b>" + eur(v) + "</b>" : eur(v)}</td></tr>`;
 const tableCases = rows => `<table><thead><tr><th>Case</th><th>Ligne</th><th class="right">Montant</th></tr></thead><tbody>${rows.join("")}</tbody></table>`;
+const caseT = (code, lib, txt) => `<tr><td class="num">${code || ""}</td><td>${lib}</td><td class="right">${txt}</td></tr>`;
+/* Annexes 2033-D à 2033-G (formulaire 2033-SD millésime 2026, N° 15948*08, et notice 2033-NOT-SD 2026, impots.gouv, lus le 18/12/2026).
+   2033-C porte déjà les immobilisations et amortissements ; 2033-D : provisions (aucune dans l'appli), déficits reportables 982 / 983 / 984 / 860 / 870,
+   divers (TVA 374 / 378 : pas de TVA sur des loyers d'habitation) ; 2033-E : seulement si le chiffre d'affaires dépasse 152 500 € HT ;
+   2033-F : associés (901 à 906, détail de ceux qui ont 10 % ou plus) ; 2033-G : filiales et participations de 10 % ou plus. */
+const estPersonneMorale = nom => /\b(SCI|SAS|SASU|SARL|EURL|SA|SNC|SCP|SC|HOLDING|SOCI[ÉE]T[ÉE]|GROUPE)\b/i.test(String(nom || ""));
+function annexes2033(y, imp, cr) {
+  const A = (S.sci.associes || []).filter(a => a.nom && +a.parts > 0), tot = A.reduce((s, a) => s + +a.parts, 0), M = A.filter(a => estPersonneMorale(a.nom)), Ph = A.filter(a => !estPersonneMorale(a.nom)), som = L => L.reduce((s, a) => s + +a.parts, 0);
+  const ca = Math.round(cr.produits), reportables = Math.max(0, imp.stockDebut - imp.impute);
+  return `<h2>2033-D : provisions, déficits, divers</h2><p class="small">Cadre I (provisions, amortissements dérogatoires) : néant, cocher "Néant" si rien d'autre.</p>
+    ${tableCases([caseL(982, "Déficits restant à reporter au titre de l'exercice précédent", imp.stockDebut), caseL(983, "Déficits imputés (= ligne 360 de la 2033-B)", imp.impute), caseL(984, "Déficits reportables", reportables), caseL(860, "Déficit de l'exercice (= ligne 372 de la 2033-B)", imp.rf < 0 ? -imp.rf : 0), caseL(870, "Total des déficits restant à reporter (984 + 860)", imp.stockFin, 1), caseL(374, "Montant de la TVA collectée", 0), caseL(378, "Montant de la TVA déductible", 0)])}
+    <h2>2033-E : effectifs et valeur ajoutée</h2><p>${ca > 152500 ? `⚠️ À remplir : chiffre d'affaires ${eur(ca)} au-dessus de 152 500 €. Effectif moyen (case 376) : 0 si la SCI n'a pas de salarié. La valeur ajoutée n'est pas calculée par l'appli : fais-la vérifier.` : `Pas à remplir : chiffre d'affaires ${eur(ca)}, pas plus de 152 500 € (notice 2033-NOT-SD).`}</p>
+    <h2>2033-F : composition du capital</h2>${A.length ? `${tableCases([caseT(901, "Nombre d'associés personnes morales", M.length), caseT(902, "Nombre de parts correspondantes", som(M)), caseT(903, "Nombre d'associés personnes physiques", Ph.length), caseT(904, "Nombre de parts correspondantes", som(Ph)), caseT(905, "Total des associés (901 + 903)", A.length), caseT(906, "Total des parts (902 + 904)", tot)])}
+    <table><thead><tr><th>Associés avec 10 % ou plus</th><th class="right">Parts · %</th></tr></thead><tbody>${A.filter(a => +a.parts / tot >= 0.1).map(a => `<tr><td>${esc(a.nom)}</td><td class="right">${a.parts} parts · ${Math.round(a.parts / tot * 10000) / 100} %</td></tr>`).join("")}</tbody></table>
+    <p class="small">À compléter sur le formulaire : pour une personne (cadre II) nom de naissance, adresse, date et lieu de naissance ; pour une société (cadre I) forme, SIREN, adresse.</p>` : `<p>⚠️ Associés pas renseignés : <b>Réglages › La SCI</b> (nom et nombre de parts).</p>`}
+    <h2>2033-G : filiales et participations</h2><p>Néant (cocher la case) : la SCI ne détient pas 10 % ou plus d'une autre société. Si c'est le cas, l'indiquer sur le formulaire.</p>`;
+}
+/* 2065-SD millésime 2026 (impots.gouv, 2065-sd_5381.pdf et notice, lus le 18/12/2026) : page 1 cadres A, B, C, E, F ; 2065 bis cadres G et J */
+function page2065(y, imp, cr) {
+  const crl = crlAnnee(y), c = cr.crl, b15 = imp.reduit ? Math.min(Math.max(0, imp.rfa), TAUX_IS.plafond) : 0, bn = Math.max(0, imp.rfa) - b15;
+  const meuble = S.biens.some(bi => bi.meuble === "meuble" && !bi.immeuble), vide = S.biens.some(bi => bi.meuble !== "meuble" && !bi.immeuble);
+  const div = r2(S.depenses.filter(d => d.categorie === CAT_DIV && String(d.date || "").startsWith(String(y))).reduce((s, d) => s + +d.montant, 0));
+  return `<h2>2065 : déclaration de résultat (page 1)</h2>
+    <table><tbody>${caseT("", "En-tête", `Exercice ouvert le 01/01/${y} et clos le 31/12/${y} · cocher <b>Régime simplifié d'imposition</b>`)}
+    ${caseT("A", "Identification", `${esc(S.sci.nom || "⚠️ nom de la SCI")}${S.sci.siren ? " · SIREN " + esc(String(S.sci.siren).replace(/\D/g, "").slice(0, 9)) : " · ⚠️ SIRET à indiquer"}${S.sci.siege ? "<br>" + esc(S.sci.siege) : ""}`)}
+    ${caseT("B", "Activités exercées", meuble && vide ? "Location de logements nus et meublés" : meuble ? "Location de logements meublés" : "Location de logements nus")}
+    ${caseT("C1", "Bénéfice imposable au taux normal (25 %)", eur(bn))}${caseT("C1", "Bénéfice imposable à 15 %", eur(b15))}
+    ${imp.rfa < 0 ? caseT("C1", "Déficit", `${eur(-imp.rfa)} : rien dans les cases de bénéfice, il est reporté (2033-D, case 870)`) : ""}
+    ${caseT("C2, C3, D", "Plus-values, abattements, imputations", "néant")}
+    ${caseT("E", "Contribution annuelle sur les revenus locatifs : recettes nettes soumises à la contribution de 2,5 %", c ? `<b>${eur(c.base)}</b>` : crl ? `${eur(crl.base)} (pas comptée : année du comptable)` : "—")}
+    ${caseT("F", "Comptabilité informatisée", "OUI · logiciel : Gestion locative (sci-gestion-locative.com)")}</tbody></table>
+    <h3>2065 bis</h3><table><tbody>${caseT("G a", "Distributions payées par la société elle-même (dividendes versés en " + y + ")", eur(div))}${caseT("J", "Salaires bruts ; honoraires et commissions rétrocédés", "0 ; 0")}</tbody></table>
+    <h2>Impôt et contribution à payer</h2><table><tbody><tr><td>Résultat fiscal ${imp.rfa >= 0 ? "(bénéfice)" : "(déficit)"}</td><td class="right"><b>${eur(Math.abs(imp.rfa))}</b></td></tr><tr><td>Impôt sur les sociétés ${imp.reduit ? `(15 % jusqu'à ${eur(TAUX_IS.plafond)}, 25 % au-delà)` : "(25 %)"}</td><td class="right"><b>${eur(imp.is)}</b></td></tr><tr><td>Acomptes déjà dus en ${y}</td><td class="right">${eur(imp.acomptes)}</td></tr><tr><td>${imp.solde >= 0 ? `Solde à payer avant le 15 mai ${y + 1} (relevé de solde 2572)` : "Trop versé, à te faire rembourser (relevé de solde 2572)"}</td><td class="right"><b>${eur(Math.abs(imp.solde))}</b></td></tr>${imp.is > TAUX_IS.acompteSeuil ? `<tr><td>Acomptes ${y + 1} (15 mars, 15 juin, 15 septembre, 15 décembre)</td><td class="right">4 × ${eur(Math.round(imp.is * 0.25))}</td></tr>` : ""}
+    ${c ? `<tr><td>Contribution sur les revenus locatifs ${y} (2,5 % de ${eur(c.base)})</td><td class="right"><b>${eur(c.total)}</b></td></tr><tr><td>Acompte de contribution du 15/12/${y} (relevé 2571)</td><td class="right">${eur(c.acompte)}</td></tr><tr><td>${c.solde >= 0 ? `Solde de contribution avant le 15 mai ${y + 1} (même relevé 2572)` : "Contribution trop versée (relevé 2572)"}</td><td class="right"><b>${eur(Math.abs(c.solde))}</b></td></tr>` : ""}</tbody></table>
+    ${crl && crl.inconnus ? `<p>⚠️ ${plur(crl.inconnus, "logement")} sans année de construction : pas compté${crl.inconnus > 1 ? "s" : ""} dans la contribution. S'il a plus de 15 ans, indique-le sur la fiche du logement avant de déclarer.</p>` : ""}`;
+}
 function lignesCR(y) {
   const cr = compteResultat(y), imp = impotIS(y), L = cr.L;
   return [caseL(218, "Production vendue : services (loyers et charges)", cr.produits), caseL(232, "Total des produits d'exploitation (I)", cr.produits, 1),
@@ -10787,7 +10931,7 @@ function docCompteResultat(y) {
 function lignesBilan(bl) {
   const a = bl.actif, p = bl.passif;
   return { actif: [caseL("028", "Immobilisations corporelles (brut)", a.brut), caseL("030", "Amortissements", a.amort), caseL("", "Immobilisations nettes", a.net, 1), caseL("068", "Clients (loyers dus au 31/12)", a.clients), caseL("072", "Autres créances", a.autres), ...(a.cca ? [caseL("092", "Charges constatées d'avance (payées pour l'an prochain)", a.cca)] : []), caseL("084", "Disponibilités (banque)", a.dispo), caseL(110, "Total actif", a.total, 1)],
-    passif: [caseL(120, "Capital", p.capital), caseL(132, "Réserves", p.reserves), caseL(134, "Report à nouveau", p.report), caseL(136, "Résultat de l'exercice", p.resultat), caseL(142, "Capitaux propres (total I)", p.capitaux, 1), caseL(156, "Emprunts et dettes assimilées", p.emprunts), ...(p.fournisseurs ? [caseL(166, "Fournisseurs (factures de l'année payées l'an prochain)", p.fournisseurs)] : []), caseL(172, "Dettes fiscales et sociales (solde d'impôt)", p.dettesFisc), caseL(173, "Comptes courants d'associés", p.cca), caseL(175, `Autres dettes${p.depots ? ` (dont ${eur(p.depots)} de dépôts de garantie)` : ""}`, p.autresDettes), caseL(174, "Produits constatés d'avance (loyers payés d'avance)", p.pca), caseL(176, "Total des dettes (III)", r2(p.total - p.capitaux), 1), caseL(180, "Total passif", p.total, 1)] };
+    passif: [caseL(120, "Capital", p.capital), caseL(132, "Réserves", p.reserves), caseL(134, "Report à nouveau", p.report), caseL(136, "Résultat de l'exercice", p.resultat), caseL(142, "Capitaux propres (total I)", p.capitaux, 1), caseL(156, "Emprunts et dettes assimilées", p.emprunts), ...(p.fournisseurs ? [caseL(166, "Fournisseurs (factures de l'année payées l'an prochain)", p.fournisseurs)] : []), caseL(172, "Dettes fiscales et sociales (solde d'impôt et de contribution sur les loyers)", p.dettesFisc), caseL(173, "Comptes courants d'associés", p.cca), caseL(175, `Autres dettes${p.depots ? ` (dont ${eur(p.depots)} de dépôts de garantie)` : ""}`, p.autresDettes), caseL(174, "Produits constatés d'avance (loyers payés d'avance)", p.pca), caseL(176, "Total des dettes (III)", r2(p.total - p.capitaux), 1), caseL(180, "Total passif", p.total, 1)] };
 }
 function texteEcart(bl) {
   if (bl.ecart === null) return `<p>⚠️ Indique le solde de la banque au 31/12 pour vérifier que le bilan s'équilibre.</p>`;
@@ -10817,12 +10961,12 @@ function liasseIS(y) {
     <h2>2033-A : bilan simplifié</h2><h3>Actif</h3>${tableCases(L.actif)}<h3>Passif</h3>${tableCases(L.passif)}<h3>Renvois</h3>${tableCases([caseL(182, "Coût des immobilisations acquises ou créées dans l'année", r2(T.aug))])}
     <h2>2033-B : compte de résultat simplifié</h2>${tableCases(lignesCR(y))}
     <h3>Résultat fiscal</h3>${tableCases([cr.avantIS >= 0 ? caseL(312, "Bénéfice comptable (avant impôt, l'impôt n'est pas déductible)", Math.round(cr.avantIS)) : caseL(314, "Déficit comptable", Math.round(-cr.avantIS)), imp.rf >= 0 ? caseL(352, "Résultat fiscal avant déficits : bénéfice", imp.rf) : caseL(354, "Résultat fiscal avant déficits : déficit", -imp.rf), caseL(360, "Déficits antérieurs imputés", imp.impute), imp.rfa >= 0 ? caseL(370, "Résultat fiscal : bénéfice", imp.rfa, 1) : caseL(372, "Résultat fiscal : déficit", -imp.rfa, 1),
-      caseL(982, "Déficits restant à reporter de l'an dernier", imp.stockDebut), caseL(983, "Déficits imputés", imp.impute), caseL(860, "Déficit de l'exercice", imp.rf < 0 ? -imp.rf : 0), caseL(870, "Total des déficits restant à reporter", imp.stockFin)])}
+])}
     <p class="small">Case 306 (impôt) : sur la 2033-B, l'impôt est compté dans le résultat (case 310), puis le bénéfice fiscal repart du résultat avant impôt (l'impôt n'est pas une charge déductible).</p>
     <h2>2033-C : immobilisations et amortissements</h2><table><thead><tr><th></th><th class="right">Début</th><th class="right">Ajouts</th><th class="right">Fin</th></tr></thead><tbody>${I.map(x => `<tr><td>${x.lib}<div class="sub">cases ${x.cs.join(" / ")}</div></td><td class="right">${eur(x.v0)}</td><td class="right">${eur(x.aug)}</td><td class="right">${eur(x.v1)}</td></tr>`).join("")}<tr><td><b>Total</b><div class="sub">cases 490 / 492 / 494 / 496</div></td><td class="right">${eur(T.v0)}</td><td class="right">${eur(T.aug)}</td><td class="right"><b>${eur(T.v1)}</b></td></tr></tbody></table>
     <table><thead><tr><th>Amortissements</th><th class="right">Début</th><th class="right">Dotations</th><th class="right">Fin</th></tr></thead><tbody>${I.filter(x => x.ca).map(x => `<tr><td>${x.lib}<div class="sub">cases ${x.ca.join(" / ")}</div></td><td class="right">${eur(x.a0)}</td><td class="right">${eur(x.dt)}</td><td class="right">${eur(x.a1)}</td></tr>`).join("")}<tr><td><b>Total</b><div class="sub">cases 570 / 572 / 574 / 576</div></td><td class="right">${eur(T.a0)}</td><td class="right"><b>${eur(T.dt)}</b></td><td class="right">${eur(T.a1)}</td></tr></tbody></table>
-    ${parts ? `<h2>2033-F : associés (10 % des parts ou plus)</h2><table><tbody>${S.sci.associes.filter(a => +a.parts / parts >= 0.1).map(a => `<tr><td>${esc(a.nom)}</td><td class="right">${a.parts} parts · ${Math.round(a.parts / parts * 1000) / 10} %</td></tr>`).join("")}</tbody></table>` : ""}
-    <h2>2065 et impôt à payer</h2><table><tbody><tr><td>Résultat fiscal ${imp.rfa >= 0 ? "(bénéfice)" : "(déficit)"}</td><td class="right"><b>${eur(Math.abs(imp.rfa))}</b></td></tr><tr><td>Impôt sur les sociétés ${imp.reduit ? `(15 % jusqu'à ${eur(TAUX_IS.plafond)}, 25 % au-delà)` : "(25 %)"}</td><td class="right"><b>${eur(imp.is)}</b></td></tr><tr><td>Acomptes déjà dus en ${y}</td><td class="right">${eur(imp.acomptes)}</td></tr><tr><td>${imp.solde >= 0 ? `Solde à payer avant le 15 mai ${y + 1} (relevé de solde 2572)` : "Trop versé, à te faire rembourser (relevé de solde 2572)"}</td><td class="right"><b>${eur(Math.abs(imp.solde))}</b></td></tr>${imp.is > TAUX_IS.acompteSeuil ? `<tr><td>Acomptes ${y + 1} (15 mars, 15 juin, 15 septembre, 15 décembre)</td><td class="right">4 × ${eur(Math.round(imp.is * 0.25))}</td></tr>` : ""}</tbody></table>
+    ${annexes2033(y, imp, cr)}
+    ${page2065(y, imp, cr)}
     <p class="small">Préparé par l'appli à partir de tes données. Vérifie chaque montant avant de déclarer ; en cas de doute, fais relire par un professionnel. Cases non listées : 0.</p>`;
   showDoc(html, { titre: "Liasse " + y, fichier: `Liasse-2065-2033-${y}` });
 }
@@ -10916,6 +11060,9 @@ function construireFEC(y) {
     ecr(OD, fin, `Loyers payés d'avance pour ${y + 1}`, "PCA" + y, [["706", "Loyers", c1.avances, 0], ["487", "Produits constatés d'avance", 0, c1.avances]]);
     /* fin d'année validée ("C'est bon") : charges payées d'avance (486) et charges à payer (408) */
     if (o && y > +o.an) regulAnnee(y).lignes.forEach(l => { const [c, k] = COMPTE_CAT[l.cat] || COMPTE_CAT.Autre; ecr(OD, fin, `${l.type === "cca" ? `Charge constatée d'avance (pour ${y + 1})` : `Charge à payer (de ${y})`} : ${l.lib}`.slice(0, 200), (l.type === "cca" ? "CCA" : "CAP") + y, l.type === "cca" ? [["486", "Charges constatées d'avance", l.montant, 0], [c, k, 0, l.montant]] : [[c, k, l.montant, 0], ["408", "Fournisseurs, factures non parvenues", 0, l.montant]]); });
+    /* frais d'achat mis en charges (option de la SCI) et contribution sur les revenus locatifs (charge de l'exercice, due à l'État) */
+    fraisAcqCharges(y).forEach(l => { const [c, k] = fraisAcqCompte(l); ecr(OD, l.date, `Frais d'achat en charges : ${l.libelle}`, "I" + l.id, [[c, k, +l.valeur, 0], ["213", "Constructions (prix payé, à répartir)", 0, +l.valeur]]); });
+    const crlY = compteResultat(y).crl; if (crlY && crlY.total) ecr(OD, fin, `Contribution sur les revenus locatifs ${y}`, "CRL" + y, [["63518", "Autres impôts directs (contribution sur les revenus locatifs)", crlY.total, 0], ["447", "Autres impôts, taxes et versements assimilés", 0, crlY.total]]);
     const imp = impotIS(y); ecr(OD, fin, `Impôt sur les sociétés ${y}`, "IS" + y, [["695", "Impôts sur les bénéfices", imp.is, 0], ["444", "État, impôt sur les bénéfices", 0, imp.is]]);
   }
   /* 5. Ordre chronologique (à-nouveaux d'abord) puis numéros continus : 000001, 000002… */
@@ -10930,7 +11077,7 @@ function descriptifFEC(y) {
   return [`Fichier des écritures comptables ${f.nom} - ${S.sci.nom || ""} - exercice du 01/01/${y} au 31/12/${y}`, "Fichier à plat, enregistrements de longueur variable séparés par retour chariot + fin de ligne (CR LF), zones séparées par une tabulation.",
     "Jeu de caractères : UTF-8 (ISO/CEI 10646). Dates au format AAAAMMJJ. Montants en euros, virgule décimale, sans séparateur de milliers. Première ligne : nom des 18 zones de l'art. A47 A-1 du LPF.",
     "Journaux : AN = à-nouveaux (premiers numéros), BQ = banque, OD = opérations diverses (inventaire, affectation du résultat, dépenses avancées par un associé).",
-    "PieceRef : L = loyer, T = ordures ménagères, B = opération bancaire, G/GR = dépôt de garantie reçu/rendu, D = dépense, R = remboursement d'associé, A = amortissement, I = mise en service, EXT/PAR/PCA = loyers à recevoir et payés d'avance, CCA/CAP/EXC = charges constatées d'avance (486), charges à payer (408) et leur reprise au 1er janvier, PRET = intérêts des tableaux de prêt, IS = impôt, AG = affectation du résultat.",
+    "PieceRef : L = loyer, T = ordures ménagères, B = opération bancaire, G/GR = dépôt de garantie reçu/rendu, D = dépense, R = remboursement d'associé, A = amortissement, I = mise en service, EXT/PAR/PCA = loyers à recevoir et payés d'avance, CCA/CAP/EXC = charges constatées d'avance (486), charges à payer (408) et leur reprise au 1er janvier, PRET = intérêts des tableaux de prêt, CRL = contribution sur les revenus locatifs, IS = impôt, AG = affectation du résultat.",
     "Pas de mode brouillard : la date de validation (ValidDate) est la date de comptabilisation. Lettrage, comptes auxiliaires et devises non utilisés (zones à blanc).",
     exoFige(y) ? `Exercice clôturé le ${fds(exoFige(y).le.slice(0, 10))} ; empreinte SHA-256 du fichier : ${exoFige(y).empreinte || "-"}.` : "Exercice pas encore clôturé : fichier provisoire."].join("\r\n");
 }
