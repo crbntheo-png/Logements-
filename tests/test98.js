@@ -31,7 +31,7 @@ let KO = 0; const ok = (n, v) => { console.log((v ? '  ✓ ' : '  ✗ ') + n); i
   await p.evaluate(() => go('bail-bc1')); await p.waitForTimeout(300);
   const menu = await p.evaluate(() => [...document.querySelectorAll('#app .menu-plus button')].map(x => x.textContent).join(' | '));
   ok('fiche : pas de "Générer le bail"', !/Générer le bail/.test(menu));
-  ok('fiche : indice ILC affiché', await p.evaluate(() => /Indice ILC/.test(document.querySelector('#app').innerText)));
+  ok('fiche : indice ILC affiché', await p.evaluate(() => /Indice ILC/.test(document.querySelector('#app').textContent)));
   await p.evaluate(() => congeBailleur('bc1')); await p.waitForTimeout(200);
   ok('congé : explication (commissaire de justice), pas de lettre', await p.evaluate(() => document.getElementById('overlay').hidden && /commissaire de justice/.test(document.getElementById('toast').textContent)));
   // Annuler remet le bail d'avant

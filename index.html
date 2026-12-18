@@ -492,6 +492,8 @@ details.plus-infos[open] > summary { border-bottom: 1px solid var(--line); }
 .dpe-chip.on { outline: 2px solid var(--accent); background: var(--accent-soft); }
 .suites { display: grid; gap: 8px; }
 .suite { justify-content: flex-start; text-align: left; height: auto; min-height: 60px; padding: 10px 12px; gap: 12px; background: var(--surface-2); white-space: normal; border-radius: var(--r); width: 100%; }
+.suite-principale { width: 100%; min-height: 54px; font-size: 1.05rem; }
+.lr-futur-t { margin: 14px 0 6px; }
 .suite.reco { outline: 2px solid var(--accent); background: var(--accent-soft); }
 .suite .tx { flex: 1; display: grid; gap: 2px; min-width: 0; }
 .suite .tx small { color: var(--ink-2); font-weight: 500; font-size: .8rem; line-height: 1.35; }
@@ -2662,6 +2664,9 @@ function taches() {
   });
   if (!(SB && BANQUE.lien) && S.baux.length && !fait("rel-" + CUR) && TODAY.getDate() >= 3) add({ key: "rel-" + CUR, prio: "info", date: TODAY, done: true, t: `Donner ton relevé de banque ${deM(addM(CUR, -1))}`, d: "Le PDF de ton appli bancaire : les loyers reçus se cochent tout seuls.", acts: [["📄 Donner mon relevé", "importerReleve()", "primary"]] });
   if (SB && BANQUE.lien) { const n = sortiesAClasser(TODAY.getFullYear()).length; if (n) add({ key: "bqdep-" + CUR + "-" + n, prio: "info", date: TODAY, t: `${n} sortie${n > 1 ? "s" : ""} d'argent à mettre en compta`, d: "Prêt, assurance, taxe, eau… déjà classées par l'appli : il reste à vérifier et enregistrer.", acts: [["Classer", "view.comptaOnglet='depenses';go('compta')", "primary"]] }); }
+  S.baux.forEach(b => { const q = !LECTURE && echeanceAConfirmer(b); if (!q) return;
+    add({ bailId: b.id, key: "conf-" + b.id + "-" + q.m, prio: "soon", date: q.dueDate, t: `Loyer ${deM(q.m)} de ${esc(b.nom)} : déjà payé ?`, d: `${eur(q.du)} · pas encore compté tant que tu n'as pas répondu.`,
+      acts: [["✓ Oui, il a payé", `reponseMois('${b.id}',true)`, "primary"], ["Pas encore", `reponseMois('${b.id}',false)`]] }); });
   const enPlan = id => { const p = planEtat(bail(id)); return p && !p.fait; };
   ech.filter(e => e.statut === "retard" && !enPlan(e.b.id)).forEach(e => {
     const niv = e.relances.length;
@@ -2706,8 +2711,10 @@ function taches() {
     const rv = revInfo(b);
     if (rv && rv.statut === "pret")
       add({ bailId: b.id, key: rv.key, prio: rv.anniv <= TODAY ? "soon" : "info", date: rv.anniv, done: true,
-        t: `Augmenter le loyer de ${esc(b.nom)} : ${eur(rv.ancien)} → ${eur(rv.nouveau)}`,
-        d: `Date anniversaire du bail : ${fd(rv.anniv)}. Indice ${rv.idx} ${qLabel(rv.newKey)} (${fmtIrl(rv.newVal)}) comparé à ${qLabel(rv.oldKey)} (${fmtIrl(rv.oldVal)}), soit ${rv.nouveau >= rv.ancien ? "+" : ""}${eur(rv.nouveau - rv.ancien)} par mois. ${rv.anniv < TODAY ? "Pas de rattrapage possible : la hausse s'applique à partir du prochain loyer." : "À appliquer à partir de cette date."} Possible jusqu'au ${fd(addYears(rv.anniv, 1))}.`,
+        t: titreRevision(rv, esc(b.nom)),
+        d: `${eur(rv.ancien)} → ${eur(rv.nouveau)} par mois, ${rv.anniv < TODAY ? "à partir du prochain loyer" : "à partir du " + fd(rv.anniv)}.`,
+        // l'indice et le calcul : dans le "Pourquoi ?"
+        pq: [`${POURQUOI_REV[0]} Ici : indice ${rv.idx} ${qLabel(rv.newKey)} (${fmtIrl(rv.newVal)}) comparé à ${qLabel(rv.oldKey)} (${fmtIrl(rv.oldVal)}) : ${eur(rv.ancien)} × ${fmtIrl(rv.newVal)} ÷ ${fmtIrl(rv.oldVal)} = ${eur(rv.nouveau)}. Date anniversaire du bail : ${fd(rv.anniv)}.`, `${POURQUOI_REV[1]}${rv.anniv < TODAY ? " Pas de rattrapage : la hausse vaut à partir du prochain loyer." : ""} Possible jusqu'au ${fd(addYears(rv.anniv, 1))}.`, POURQUOI_REV[2]],
         acts: [["Appliquer", `revision('${b.id}')`, "primary"]] });
     if (rv && rv.statut === "attente")
       add({ bailId: b.id, key: rv.key, prio: "info", date: rv.anniv, done: true, t: `Révision du loyer de ${esc(b.nom)} au ${fd(rv.anniv)}`,
@@ -3136,7 +3143,7 @@ document.addEventListener("keydown", e => {
 function ajoutRapide(quoi) {
   if (quoi === "loyer") {
     const l = toutesEcheances(addM(CUR, 1)).filter(e => e.statut !== "paye").sort((a, b) => a.dueDate - b.dueDate);
-    modal("💶 Quel loyer est arrivé ?", l.length ? `<div class="full"><ul class="todo">${l.map(e => `<li>${avatar(e.b.nom)}<span class="tx">${esc(e.b.nom)}<small>${fm(e.m)} · ${eur(e.reste)}${e.statut === "retard" ? " · en retard" : ""}</small></span><button type="button" class="small primary" onclick="closeOverlay();encaisser('${e.b.id}','${e.m}')">Reçu</button></li>`).join("")}</ul></div>` : `<p class="full note">Aucun loyer en attente. 🎉</p>`, () => true, { ok: "Fermer", lecture: true });
+    modal("💶 Quel loyer est arrivé ?", l.length ? `<div class="full"><ul class="todo">${l.map(e => `<li>${avatar(e.b.nom)}<span class="tx">${esc(e.b.nom)}<small>${fm(e.m)} · ${eur(e.reste)}${e.statut === "retard" ? " · en retard" : ""}</small></span><button type="button" class="small ${e.m > CUR ? "ghost" : "primary"}" onclick="closeOverlay();encaisser('${e.b.id}','${e.m}')">${e.m > CUR ? "Payé d'avance" : "Reçu"}</button></li>`).join("")}</ul></div>` : `<p class="full note">Aucun loyer en attente. 🎉</p>`, () => true, { ok: "Fermer", lecture: true });
     return;
   }
   const h = (location.hash || "").slice(1), bid = h.startsWith("bail-") ? h.slice(5) : null, bi = h.startsWith("bien-") ? h.slice(5) : null;
@@ -3375,7 +3382,7 @@ const ICO_TACHE = [["imp-", "💶"], ["proc-", "⚠"], ["q-", "📄"], ["av-", "
 const icoTache = t => (ICO_TACHE.find(([p]) => t.key.startsWith(p)) || [0, "📌"])[1];
 function taskHtml(t) {
   const acts = actsTache(t).map(([l, f, c]) => `<button class="small ${c || ""}" onclick="${f}">${l}</button>`).join("") + (t.done ? `<button class="small ghost" onclick="marquerFait('${t.key}')">✓ C'est fait</button>` : "");
-  const pq = pourquoiTache(t);
+  const pq = t.pq || pourquoiTache(t);
   return `<div class="task ${t.prio}"><span class="ico" aria-hidden="true">${icoTache(t)}</span><div><div class="t">${t.t}</div><div class="d" onclick="if(!event.target.closest('a,button'))this.classList.toggle('tout')">${t.d}</div>${pq ? `<details class="pq"><summary>Pourquoi ?</summary><p><b>La règle :</b> ${pq[0]}</p><p><b>Si tu ne le fais pas :</b> ${pq[1]}</p><p><b>Ce que tu y gagnes :</b> ${pq[2]}</p></details>` : ""}</div>${acts ? `<div class="acts">${acts}</div>` : ""}</div>`;
 }
 /* Guide de démarrage : quoi faire, pourquoi, ce que ça rapporte */
@@ -3640,6 +3647,9 @@ function carteLocataire(b) {
     act = partiel ? `<button class="primary" onclick="verserSomme('${b.id}')">✓ Il a versé…</button><button onclick="editPlan('${b.id}')">Étaler le reste</button><button class="ghost" onclick="relance('${b.id}','${retards[0].m}')">✉ Relancer</button>`
       : `<button class="primary" onclick="encaisser('${b.id}','${retards[0].m}')">✓ A payé</button><button onclick="relance('${b.id}','${retards[0].m}')">✉ Relancer</button>${tot > 0 ? `<button class="ghost" onclick="editPlan('${b.id}')">Étaler</button>` : ""}`;
   }
+  else if (!LECTURE && echeanceAConfirmer(b)) { const q = echeanceAConfirmer(b); // nouveau locataire : on demande avant de compter un retard
+    etat = `Loyer ${deM(q.m)} : déjà payé ?`; cls = "info"; dot = "info"; montant = eur(q.du);
+    act = `<button class="primary" onclick="reponseMois('${b.id}',true)">✓ Oui, il a payé</button><button onclick="reponseMois('${b.id}',false)">Pas encore</button>`; }
   else if (!e) { etat = "Pas de loyer ce mois-ci"; cls = "info"; dot = "info"; }
   else if (e.statut === "paye" && e.caf && e.caf.reste > 0.009) {
     const r = e.caf.statut === "retard"; etat = `${e.duLoc > 0.009 ? `Part ${estTutelle(b) ? "tutelle" : "locataire"} payée · ` : ""}${texteCAF(e)}`; cls = r ? "warn" : "ok"; dot = r ? "warn" : "info"; montant = eur(e.caf.reste);
@@ -3698,17 +3708,17 @@ function pageAccueil(T) {
 function aFaireCourt(T) {
   const out = [], vus = new Set(), prend = f => T.filter(t => !vus.has(t) && f(t)).map(t => (vus.add(t), t));
   // les impayés sont déjà sur la carte de chaque locataire : on ne les répète pas ici
-  prend(t => t.key.startsWith("imp-") || t.key.startsWith("proc-") || t.key.startsWith("vac-"));
+  prend(t => t.key.startsWith("imp-") || t.key.startsWith("proc-") || t.key.startsWith("vac-") || t.key.startsWith("conf-"));
   const q = prend(t => t.key.startsWith("q-"));
   if (q.length) out.push({ ico: "📄", prio: "soon", t: q.length > 1 ? `${q.length} quittances à envoyer` : q[0].t.replace("Quittance à envoyer : ", "Quittance à envoyer à "), btn: peutEnvoyer() ? [q.length > 1 ? `Envoyer les ${q.length} quittances` : "Envoyer", q.length > 1 ? "envoyerToutesQuittances()" : q[0].acts[0][1]] : ["Voir", "go('loyers')"], btn2: ["Pas besoin", q.length > 1 ? "quittancePasBesoin()" : q[0].acts[1][1]] });
-  prend(t => t.key.startsWith("rev-") && t.acts.length).forEach(t => { const b = bail(t.bailId), rv = revInfo(b); out.push({ ico: "📈", prio: "soon", t: `Augmenter le loyer de ${prenom(b.nom)}`, s: `${eur(rv.ancien)} → ${eur(rv.nouveau)}`, btn: ["Appliquer", `revision('${b.id}')`] }); });
+  prend(t => t.key.startsWith("rev-") && t.acts.length).forEach(t => { const b = bail(t.bailId), rv = revInfo(b); out.push({ ico: "📈", prio: "soon", t: titreRevision(rv, prenom(b.nom)), s: `${eur(rv.ancien)} → ${eur(rv.nouveau)}`, btn: ["Appliquer", `revision('${b.id}')`] }); });
   prend(t => t.key.startsWith("teom-")).forEach(t => { const b = bail(t.bailId); out.push({ ico: "🗑️", prio: "soon", t: `Ordures ménagères à récupérer : ${esc(b.nom.replace(/\s*\(.*?\)/g, ""))}`, s: t.t.split(" doit ")[1] + " · demander, déjà payée, ou chaque mois", btn: t.acts[0] }); });
   const ass = prend(t => t.key.startsWith("ass-") && t.prio !== "info");
   if (ass.length) out.push({ ico: "🛡️", prio: "soon", t: `Preuve d'assurance habitation à demander à ${ass.map(t => prenom(bail(t.bailId).nom)).join(", ")}`, s: "Obligatoire chaque année : protège ton logement en cas d'incendie ou de dégât des eaux.", btn: ["Voir", "go('afaire')"] });
   const reg = prend(t => t.key.startsWith("regul-") && t.prio !== "info");
   if (reg.length) out.push({ ico: "🧾", prio: "soon", t: `Régulariser les charges (${reg.length} locataire${reg.length > 1 ? "s" : ""})`, btn: ["Voir", "go('afaire')"] });
   prend(t => t.key.startsWith("dep-")).forEach(t => out.push({ ico: "🔑", prio: t.prio, t: `Rendre le dépôt de garantie à ${prenom(bail(t.bailId).nom)}`, btn: t.acts[0] }));
-  T.filter(t => !vus.has(t) && t.prio !== "info" && !t.key.startsWith("av-") && !t.key.startsWith("vac-")).forEach(t => out.push({ ico: t.prio === "urgent" ? "⚠️" : "📌", prio: t.prio, t: t.t, btn: t.acts && t.acts[0], btn2: t.acts && t.acts[1] && /^C'est fait/.test(t.acts[1][0]) ? t.acts[1] : null }));
+  T.filter(t => !vus.has(t) && t.prio !== "info" && !t.key.startsWith("av-") && !t.key.startsWith("vac-")).forEach(t => out.push({ ico: t.prio === "urgent" ? "⚠️" : "📌", prio: t.prio, t: t.t, btn: t.acts && t.acts[0], btn2: t.acts && t.acts[1] && (t.verif || /^C'est fait/.test(t.acts[1][0])) ? t.acts[1] : null }));
   const ap = biensACompleterPapiers(); if (ap.length) out.push({ ico: "🤖", prio: "soon", t: `${ap.length > 1 ? `${ap.length} fiches de logement` : "1 fiche de logement"} à compléter avec tes papiers`, s: "DPE, surface, e-mail des locataires… lus dans tes documents rangés", btn: ["Compléter", "completerAvecPapiers()"] });
   else if (!LECTURE) { const inc = S.biens.filter(bi => (bi.immeuble ? aCompleterImmeuble(bi) : aCompleterBien(bi)).L.length).length; if (inc) out.push({ ico: "✨", prio: "info", t: `${inc > 1 ? `${inc} fiches de logement` : "1 fiche de logement"} à compléter`, btn: ["Compléter", "guideFiches()"] }); }
   const o = { urgent: 0, soon: 1, info: 2 };
@@ -3732,7 +3742,9 @@ function pageAFaire(T) {
   ${(() => { const n = T.filter(t => t.key.startsWith("q-")).length, grp = ["urgent", "soon", "info"].some(k => T.filter(t => t.prio === k && t.key.split("-")[0] === "q").length >= 3); return n > 1 && !grp && peutEnvoyer() ? `<div class="banner q-banner"><span>📄 <span class="bn-t"><b>${n} quittances à envoyer</b>, en un seul geste.</span></span><button class="small primary" onclick="envoyerToutesQuittances()">Envoyer les ${n} quittances</button></div>` : ""; })()}
   <section class="tasks">${T.length ? groups.map(([k, l]) => { const g = T.filter(t => t.prio === k); const vis = view.afaireTout || g.length <= 60 ? g : g.slice(0, 40); if (!g.length) return ""; const corps = corpsTaches(vis) + (vis.length < g.length ? `<button class="ghost small" onclick="view.afaireTout=true;render()">Voir les ${g.length - vis.length} autres</button>` : "");
     // "À surveiller" : rien d'urgent, replié pour garder la page lisible (déplié s'il n'y a rien d'autre)
-    return k === "info" && T.some(t => t.prio !== "info") ? `<details class="surv" ${view.survOuvert ? "open" : ""} ontoggle="view.survOuvert=this.open"><summary class="group-title">${l} (${g.length}) · rien d'urgent</summary>${corps}</details>` : `<p class="group-title">${l} (${g.length})</p>` + corps; }).join("") : `<div class="empty">Rien à faire. Tout est à jour.</div>`}</section>
+    return k === "info" && T.some(t => t.prio !== "info") ? `<details class="surv" ${view.survOuvert ? "open" : ""} ontoggle="view.survOuvert=this.open"><summary class="group-title">${l} (${g.length}) · rien d'urgent</summary>${corps}</details>` : `<p class="group-title">${l} (${g.length})</p>` + corps; }).join("") : !S.biens.length && !LECTURE ? `<div class="empty">Rien à faire pour l'instant.<div class="row" style="justify-content:center;margin-top:12px"><button class="primary" onclick="editBien()">+ Ajouter mon premier logement</button></div></div>`
+      : !S.baux.length && !LECTURE ? `<div class="empty">Rien à faire pour l'instant.<div class="row" style="justify-content:center;margin-top:12px"><button class="primary" onclick="editBail()">+ Mettre mon locataire</button></div></div>`
+      : `<div class="empty">Rien à faire. Tout est à jour.</div>`}</section>
   ${T.length ? questionIci({ page: "afaire", sujet: "ce qu'il y a à faire", ex: ["Par quoi je commence ?", "Qu'est-ce qui est vraiment urgent ?"] }) : ""}`;
 }
 
@@ -4460,7 +4472,11 @@ function pageBail(id) {
     ${(() => { const pe = planEtat(b), suit = pe && !pe.fait && pe.ok; return `<div class="kpi ${dette && !suit ? "bad" : ""}"><span>Doit</span><b>${eur(dette)}</b><small>${!dette ? (b.caf && b.caf.direct ? "rien (sa part, aide CAF déduite)" : "rien, tout est payé") : suit ? "étalé, il suit l'accord" : b.caf && b.caf.direct ? "sa part en retard (sans la CAF)" : "loyers en retard"}</small></div>`; })()}
   </div>
   <section class="mois-bail"><h2 style="margin-bottom:10px">Loyers mois par mois</h2>
-  ${ech.length ? `<ul class="lr-list">${(view.moisTout === b.id ? ech : ech.slice(0, 6)).map(e => ligneLoyer(e, true)).join("")}</ul>${ech.length > 6 && view.moisTout !== b.id ? `<button class="ghost small lr-plus" onclick="view.moisTout='${b.id}';render()">Voir les ${ech.length - 6} mois d'avant</button>` : ""}` : `<div class="empty">Pas encore d'échéance.</div>`}
+  ${(() => { // le mois en retard / en cours d'abord ; le mois à venir à part, en dessous (sinon on coche "A payé" sur le mauvais mois)
+    const avant = ech.filter(e => e.m <= CUR), futurs = ech.filter(e => e.m > CUR), q = questionMois(b);
+    if (!avant.length && !futurs.length && !q) return `<div class="empty">Pas encore d'échéance.</div>`;
+    return `${avant.length || q ? `<ul class="lr-list">${q}${(view.moisTout === b.id ? avant : avant.slice(0, 6)).map(e => ligneLoyer(e, true)).join("")}</ul>` : ""}${avant.length > 6 && view.moisTout !== b.id ? `<button class="ghost small lr-plus" onclick="view.moisTout='${b.id}';render()">Voir les ${avant.length - 6} mois d'avant</button>` : ""}
+    ${futurs.length ? `<p class="note lr-futur-t">Prochain loyer</p><ul class="lr-list lr-futur">${futurs.map(e => ligneLoyer(e, true)).join("")}</ul>` : ""}`; })()}
   </section>
   ${(() => { const p = planEtat(b);
     if (!dette && !p) return "";
@@ -4471,7 +4487,7 @@ function pageBail(id) {
       : `<p>Il doit <b>${eur(dette)}</b>. S'il ne peut pas tout payer d'un coup, étale-le : il paie son loyer, plus une petite somme chaque mois.</p>`}
       <div class="row"><button class="primary" onclick="verserSomme('${b.id}')">Il a versé une somme</button><button onclick="editPlan('${b.id}')">${p ? "Modifier l'étalement" : "Étaler"}</button>${p ? `<button class="ghost" onclick="docPlan('${b.id}')">Accord à signer</button>` : ""}<button class="ghost" onclick="docPointLocataire('${b.id}')">📩 Point au locataire</button></div></section>`; })()}
   ${sectionCAF(b)}
-  ${(() => { const T = taches().filter(t => t.bailId === b.id).map(t => { const n = esc(b.nom); let tt = t.t.split(" : " + n).join("").split(n + " : ").join("").split(" de " + n).join("").split(" à " + n).join("").split(n).join("").replace(/\s+:\s*$/, "").trim(); tt = tt.charAt(0).toUpperCase() + tt.slice(1); return { ...t, t: tt, acts: (t.acts || []).filter(a => !/go\('bail-/.test(a[1])) }; }); return T.length ? `<section class="tasks"><h2 class="sec">À faire pour ${prenom(b.nom)}</h2>${T.map(taskHtml).join("")}</section>` : ""; })()}
+  ${(() => { const T = taches().filter(t => t.bailId === b.id && !t.key.startsWith("conf-")).map(t => { const n = esc(b.nom); let tt = t.t.split(" : " + n).join("").split(n + " : ").join("").split(" de " + n).join("").split(" à " + n).join("").split(n).join("").replace(/\s+:\s*$/, "").trim(); tt = tt.charAt(0).toUpperCase() + tt.slice(1); return { ...t, t: tt, acts: (t.acts || []).filter(a => !/go\('bail-/.test(a[1])) }; }); return T.length ? `<section class="tasks"><h2 class="sec">À faire pour ${prenom(b.nom)}</h2>${T.map(taskHtml).join("")}</section>` : ""; })()}
   ${parcoursBail(b)}
   <div class="stack">
   ${prochainsMois(b)}
@@ -4520,10 +4536,43 @@ function prochainsMois(b) {
     <ul class="todo plat">${L.map(x => `<li><span class="tx"><span style="text-transform:capitalize">${fm(x.m)}</span><small>${eur(x.hc)} + ${eur(x.ch)} de charges${x.notes.length ? " · " + x.notes.join(" · ") : ""}${x.deja ? ` · déjà reçu ${eur(x.deja)}` : ""}</small></span><b class="money">${eur(x.total)}</b></li>`).join("")}</ul>
     <p class="note">Calculé avec le bail, les avenants, les révisions et l'étalement en cours. Pratique pour répondre à "je dois combien le mois prochain ?".</p></details>`;
 }
+/* Nouveau locataire : le mois en cours est suivi par défaut. Si sa date de paiement est déjà passée le jour de la création,
+   on ne le compte pas en retard d'office : l'appli demande "Déjà payé ?" (b.moisAConfirmer). Tant qu'on n'a pas répondu,
+   le mois n'est pas compté (b.suiviDepuis = mois suivant) : ni rouge, ni relance automatique. echeance() n'est pas touchée. */
+function suiviInitial(nb) {
+  nb.creeLe = iso(TODAY);
+  if (nb.suiviDepuis !== CUR) return nb;
+  const e = echeance(nb, CUR);
+  if (e && e.statut === "retard" && !(e.paye > 0)) { nb.suiviDepuis = addM(CUR, 1); nb.moisAConfirmer = CUR; }
+  return nb;
+}
+/* Le loyer du mois à confirmer, tel qu'il serait compté */
+const echeanceAConfirmer = b => b && b.moisAConfirmer && b.moisAConfirmer < (b.suiviDepuis || "") ? echeance({ ...b, suiviDepuis: b.moisAConfirmer }, b.moisAConfirmer) : null;
+/* Ligne "Déjà payé ?" en tête des loyers de la fiche */
+function questionMois(b) {
+  const e = echeanceAConfirmer(b); if (!e || LECTURE) return "";
+  return `<li class="lr lr-loyer lr-q"><div class="lr-main"><span class="tx"><b style="text-transform:capitalize">${fm(e.m)}</b><small>Déjà payé ? Pas encore compté.</small></span><span class="lr-r"><b>${eur(e.du)}</b><span class="pill info">À confirmer</span></span></div>
+    <div class="lr-acts sans-av"><button class="small primary" onclick="reponseMois('${b.id}',true)">✓ Oui, il a payé</button><button class="small" onclick="reponseMois('${b.id}',false)">Pas encore</button></div></li>`;
+}
+/* Question posée juste après la création */
+function demanderMoisPaye(id) {
+  const b = bail(id), e = echeanceAConfirmer(b); if (!e) return;
+  modal(`💶 Loyer ${esc(deM(e.m))}`, `<div class="full">${grosMsg("info", `${prenom(b.nom)} a déjà payé ${eur(e.du)} ?`, "")}</div>`,
+    () => { reponseMois(id, true); return true; }, { ok: "✓ Oui, il a payé", lecture: true, non: "Pas encore", nonF: `closeOverlay();reponseMois('${id}',false)` });
+}
+function reponseMois(id, oui) {
+  const b = bail(id), e = echeanceAConfirmer(b); if (!b || !e) return;
+  if (oui) confettis();
+  avecAnnuler(() => { b.suiviDepuis = e.m; delete b.moisAConfirmer;
+    if (oui && e.reste > 0) S.paiements.push({ id: uid(), bailId: id, mois: e.m, montant: e.reste, date: iso(TODAY), mode: "virement" });
+    save(); render(); toast(oui ? `${eur(e.reste)} reçus · quittance prête` : `Noté : loyer ${deM(e.m)} attendu`); });
+}
 function actionsEcheance(e) {
   const a = [], mail = peutEnvoyer() && emailDe(e.b);
   if (e.caf && e.caf.reste > 0.009 && e.caf.statut !== "avenir") a.push(`<button class="small ${e.statut === "paye" ? "primary" : ""}" onclick="encaisserCAF('${e.b.id}','${e.m}')">✓ CAF a payé</button>`);
-  if (e.statut !== "paye") a.push(`<button class="small primary" onclick="encaisser('${e.b.id}','${e.m}')">A payé</button>`, `<button class="small" onclick="saisirPaiement('${e.b.id}','${e.m}')">Autre montant…</button>`);
+  // mois à venir : pas de gros bouton vert (on cochait janvier au lieu de décembre), seulement "Payé d'avance"
+  if (e.statut !== "paye" && e.m > CUR) a.push(`<button class="small ghost" onclick="encaisser('${e.b.id}','${e.m}')">Payé d'avance</button>`);
+  else if (e.statut !== "paye") a.push(`<button class="small primary" onclick="encaisser('${e.b.id}','${e.m}')">A payé</button>`, `<button class="small" onclick="saisirPaiement('${e.b.id}','${e.m}')">Autre montant…</button>`);
   if (solde(e) && e.du > 0 && !e.quittance && qInutile(e)) a.push(`<button class="small ghost" onclick="quittance('${e.b.id}','${e.m}')">Quittance</button>`);
   else if (solde(e) && e.du > 0) a.push(!e.quittance && mail ? `<button class="small primary" onclick="envoyerQuittance('${e.b.id}','${e.m}')">Envoyer la quittance</button><button class="small ghost" onclick="quittance('${e.b.id}','${e.m}')">Voir</button>` : `<button class="small ${e.quittance ? "" : "primary"}" onclick="quittance('${e.b.id}','${e.m}')">Quittance</button>`);
   if (e.paye > 0 && !solde(e)) a.push(`<button class="small" onclick="quittance('${e.b.id}','${e.m}')">Reçu partiel</button>`);
@@ -4670,7 +4719,7 @@ function actionsCourtes(e) {
   const a = [], mail = peutEnvoyer() && emailDe(e.b);
   if (e.caf && e.caf.statut === "retard") a.push(`<button class="small primary" onclick="encaisserCAF('${e.b.id}','${e.m}')">✓ CAF a payé</button>`);
   if (e.statut !== "paye" && e.statut !== "avenir") a.push(`<button class="small primary" onclick="encaisser('${e.b.id}','${e.m}')">✓ A payé</button>`, `<button class="small" onclick="saisirPaiement('${e.b.id}','${e.m}')">Autre montant</button>`);
-  if (e.statut === "avenir" && daysBetween(TODAY, e.dueDate) <= 7) a.push(`<button class="small" onclick="encaisser('${e.b.id}','${e.m}')">✓ A payé</button>`);
+  if (e.statut === "avenir" && daysBetween(TODAY, e.dueDate) <= 7) a.push(e.m > CUR ? `<button class="small ghost" onclick="encaisser('${e.b.id}','${e.m}')">Payé d'avance</button>` : `<button class="small" onclick="encaisser('${e.b.id}','${e.m}')">✓ A payé</button>`);
   if (e.statut === "retard") a.push(`<button class="small danger" onclick="relance('${e.b.id}','${e.m}')">Relancer</button>`);
   if (qAFaire(e)) a.push(mail ? `<button class="small primary" onclick="envoyerQuittance('${e.b.id}','${e.m}')">Envoyer la quittance</button>` : `<button class="small" onclick="quittance('${e.b.id}','${e.m}')">Quittance</button>`, `<button class="small ghost" onclick="quittancePasBesoin('${e.b.id}','${e.m}')">Pas besoin</button>`);
   return a.join("");
@@ -5065,7 +5114,7 @@ function appliquerTableur(d, nb) {
   TAB.locataires.forEach((l, i) => { if (!d["kl" + i]) return; const bienId = ids[d["lb" + i]] || (S.biens.some(b => b.id === d["lb" + i]) ? d["lb" + i] : "");
     if (!bienId) { manque++; return; } const bi = bien(bienId), entree = d["ld" + i] || iso(TODAY);
     S.baux.push({ id: uid(), bienId, nom: (d["ln" + i] || l.nom).trim(), colocataires: l.colocataires || "", email: (d["le" + i] || "").trim(), tel: (d["lt" + i] || "").trim(), typeBail: bi && bi.meuble === "meuble" ? "meuble" : "vide",
-      dateEntree: entree, suiviDepuis: entree.slice(0, 7) > CUR ? entree.slice(0, 7) : (TODAY.getDate() > (+d["lj" + i] || 5) ? addM(CUR, 1) : CUR), loyerHC: String(+d["ll" + i] || 0), charges: String(+d["lc" + i] || 0), jourPaiement: String(+d["lj" + i] || 5), depot: +l.depot || "", revisions: [] }); nL++; });
+      dateEntree: entree, suiviDepuis: entree.slice(0, 7) > CUR ? entree.slice(0, 7) : CUR, loyerHC: String(+d["ll" + i] || 0), charges: String(+d["lc" + i] || 0), jourPaiement: String(+d["lj" + i] || 5), depot: +l.depot || "", revisions: [] }); suiviInitial(S.baux[S.baux.length - 1]); nL++; });
   setTimeout(() => toast(`✓ ${nB} logement${nB > 1 ? "s" : ""} et ${nL} locataire${nL > 1 ? "s" : ""} créé${nL + nB > 1 ? "s" : ""}${manque ? ` · ${manque} sans logement choisi, pas créé${manque > 1 ? "s" : ""}` : ""}`), 50);
 }
 /* ================= Tous mes espaces sur un écran ================= */
@@ -5527,8 +5576,8 @@ function changementsOccupation(annee) {
   const L = [];
   S.biens.forEach(bi => {
     const baux = S.baux.filter(b => b.bienId === bi.id);
-    baux.filter(b => dans(b.dateEntree)).forEach(b => L.push({ bi, t: "arrivée", qui: b.nom, d: b.dateEntree }));
-    baux.filter(b => dans(b.dateSortie)).forEach(b => L.push({ bi, t: "départ", qui: b.nom, d: b.dateSortie }));
+    baux.filter(b => dans(b.dateEntree)).forEach(b => L.push({ bi, t: "arrivée", qui: b.nom, d: b.dateEntree, b }));
+    baux.filter(b => dans(b.dateSortie)).forEach(b => L.push({ bi, t: "départ", qui: b.nom, d: b.dateSortie, b }));
     (bi.anciens || []).filter(a => dans(a.au)).forEach(a => L.push({ bi, t: "départ", qui: a.nom, d: a.au }));
     const occupeAu = baux.some(b => P(b.dateEntree) <= au && (!b.dateSortie || P(b.dateSortie) >= au));
     if (!occupeAu && L.some(x => x.bi === bi && x.t === "départ")) L.push({ bi, t: "vide", qui: "", d: iso(au) });
@@ -5542,10 +5591,28 @@ function tacheGmbi() {
   const L = changementsOccupation(annee); if (!L.length) return null; // aucun changement : rien à déclarer
   const retard = TODAY >= limite, lien = estPerso() ? "https://cfspart.impots.gouv.fr/" : "https://cfspro.impots.gouv.fr/";
   const txt = x => `${esc(x.bi.nom)} : ${x.t === "arrivée" ? `arrivée de ${esc(x.qui)} le ${fds(x.d)}` : x.t === "départ" ? `départ de ${esc(x.qui)} le ${fds(x.d)}` : `vide au 1er janvier ${annee}`}`;
+  // locataires saisis il y a moins de 30 jours (ou espace tout neuf) : la déclaration est peut-être déjà faite, on demande au lieu d'alarmer
+  const recent = espaceRecent() || L.filter(x => x.t !== "vide").every(x => x.b && x.b.creeLe && daysBetween(P(x.b.creeLe), TODAY) < 30);
+  if (recent) return { key, prio: "soon", date: limite, verif: true,
+    t: `À vérifier : déclaration d'occupation ${annee} déjà faite ?`,
+    d: `Changements à déclarer sur impots.gouv :<ul>${L.map(x => `<li>${txt(x)}</li>`).join("")}</ul>`,
+    acts: [["Oui, c'est fait", `marquerFait('${key}')`, "primary"], ["Montre-moi comment", "commentGmbi()"]] };
   return { key, prio: retard ? "urgent" : "soon", date: limite, done: true,
     t: retard ? `Déclaration d'occupation ${annee} en retard (date limite : 30 juin)` : `Déclarer les changements d'occupants avant le 1er juillet`,
     d: `Changements entre le 2 janvier ${annee - 1} et le 1er janvier ${annee}, à déclarer sur impots.gouv (${estPerso() ? "ton espace particulier" : "l'espace professionnel de la SCI"} › Biens immobiliers) :<ul>${L.map(x => `<li>${txt(x)}</li>`).join("")}</ul>`,
     acts: [[`Ouvrir ${estPerso() ? "mon espace particulier" : "l'espace professionnel"} ↗`, `window.open('${lien}','_blank','noopener')`, "primary"], ["C'est fait", `marquerFait('${key}')`]] };
+}
+/* Espace créé il y a moins de 30 jours (données sans doute saisies d'un coup) */
+const espaceRecent = () => { if (!SB || !ESPACE) return false; const e = (ESPACES || []).find(x => x.id === ESPACE); return !!e && (!e.cree_le || daysBetween(new Date(e.cree_le), TODAY) < 30); };
+function commentGmbi() {
+  const lien = estPerso() ? "https://cfspart.impots.gouv.fr/" : "https://cfspro.impots.gouv.fr/", key = "gmbi-" + TODAY.getFullYear();
+  modal("Déclaration d'occupation", `<ol class="full">
+    <li>Ouvre ${estPerso() ? "ton espace particulier" : "l'espace professionnel de la SCI"} sur impots.gouv.</li>
+    <li>Va dans « Biens immobiliers » (Gérer mes biens immobiliers).</li>
+    <li>Pour chaque logement de la liste, indique qui l'occupe et depuis quand.</li></ol>
+    <div class="full row"><button type="button" class="primary" onclick="window.open('${lien}','_blank','noopener')">Ouvrir impots.gouv ↗</button></div>
+    <details class="full pq"><summary>Pourquoi ?</summary><p class="note">${LEXIQUE.gmbi ? LEXIQUE.gmbi[1] : ""}</p></details>`,
+    () => { marquerFait(key); return true; }, { ok: "C'est fait", lecture: true, non: "Plus tard", nonF: "closeOverlay()" });
 }
 /* ================= Emprunts : tableau d'amortissement, ventilation des échéances ================= */
 const A_VENTILER = "Échéance de prêt (capital + intérêts, à ventiler)";
@@ -6194,12 +6261,13 @@ function area(label, name, value, cls = "full") { return `<label class="fl ${cls
 function modal(title, body, onSubmit, opts = {}) {
   const o = document.getElementById("overlay");
   o.innerHTML = `<div class="modal" role="dialog" aria-modal="true" aria-label="${esc(title)}"><div class="mh"><h2>${title}</h2><button class="ghost" onclick="closeOverlay()" aria-label="Fermer">✕</button></div>
-  <form class="f" id="mform">${body}${opts.del ? `<div class="full mdel-zone"><button type="button" class="danger" id="mdel">🗑 Supprimer</button></div>` : ""}<div class="full row" style="justify-content:flex-end"><div class="row">${opts.lecture ? "" : `<button type="button" onclick="closeOverlay()">Annuler</button>`}<button class="${opts.okCls || "primary"}">${opts.ok || "Enregistrer"}</button></div></div></form></div>`;
+  <form class="f" id="mform">${body}${opts.del ? `<div class="full mdel-zone"><button type="button" class="danger" id="mdel">🗑 Supprimer</button></div>` : ""}<div class="full row" style="justify-content:flex-end"><div class="row">${opts.non ? `<button type="button" onclick="${opts.nonF}">${opts.non}</button>` : opts.lecture ? "" : `<button type="button" onclick="closeOverlay()">Annuler</button>`}<button class="${opts.okCls || "primary"}">${opts.ok || "Enregistrer"}</button></div></div></form></div>`;
   o.hidden = false;
   const f = document.getElementById("mform");
   f.addEventListener("submit", ev => { ev.preventDefault(); const d = Object.fromEntries(new FormData(f).entries()); f.querySelectorAll("input[type=checkbox]").forEach(c => d[c.name] = c.checked); if ((opts.lecture ? onSubmit(d, f) : avecAnnuler(() => onSubmit(d, f))) !== false) { closeOverlay(); save(); render(); } });
   if (opts.del) document.getElementById("mdel").onclick = () => confirmer(opts.delMsg || "Supprimer ?", () => { opts.del(); save(); render(); });
   f.addEventListener("input", () => { f.dataset.modifie = "1"; });
+  f.addEventListener("invalid", ev => { const d = ev.target.closest && ev.target.closest("details"); if (d) d.open = true; }, true); // case à corriger dans un "Plus d'infos" replié
   if (opts.after) opts.after(f);
   const first = f.querySelector("input:not([type=checkbox]):not([type=radio]),select,textarea"); if (first && matchMedia("(pointer: fine)").matches) first.focus();
 }
@@ -6547,10 +6615,10 @@ function apresNouveauBien(id) {
   const ch = (ico, t, s, f) => carteChoix(ico, t, s, "closeOverlay();" + f);
   modal("✓ Logement ajouté", `<div class="full">${grosMsg("ok", `🎉 ${esc(bi.nom)} est créé`, "Et maintenant, le plus utile :")}</div>
     <div class="full suites">
-      ${ch("👤", "Mettre le locataire", SB && estProprio() ? "Donne le bail (PDF ou photo) : l'IA remplit nom, dates, loyer et dépôt." : "Nom, date d'entrée, loyer : l'appli calcule ensuite chaque mois.", `editBail(null,'${id}')`)}
+      <button type="button" class="primary suite-principale" onclick="closeOverlay();editBail(null,'${id}')">👤 Mettre le locataire</button>
       ${SB ? ch("📄", "Donner ses papiers", estProprio() ? "DPE, taxe foncière, assurance : l'IA les lit, remplit la fiche et les range." : "Bail, DPE, assurance : tout rangé dans le logement.", estProprio() ? `lirePapierBien('${id}')` : `ajouterDocument('${id}','')`) : ""}
       ${ch("➕", "Ajouter un autre logement", "Même chose : l'adresse suffit pour commencer.", "editBien()")}
-    </div>`, () => true, { ok: "Plus tard", lecture: true });
+    </div>`, () => true, { ok: "Plus tard", okCls: "ghost", lecture: true });
 }
 /* Un papier pour ce logement : rangé dedans, puis lu par l'IA (taxe foncière, DPE, assurance, facture…) */
 async function lirePapierBien(bienId, bailId) {
@@ -6561,49 +6629,59 @@ async function lirePapierBien(bienId, bailId) {
 }
 
 function editBail(id, bienId, pre) {
-  const b = id ? bail(id) : { bienId: bienId && !estImm(bien(bienId)) ? bienId : (logements()[0] || {}).id, typeBail: "vide", jourPaiement: 5, dateEntree: "", suiviDepuis: TODAY.getDate() > 5 ? addM(CUR, 1) : CUR, chargesMode: "provision", revisable: true }; // la vraie date d'entrée est demandée (la date du jour créait un prorata et des impayés)
+  const b = id ? bail(id) : { bienId: bienId && !estImm(bien(bienId)) ? bienId : (logements()[0] || {}).id, typeBail: "vide", jourPaiement: 5, dateEntree: "", suiviDepuis: CUR, chargesMode: "provision", revisable: true }; // la vraie date d'entrée est demandée (la date du jour créait un prorata et des impayés) ; mois en cours suivi par défaut (déjà payé ? demandé après)
   if (!id && b.bienId) { const bi = bien(b.bienId); if (bi) { b.typeBail = estLocalPro(bi) ? "commercial" : bi.meuble === "meuble" ? "meuble" : "vide"; b.loyerHC = bi.loyerRef || ""; } }
   if (!id && pre) Object.keys(pre).forEach(k => { if (pre[k] !== undefined && pre[k] !== "") b[k] = pre[k]; });
   if (!logements().length) { confirmer("Ajoute d'abord le logement : le locataire y sera rattaché.", () => editBien()); return; }
+  // "Plus d'infos" replié : ouvert d'office s'il contient déjà quelque chose (bail existant, ou rempli depuis le Drive)
+  const piOuvert = ["colocataires", "adressePrec", "dateSortie", "depot", "depotRestitue", "garantNom", "garantContact", "visale", "assuranceFin", "edlEntree", "motsBanque", "clauses", "notes", "sansTeom", "sansQuittance"].some(k => b[k] !== undefined && b[k] !== null && b[k] !== "" && b[k] !== false && +b[k] !== 0) || b.chargesMode === "forfait";
   modal(id ? "Modifier le locataire" : "Nouveau locataire", `
     ${id ? "" : `<div class="full auto-aide"><b>⚡ Le plus rapide : donne le bail</b><p>PDF ou photo : ${SB && !MCP && estProprio() ? "l'IA" : "l'appli"} remplit nom, dates, loyer, charges et dépôt. Les cases remplies passent en jaune : tu vérifies, puis Enregistrer.</p><div class="row"><button type="button" class="small primary" onclick="remplirDepuisBail(this)">${SB && !estProprio() ? "📄" : "🤖"} Remplir depuis le bail</button></div><div class="note" id="bailLu" aria-live="polite"></div></div>`}
     <fieldset><legend>Locataire</legend>
-    ${fld("Nom et prénom", "nom", b.nom, "text", "", "required")}${fld("Colocataire(s) / co-titulaire(s)", "colocataires", b.colocataires)}
-    ${fld("Téléphone", "tel", b.tel, "tel")}${fld("E-mail", "email", b.email, "email")}
-    ${fld("Adresse avant l'entrée (pour le bail)", "adressePrec", b.adressePrec, "text", "full")}</fieldset>
+    ${fld("Nom et prénom", "nom", b.nom, "text", "", "required")}${fld("E-mail", "email", b.email, "email")}
+    ${fld("Téléphone", "tel", b.tel, "tel")}</fieldset>
     <fieldset><legend>Bail</legend>
     ${sel("Logement", "bienId", b.bienId, logements().map(x => [x.id, x.nom]))}${sel("Type de bail", "typeBail", b.typeBail, Object.entries(TYPES_BAIL))}
-    ${fld("Date d'entrée (celle du bail)", "dateEntree", b.dateEntree, "date", "", "required")}${fld("Date de sortie (si connue)", "dateSortie", b.dateSortie, "date")}
-    ${fld("Suivre les loyers à partir de (mois)", "suiviDepuis", b.suiviDepuis, "month")}${id ? "" : `<p class="note full">Avant ce mois-là, rien n'est compté comme impayé : mets le mois du prochain loyer que tu attends.${b.suiviDepuis > CUR ? ` Tu attends encore le loyer ${esc(deM(CUR))} ? Choisis ${esc(fm(CUR))}.` : ""}</p>`}${fld("Durée bail mobilité (mois)", "dureeMobilite", b.dureeMobilite || 10, "number")}</fieldset>
+    ${fld("Durée bail mobilité (mois)", "dureeMobilite", b.dureeMobilite || 10, "number", "ch-mob").replace("<label ", b.typeBail === "mobilite" ? "<label " : "<label hidden ")}
+    ${fld("Date d'entrée (celle du bail)", "dateEntree", b.dateEntree, "date", "", "required")}</fieldset>
     <fieldset><legend>Argent</legend>
     ${fld("Loyer hors charges (€)", "loyerHC", b.loyerHC, "number", "", "required")}${fld("Charges (€ / mois)", "charges", b.charges || 0, "number")}
-    ${sel("Charges", "chargesMode", b.chargesMode, [["provision", "Provision + régularisation annuelle"], ["forfait", "Forfait (meublé / colocation)"]])}${fld("Payé le … de chaque mois", "jourPaiement", b.jourPaiement, "number", "", 'min="1" max="31" step="1"')}
-    ${fld("Dépôt de garantie (€)", "depot", b.depot, "number")}${fld("Dépôt rendu le", "depotRestitue", b.depotRestitue, "date")}
+    ${fld("Payé le … de chaque mois", "jourPaiement", b.jourPaiement, "number", "", 'min="1" max="31" step="1"')}
+    ${(() => { if (id || !b.bienId) return ""; const bi = bien(b.bienId); if (!bi) return ""; chargerCommune(bi); if (zoneTendue(bi) !== true) return "";
+      const av = S.baux.filter(x => x.bienId === bi.id && x.dateSortie && P(x.dateSortie) <= addDays(TODAY, 120) && P(x.dateSortie) >= addMonthsDate(TODAY, -18)) /* la règle vaut si l'ancien locataire est parti il y a moins de 18 mois */.sort((x, y) => String(y.dateSortie).localeCompare(String(x.dateSortie)))[0]; if (!av) return "";
+      return `<p class="note full zt-reloc">📍 Zone tendue : le loyer hors charges ne peut pas dépasser celui de ${esc(nomCourt(av.nom))} (<b>${eur(loyerAt(av, mk(P(av.dateSortie))).hc)}</b>, + la révision de l'indice si elle n'avait pas été faite dans l'année), sauf gros travaux ou loyer très en dessous du quartier.</p>`; })()}</fieldset>
+    <details class="full plus-infos" ${piOuvert ? "open" : ""}><summary><b>➕ Plus d'infos</b><small>Facultatif : dépôt, garant, assurance, colocataire, indice… Tu pourras le faire plus tard.</small></summary><div class="pi-grid">
+    ${fld("Dépôt de garantie (€)", "depot", b.depot, "number")}${sel("Charges", "chargesMode", b.chargesMode, [["provision", "Provision + régularisation annuelle"], ["forfait", "Forfait (meublé / colocation)"]])}
+    <p class="note full" id="depotWarn"></p>
+    ${fld("Colocataire(s) / co-titulaire(s)", "colocataires", b.colocataires)}${fld("Date de sortie (si connue)", "dateSortie", b.dateSortie, "date")}
+    ${fld("Adresse avant l'entrée (pour le bail)", "adressePrec", b.adressePrec, "text", "full")}
+    ${fld("Suivre les loyers à partir de (mois)", "suiviDepuis", b.suiviDepuis, "month")}${id ? "" : `<p class="note" style="align-self:end">Avant ce mois-là, rien n'est compté comme impayé.</p>`}
     <div class="full ch-indice" ${estPro(b) || (b.indice && b.indice !== "IRL") ? "" : "hidden"}>${sel("Indice de révision", "indice", indiceDe(b), [["ILC", "ILC — commerce, artisan"], ["ILAT", "ILAT — bureau, profession libérale"], ["IRL", "IRL — comme un logement"]], "full")}</div>
     ${sel("Trimestre de l'indice de référence (dernier publié à la signature)", "irlTrimestre", qKey(b.irlTrimestre) ? qLabel(qKey(b.irlTrimestre)) : qLabel(idxEnVigueur(indiceDe(b), P(b.dateEntree) || TODAY)), irlCles().slice().reverse().map(k => [qLabel(k), qLabel(k)]), "full")}
     <label class="fl chk full"><input type="checkbox" name="revisable" ${b.revisable !== false ? "checked" : ""}> Le bail prévoit une révision annuelle du loyer</label>
-    <p class="note full" id="depotWarn"></p>${(() => { if (id || !b.bienId) return ""; const bi = bien(b.bienId); if (!bi) return ""; chargerCommune(bi); if (zoneTendue(bi) !== true) return "";
-      const av = S.baux.filter(x => x.bienId === bi.id && x.dateSortie && P(x.dateSortie) <= addDays(TODAY, 120) && P(x.dateSortie) >= addMonthsDate(TODAY, -18)) /* la règle vaut si l'ancien locataire est parti il y a moins de 18 mois */.sort((x, y) => String(y.dateSortie).localeCompare(String(x.dateSortie)))[0]; if (!av) return "";
-      return `<p class="note full zt-reloc">📍 Zone tendue : le loyer hors charges ne peut pas dépasser celui de ${esc(nomCourt(av.nom))} (<b>${eur(loyerAt(av, mk(P(av.dateSortie))).hc)}</b>, + la révision de l'indice si elle n'avait pas été faite dans l'année), sauf gros travaux ou loyer très en dessous du quartier.</p>`; })()}</fieldset>
-    <fieldset><legend>Garanties</legend>
     ${fld("Garant (nom)", "garantNom", b.garantNom)}${fld("Garant (téléphone / e-mail)", "garantContact", b.garantContact)}
     ${fld("N° de visa Visale (si garantie Visale)", "visale", b.visale)}<p class="note" style="align-self:end"><a href="https://www.visale.fr" target="_blank" rel="noopener">Vérifier un visa sur visale.fr ↗</a></p>
-    ${fld("Assurance du locataire valable jusqu'au", "assuranceFin", b.assuranceFin, "date")}${fld("État des lieux d'entrée fait le", "edlEntree", b.edlEntree, "date")}</fieldset>
+    ${fld("Assurance du locataire valable jusqu'au", "assuranceFin", b.assuranceFin, "date")}${fld("État des lieux d'entrée fait le", "edlEntree", b.edlEntree, "date")}
+    ${fld("Dépôt rendu le", "depotRestitue", b.depotRestitue, "date")}
     <label class="fl chk full ch-sansteom" ${b.typeBail === "mobilite" ? "hidden" : ""}><input type="checkbox" name="sansTeom" ${b.sansTeom ? "checked" : ""}> Ne jamais lui demander la taxe d'ordures ménagères</label>
     <label class="fl chk full"><input type="checkbox" name="sansQuittance" ${b.sansQuittance ? "checked" : ""}> Il n'a pas besoin de quittance chaque mois (l'appli ne te le demandera plus)</label>
     ${SB ? fld("Nom sur ses virements, si différent (ex : FRAVELLE ; séparer par des virgules)", "motsBanque", b.motsBanque, "text", "full") : ""}
     ${area("Clauses particulières pour ce bail (reprises dans le bail)", "clauses", b.clauses)}
-    ${area("Notes (pour vous, jamais dans le bail)", "notes", b.notes)}`,
+    ${area("Notes (pour vous, jamais dans le bail)", "notes", b.notes)}</div></details>`,
     d => {
       d.revisable = !!d.revisable; d.sansQuittance = !!d.sansQuittance; const sansTeom = !!d.sansTeom; delete d.sansTeom; if (!estPro(d) && d.indice !== "IRL" && !(b.indice && b.indice !== "IRL")) delete d.indice; d.irlValeur = idxVal(indiceDe(d), qKey(d.irlTrimestre)) || b.irlValeur || "";
       // locataire qui entre ce mois-ci (ou plus tard) : son 1er loyer (prorata) est suivi, même si la case est restée sur le mois prochain
       if (!id && d.dateEntree && d.suiviDepuis && d.dateEntree.slice(0, 7) >= CUR && d.suiviDepuis > d.dateEntree.slice(0, 7)) d.suiviDepuis = d.dateEntree.slice(0, 7);
       const fixeTeom = x => { if (sansTeom) x.sansTeom = x.sansTeom || iso(TODAY); else delete x.sansTeom; };
-      if (id) { const vrai = bail(id); if (vrai && vrai !== b) { Object.assign(vrai, d); fixeTeom(vrai); } Object.assign(b, d); fixeTeom(b); } else { const nb = { id: uid(), revisions: [], ...d }; fixeTeom(nb); S.baux.push(nb); if (!surDemarrage()) setTimeout(() => go("bail-" + nb.id)); }
+      if (id) { if (b.moisAConfirmer && d.suiviDepuis !== b.suiviDepuis) { const vrai = bail(id); delete b.moisAConfirmer; if (vrai) delete vrai.moisAConfirmer; } // mois de suivi choisi à la main : plus de question
+        const vrai = bail(id); if (vrai && vrai !== b) { Object.assign(vrai, d); fixeTeom(vrai); } Object.assign(b, d); fixeTeom(b); }
+      else { const nb = suiviInitial({ id: uid(), revisions: [], ...d }); fixeTeom(nb); S.baux.push(nb); if (!surDemarrage()) setTimeout(() => go("bail-" + nb.id)); if (nb.moisAConfirmer) setTimeout(() => demanderMoisPaye(nb.id), 120); }
       apresModifDrive();
     },
     Object.assign({ after: f => { let irlTouche = !!id; f.irlTrimestre.addEventListener("change", () => irlTouche = true); f.dateEntree.addEventListener("change", () => { if (!irlTouche && f.dateEntree.value) f.irlTrimestre.value = qLabel(idxEnVigueur(indiceDe({ typeBail: f.typeBail.value, indice: f.indice.value }), P(f.dateEntree.value))); });
-        f.typeBail.addEventListener("change", () => { const pro = estPro({ typeBail: f.typeBail.value }); f.indice.value = f.typeBail.value === "commercial" ? "ILC" : f.typeBail.value === "professionnel" ? "ILAT" : "IRL"; f.querySelector(".ch-indice").hidden = !pro; f.querySelector(".ch-sansteom").hidden = f.typeBail.value === "mobilite"; }); const chk = () => { const t = f.typeBail.value, dep = +f.depot.value, hc = +f.loyerHC.value, max = t === "commercial" || t === "professionnel" ? Infinity : t === "vide" ? hc : t === "mobilite" ? 0 : hc * 2; document.getElementById("depotWarn").textContent = dep > max + 0.001 ? `⚠ Dépôt trop élevé : maximum légal ${eur(max)} pour ce type de bail (${t === "vide" ? "1 mois de loyer HC" : t === "mobilite" ? "interdit en bail mobilité" : "2 mois de loyer HC"}).` : ""; }; f.addEventListener("input", chk); chk(); } },
+        f.typeBail.addEventListener("change", () => { const pro = estPro({ typeBail: f.typeBail.value }); f.indice.value = f.typeBail.value === "commercial" ? "ILC" : f.typeBail.value === "professionnel" ? "ILAT" : "IRL"; f.querySelector(".ch-indice").hidden = !pro; f.querySelector(".ch-sansteom").hidden = f.typeBail.value === "mobilite"; f.querySelector(".ch-mob").hidden = f.typeBail.value !== "mobilite"; });
+        f.addEventListener("input", () => { const pl = f.querySelector(".plus-infos"); if (pl && !pl.open && pl.querySelector(".auto")) pl.open = true; }); /* rempli depuis le bail : on montre ce qui a été rempli */
+        const chk = () => { const t = f.typeBail.value, dep = +f.depot.value, hc = +f.loyerHC.value, max = t === "commercial" || t === "professionnel" ? Infinity : t === "vide" ? hc : t === "mobilite" ? 0 : hc * 2; document.getElementById("depotWarn").textContent = dep > max + 0.001 ? `⚠ Dépôt trop élevé : maximum légal ${eur(max)} pour ce type de bail (${t === "vide" ? "1 mois de loyer HC" : t === "mobilite" ? "interdit en bail mobilité" : "2 mois de loyer HC"}).` : ""; }; f.addEventListener("input", chk); chk(); } },
       id ? { del: () => { S.baux = S.baux.filter(x => x.id !== id); S.paiements = S.paiements.filter(p => p.bailId !== id); location.hash = "locataires"; }, delMsg: "Supprimer ce locataire et tout son historique de paiements ? (Pour un départ normal, utilisez plutôt \"Départ du locataire\".)" } : {}));
 }
 
@@ -11643,7 +11721,7 @@ function validerImport() {
   avecAnnuler(() => { let nb = 0, nl = 0; const ids = {};
     IMPORT.forEach(x => { let bi = S.biens.find(b => b.nom === x.bien) || (ids[x.bien] && bien(ids[x.bien]));
       if (!bi) { bi = { id: uid(), nom: x.bien, type: x.type, adresse: x.adresse, cp: x.cp, ville: x.ville, surface: x.surface, meuble: x.meuble, loyerRef: x.loyerHC }; S.biens.push(bi); ids[x.bien] = bi.id; nb++; }
-      if (x.nom && x.loyerHC) { const de = x.dateEntree || iso(TODAY); S.baux.push({ id: uid(), bienId: bi.id, nom: x.nom, email: x.email, tel: x.tel, typeBail: x.meuble === "meuble" ? "meuble" : "vide", dateEntree: de, suiviDepuis: CUR, loyerHC: x.loyerHC, charges: x.charges, chargesMode: "provision", depot: x.depot, jourPaiement: x.jourPaiement, revisable: true, irlTrimestre: qLabel(irlEnVigueur(P(de))), irlValeur: irlVal(irlEnVigueur(P(de))), revisions: [] }); nl++; } });
+      if (x.nom && x.loyerHC) { const de = x.dateEntree || iso(TODAY); S.baux.push({ id: uid(), bienId: bi.id, nom: x.nom, email: x.email, tel: x.tel, typeBail: x.meuble === "meuble" ? "meuble" : "vide", dateEntree: de, suiviDepuis: CUR, loyerHC: x.loyerHC, charges: x.charges, chargesMode: "provision", depot: x.depot, jourPaiement: x.jourPaiement, revisable: true, irlTrimestre: qLabel(irlEnVigueur(P(de))), irlValeur: irlVal(irlEnVigueur(P(de))), revisions: [] }); suiviInitial(S.baux[S.baux.length - 1]); nl++; } });
     if (S.demo) S.demo = false;
     closeOverlay(); save(); render(); toast(`${nb} logement${nb > 1 ? "s" : ""} et ${nl} locataire${nl > 1 ? "s" : ""} créés · loyers suivis à partir de ce mois`); });
 }
@@ -11975,6 +12053,9 @@ const POURQUOI = [
   ["fisc-", "Échéances légales de la SCI.", "Retard de déclaration : majorations et intérêts.", "Tout est rappelé à temps, avec le chiffre prêt dans la Compta."],
   ["leg-", "Obligation légale du bailleur.", "En cas de problème, ta responsabilité peut être engagée et ton assurance peut refuser.", "Un logement aux normes, louable sans souci."]
 ];
+const POURQUOI_REV = POURQUOI.find(([p]) => p === "rev-").slice(1);
+/* Révision IRL en une phrase, sans nom d'indice (l'indice et le calcul sont dans le "Pourquoi ?") */
+const titreRevision = (rv, nom) => rv.nouveau > rv.ancien ? `Tu peux augmenter le loyer de ${nom} de ${eur(r2(rv.nouveau - rv.ancien))}/mois` : `Loyer de ${nom} à réviser : ${eur(rv.nouveau)} au lieu de ${eur(rv.ancien)}`;
 const pourquoiTache = t => { const x = POURQUOI.find(([p]) => t.key.startsWith(p)); return x ? x.slice(1) : null; };
 function tonsRelance(b, m, e, total) {
   const g = S.sci.gerant || "", p = String(nomCourt(b.nom)).split(/\s+/)[0];
