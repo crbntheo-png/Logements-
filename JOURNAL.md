@@ -86,6 +86,12 @@ Payant, seulement si les demandes d'intégration le justifient : Bridge/Powens (
 
 ## Historique
 
+### 18/12/2026 (suite) : assistant IA aux bons endroits (en ligne)
+- L'assistant "💬 Pose ta question" (accueil seulement, 1 question en novembre) est ajouté en bas de la fiche locataire, de la fiche logement, de Compta › Résumé et d'À faire (2 questions toutes prêtes) ; la recherche propose "💬 Demander à l'assistant" pour une question ; questions épuisées : boutons pour la suite. `poserQuestion(q, ctx)` / `contextePage(ctx)` envoient le contexte de la page (7 500 à 11 500 caractères). Ne part jamais : IBAN, numéros de compte / prêt, e-mail, téléphone, documents, code. Nouveau : noms et parts des associés (SCI à l'IR). Serveur inchangé (limites 5 / jour, 30 / mois).
+- Relecteur OK ; test133 (54 OK), test132, test131, test100, test5, test29, test119, test72 ; avant_apres sans différence. Nouveauté listée sans --annoncer.
+- Restes : bail sans date d'entrée → contexte réduit à {page} (pas de plantage) ; "Que doit déclarer chaque associé ?" n'envoie pas le résultat par associé. Pas testé avec la vraie IA.
+- Attention : `supabase/functions/ia/index.ts` contient l'action "bilan" pas encore validée : tout `deploy_fn.sh ia` la mettrait en ligne.
+
 ### 18/12/2026 (suite) : repasse globale de l'interface (en ligne)
 - Audit sur téléphone (390 / 360 px, sombre) : 0 erreur JS, 0 débordement, CLS 0, render 1-2 ms. 15 points corrigés : relance / quittance (actions en haut, lettre repliée, focus sur la croix), recherche "Rien trouvé" avec boutons, accueil (bouton principal d'abord, ghost bordé), boutons 44 px, "Pourquoi ?" 40 px, détails À faire dépliables, Compta › Banque sans mur de texte, fiche bail (loyers en haut, "↺ Annuler le paiement" / "↺ Annuler" si vieux, "Avis de loyer"), quittances sans doublon, rentabilité → prix d'achat, erreurs Drive / Gmail lisibles (détail via noterErreur, message français de l'appli gardé), tailles / contrastes, espace locataire ("📷 Ajouter une photo", "Envoyer au propriétaire"), "Supprimer" sorti de la barre collante de modal(), "Enregistrer le paiement".
 - Relecteur OK (aucun calcul / donnée / envoi changé ; avant_apres : seulement des libellés sur les fiches bail). test132 (37 OK) + 20 tests existants ; test83 adapté (texte replié exprès).

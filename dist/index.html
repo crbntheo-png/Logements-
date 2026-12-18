@@ -28,7 +28,7 @@
 <link rel="apple-touch-startup-image" media="(device-width: 810px) and (device-height: 1080px) and (-webkit-device-pixel-ratio: 2) and (orientation: portrait)" href="demarrage-1620x2160.png">
 <link rel="icon" type="image/png" sizes="192x192" href="icon-192.png">
 <script src="supabase.js"></script>
-<script>window.APP_SUPABASE = {"url": "https://bcfcrqmpeyaoovluvhhn.supabase.co", "cle": "sb_publishable_23UtXl16W2EQ61M3In4R8A_wIEDNHDm", "vapid": "", "dropbox": ""}; window.APP_VERSION = {"id": "787d633", "date": "2026-12-18T09:30"};</script>
+<script>window.APP_SUPABASE = {"url": "https://bcfcrqmpeyaoovluvhhn.supabase.co", "cle": "sb_publishable_23UtXl16W2EQ61M3In4R8A_wIEDNHDm", "vapid": "", "dropbox": ""}; window.APP_VERSION = {"id": "c9454eb", "date": "2026-12-18T09:57"};</script>
 
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
@@ -541,7 +541,7 @@ button.suite, button.dpe-chip { text-align: left !important; justify-content: fl
 .rel-ex .rel-loyer td { background: #dcfae6; font-weight: 700; } .rel-ex-n { margin: 6px 0 0; font-size: 11px; color: #067647; font-weight: 700; }
 .rel-ok { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 4px; font-size: .92rem; }
 .gros-fichier { display: flex; justify-content: center; width: 100%; padding: 16px; font-size: 1.02rem; cursor: pointer; }
-.pose-q { display: flex; align-items: center; gap: 10px; width: 100%; margin: 4px 0 14px; padding: 13px 16px; border-radius: 14px; border: 1px solid var(--line); background: var(--card, #fff); color: var(--muted); font: inherit; text-align: left; cursor: pointer; } .pose-q span:last-child { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; } .q-ex { display: flex; flex-wrap: wrap; gap: 6px; margin: 8px 0; } .q-moi { margin: 4px 0 6px auto; max-width: 85%; width: fit-content; background: var(--surface-2); border-radius: 12px; padding: 8px 12px; font-weight: 600; } .q-rep { background: var(--accent-soft, rgba(0,0,0,.04)); border-radius: 12px; padding: 12px 14px; margin: 8px 0; } .q-rep p { margin: 0 0 8px; line-height: 1.45; }
+.pose-q { display: flex; align-items: center; gap: 10px; width: 100%; margin: 4px 0 14px; padding: 13px 16px; border-radius: 14px; border: 1px solid var(--line); background: var(--card, #fff); color: var(--muted); font: inherit; text-align: left; cursor: pointer; } .pose-q span:last-child { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; } .q-ex { display: flex; flex-wrap: wrap; gap: 6px; margin: 8px 0; } .q-ici { margin: 18px 0 8px; } .q-ici .pose-q { margin: 0; } .q-ici .pose-q span:last-child { white-space: normal; } .q-ici .q-ex { margin: 8px 0 0; } .q-ici .chip { white-space: normal; height: auto; min-height: 44px; padding: 8px 14px; text-align: left; line-height: 1.25; max-width: 100%; } .q-moi { margin: 4px 0 6px auto; max-width: 85%; width: fit-content; background: var(--surface-2); border-radius: 12px; padding: 8px 12px; font-weight: 600; } .q-rep { background: var(--accent-soft, rgba(0,0,0,.04)); border-radius: 12px; padding: 12px 14px; margin: 8px 0; } .q-rep p { margin: 0 0 8px; line-height: 1.45; }
 .suivi-bien h3 { margin: 14px 0 6px; font-size: .9rem; color: var(--muted); } .sb-stats { display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; } .sb-s { background: var(--bg, rgba(0,0,0,.03)); border-radius: 12px; padding: 10px; display: flex; flex-direction: column; gap: 2px; min-width: 0; } .sb-s b { font-size: 1.05rem; overflow-wrap: anywhere; } .sb-s span { font-size: .8rem; color: var(--muted); } .sb-s small { font-size: .72rem; color: var(--muted); } .sb-s.bad b { color: var(--bad); } .sb-s.ok b { color: var(--ok, inherit); } .sb-s.warn b { color: var(--accent); } .sb-dates { list-style: none; margin: 0; padding: 0; } .sb-dates li { display: flex; gap: 10px; padding: 6px 0; border-top: 1px solid var(--line); font-size: .9rem; } .sb-dates li:first-child { border-top: 0; } .sb-d { flex: none; color: var(--muted); min-width: 74px; }
 .a-completer .acts-c { display: flex; flex-direction: column; align-items: stretch; gap: 4px; flex: none; } .a-completer .pas-besoin { font-size: .8rem; padding: 4px 8px; min-height: 0; color: var(--muted); }
 .a-completer ul.todo li .tx small { display: block; }
@@ -3136,9 +3136,14 @@ function majRecherche() {
     S.biens.forEach(bi => { (bi.travaux || []).forEach(t => { if (ok(t.titre + " " + (t.artisan || ""))) r.push({ ico: `<span class="sr-i">🛠</span>`, t: esc(t.titre), s: `Travaux · ${esc(bi.nom)}`, f: `editTravaux('${bi.id}','${t.id}')` }); }); (bi.candidats || []).forEach(c => { if (ok(c.nom)) r.push({ ico: `<span class="sr-i">🙋</span>`, t: esc(c.nom), s: `Candidat · ${esc(bi.nom)}`, f: `editCandidat('${bi.id}','${c.id}')` }); }); });
   }
   if (mots.length && DOCS.etat === "pret") chercherDocs(q, "").slice(0, 8).forEach(d => r.push({ ico: `<span class="sr-i">${iconeFichier(d)}</span>`, t: esc(d.titre), s: "Drive · " + esc(d.chemin.join(" › ") || "Racine"), f: `window.open('${esc(d.lien)}','_blank')`, lien: d.lien }));
+  /* une vraie question ("qui me doit ?", "combien…") : l'assistant d'abord */
+  const brut = ((document.getElementById("srq") || {}).value || "").trim(), iaOk = brut.length >= 3 && peutQuestion();
+  if (iaOk && resembleQuestion(brut)) r.unshift({ ico: `<span class="sr-i">💬</span>`, t: `Demander à l'assistant : « ${esc(brut)} »`, s: "Réponse avec tes données", f: `poserQuestion(${JSON.stringify(brut)})` });
   SR = r.slice(0, 30); SRi = 0;
-  document.getElementById("srres").innerHTML = SR.length ? SR.map((x, k) => `<li role="option" class="${k === 0 ? "on" : ""}" onclick="choisirRecherche(${k})">${x.ico}<span><b>${x.t}</b><small>${x.s}</small></span></li>`).join("") : `<li class="vide"><span>Rien trouvé${DOCS.etat === "chargement" ? " · lecture du Drive en cours…" : ""}</span><span class="sr-suite"><button class="primary" onclick="fermerRecherche();editBail()">+ Ajouter un locataire</button><button onclick="srDocs()">📁 Chercher dans les documents</button><button class="ghost" onclick="srEffacer()">Effacer</button></span></li>`;
+  document.getElementById("srres").innerHTML = SR.length ? SR.map((x, k) => `<li role="option" class="${k === 0 ? "on" : ""}" onclick="choisirRecherche(${k})">${x.ico}<span><b>${x.t}</b><small>${x.s}</small></span></li>`).join("") : `<li class="vide"><span>Rien trouvé${DOCS.etat === "chargement" ? " · lecture du Drive en cours…" : ""}</span><span class="sr-suite">${iaOk ? `<button class="primary sr-ia" onclick="srAssistant()">💬 Demander à l'assistant</button>` : ""}<button class="${iaOk ? "" : "primary"}" onclick="fermerRecherche();editBail()">+ Ajouter un locataire</button><button onclick="srDocs()">📁 Chercher dans les documents</button><button class="ghost" onclick="srEffacer()">Effacer</button></span></li>`;
 }
+const resembleQuestion = t => { const x = sansAccent(t).trim(); return /\?\s*$/.test(x) || (x.split(/\s+/).length >= 2 && /^(qui|quand|combien|comment|pourquoi|est[- ]ce|quel(le)?s?|que|qu['’]|quoi|dois[- ]je|puis[- ]je|peux[- ]je|faut[- ]il|peut[- ]on|c['’]est quoi|a[- ]t[- ]il|a[- ]t[- ]elle)(\b|\s)/.test(x)); };
+function srAssistant() { const q = ((document.getElementById("srq") || {}).value || "").trim(); fermerRecherche(); poserQuestion(q); }
 function srDocs() { const q = ((document.getElementById("srq") || {}).value || "").trim(); fermerRecherche(); view.docQ = q; view.docLim = 40; go("docs"); }
 function srEffacer() { const i = document.getElementById("srq"); if (!i) return; i.value = ""; majRecherche(); i.focus(); }
 function choisirRecherche(k) { const x = SR[k]; if (!x) return; fermerRecherche(); if (x.lien) { window.open(x.lien, "_blank", "noopener"); return; } new Function(x.f)(); }
@@ -3752,7 +3757,8 @@ function pageAFaire(T) {
   ${(() => { const n = T.filter(t => t.key.startsWith("q-")).length, grp = ["urgent", "soon", "info"].some(k => T.filter(t => t.prio === k && t.key.split("-")[0] === "q").length >= 3); return n > 1 && !grp && peutEnvoyer() ? `<div class="banner q-banner"><span>📄 <span class="bn-t"><b>${n} quittances à envoyer</b>, en un seul geste.</span></span><button class="small primary" onclick="envoyerToutesQuittances()">Envoyer les ${n} quittances</button></div>` : ""; })()}
   <section class="tasks">${T.length ? groups.map(([k, l]) => { const g = T.filter(t => t.prio === k); const vis = view.afaireTout || g.length <= 60 ? g : g.slice(0, 40); if (!g.length) return ""; const corps = corpsTaches(vis) + (vis.length < g.length ? `<button class="ghost small" onclick="view.afaireTout=true;render()">Voir les ${g.length - vis.length} autres</button>` : "");
     // "À surveiller" : rien d'urgent, replié pour garder la page lisible (déplié s'il n'y a rien d'autre)
-    return k === "info" && T.some(t => t.prio !== "info") ? `<details class="surv" ${view.survOuvert ? "open" : ""} ontoggle="view.survOuvert=this.open"><summary class="group-title">${l} (${g.length}) · rien d'urgent</summary>${corps}</details>` : `<p class="group-title">${l} (${g.length})</p>` + corps; }).join("") : `<div class="empty">Rien à faire. Tout est à jour.</div>`}</section>`;
+    return k === "info" && T.some(t => t.prio !== "info") ? `<details class="surv" ${view.survOuvert ? "open" : ""} ontoggle="view.survOuvert=this.open"><summary class="group-title">${l} (${g.length}) · rien d'urgent</summary>${corps}</details>` : `<p class="group-title">${l} (${g.length})</p>` + corps; }).join("") : `<div class="empty">Rien à faire. Tout est à jour.</div>`}</section>
+  ${T.length ? questionIci({ page: "afaire", sujet: "ce qu'il y a à faire", ex: ["Par quoi je commence ?", "Qu'est-ce qui est vraiment urgent ?"] }) : ""}`;
 }
 
 /* ================= États des lieux & inventaire ================= */
@@ -4103,6 +4109,7 @@ function pageBien(id) {
     ${sectionLocation(bi)}
     ${sectionTravaux(bi)}
     ${listeDocuments(bi.id)}
+    ${questionIci({ page: "bien", bien_id: bi.id, sujet: bi.nom, ex: ["Ce logement est-il rentable ?", "Quels diagnostics sont obligatoires ici ?"] })}
     </div>`;
 }
 /* ================= Données publiques sur la commune (gratuites, sans compte) =================
@@ -4512,7 +4519,7 @@ function pageBail(id) {
     ${b.sansTeom && b.typeBail !== "mobilite" ? `<p class="note">🗑️ Ordures ménagères : jamais demandées à ce locataire. <button class="small ghost" onclick="teomJamaisBail('${b.id}',false)">Les lui demander à nouveau</button></p>` : ""}
     ${b.teomMensuel ? `<p class="note">🗑️ Ordures ménagères comprises dans les charges : ${eur(b.teomMensuel.montant)} par mois depuis ${fm(b.teomMensuel.depuis)}.</p>` : ""}
   </div></details>
-  ${historique(b)}</div>`;
+  ${historique(b)}${questionIci({ page: "bail", bail_id: b.id, sujet: b.nom, ex: isActive(b) || P(b.dateEntree) > TODAY ? [dette > 0 ? `Combien me doit ${b.nom} ?` : `${b.nom} est-il à jour ?`, "Quand puis-je augmenter son loyer ?"] : ["Que faire de son dépôt de garantie ?", `${b.nom} me doit-il encore de l'argent ?`] })}</div>`;
 }
 /* Les 12 prochains mois d'un locataire : ce qu'il paiera et pourquoi */
 function prochainsMois(b) {
@@ -5402,7 +5409,8 @@ function pageCompta() {
   <section><h2 style="margin-bottom:10px">Par logement</h2><ul class="lr-list">${lignes.filter(l => l.loyers || l.charges || l.dep).map(l => `<li class="lr"><div class="lr-main"><span class="tx"><b>${esc(l.nom)}</b><small>loyers ${eur(l.loyers + l.charges)} · dépenses ${eur(l.dep)}</small></span><span class="lr-r"><b class="${l.res < 0 ? "bad-txt" : ""}">${eur(l.res)}</b><small>résultat</small></span></div></li>`).join("")}<li class="lr-total"><span>Total</span><span class="${tot.res < 0 ? "bad-txt" : ""}">${eur(tot.res)}</span></li></ul></section>
 ${estPerso() ? "" : (`  <section class="card"><h2>Part de chaque associé</h2>
   ${parts ? `<div class="table-wrap" style="border:0"><table><tbody>${S.sci.associes.map(a => `<tr><td>${esc(a.nom)}<div class="sub">${a.parts} parts · ${Math.round(a.parts / parts * 1000) / 10} %</div></td><td class="num"><b>${eur(tot.res * a.parts / parts)}</b></td></tr>`).join("")}</tbody></table></div><p class="note">${S.sci.regime === "IR" ? "SCI à l'impôt sur le revenu : chaque associé déclare sa part du résultat (revenus fonciers). Le calcul fiscal exact (2072) peut différer : amortissements, travaux d'amélioration, etc." : "SCI à l'IS : l'impôt est payé par la SCI. Les associés ne sont imposés que sur les dividendes distribués."}</p>` : `<p class="note">Renseignez les associés et leurs parts dans <a href="#reglages">Réglages</a>.</p>`}
-  </section>`)}`,
+  </section>`)}
+  ${questionIci({ page: "compta", annee: y, sujet: "ta compta " + y, ex: [tot.res < 0 ? "Pourquoi mon résultat est négatif ?" : estIS() ? "Combien d'impôt vais-je payer ?" : estPerso() ? "Combien vais-je déclarer aux impôts ?" : "Que doit déclarer chaque associé ?", tot.res < 0 ? (estIS() ? "Combien d'impôt vais-je payer ?" : "Est-ce grave d'être en négatif ?") : "Quelles dépenses puis-je déduire ?"] })}`,
     banque: () => annee ? `${sectionBanque()}${sectionTreso()}` : `<div class="empty">La banque et la trésorerie montrent l'année en cours. Reviens sur ${TODAY.getFullYear()} avec la flèche ›.</div>`,
     depenses: () => `${carteDoublonsDep()}${carteFacturesAConfirmer()}${carteFactures(y)}${sectionSorties(y)}
   <section><h2 style="margin-bottom:10px">Dépenses ${y} <span class="count">${deps.length}</span></h2>
@@ -8842,8 +8850,71 @@ const grosMsg = (type, titre, texte = "") => `<div class="gros-msg ${type}" role
 const peutQuestion = () => SB && !MCP && estProprio() && !LECTURE;
 const boutonQuestion = () => peutQuestion() ? `<button type="button" class="pose-q" onclick="poserQuestion()"><span aria-hidden="true">💬</span><span>Pose ta question : « qui me doit de l'argent ? »</span></button>` : "";
 const EXEMPLES_Q = ["Qui me doit de l'argent ?", "Quand puis-je augmenter mes loyers ?", "Combien j'ai encaissé cette année ?", "Qu'est-ce que je dois faire ce mois-ci ?"];
-/* Ce que l'assistant reçoit : un résumé des données de l'espace (jamais de document, jamais de code) */
-function contexteQuestion() {
+/* Petite entrée discrète, en bas des pages où une question a du sens (fiche locataire, fiche logement, compta, à faire).
+   ctx = { page, sujet, ex, bail_id | bien_id | annee } : la page part avec la question (contexteQuestion l'enrichit) */
+function questionIci(ctx) {
+  if (!peutQuestion()) return "";
+  const c = esc(JSON.stringify(ctx));
+  return `<section class="q-ici" aria-label="Poser une question à l'assistant"><button type="button" class="pose-q" onclick="poserQuestion('',${c})"><span aria-hidden="true">💬</span><span>Une question sur ${esc(ctx.sujet)} ?</span></button>
+    <div class="q-ex">${(ctx.ex || []).map(x => `<button type="button" class="chip" onclick="poserQuestion(this.textContent,${c})">${esc(x)}</button>`).join("")}</div></section>`;
+}
+/* Ce qui est utile en plus pour la page d'où vient la question (jamais de document, jamais d'IBAN ni de numéro complet) */
+function contextePage(ctx) {
+  if (!ctx || !ctx.page) return null;
+  const y = TODAY.getFullYear(), txt = h => sansHtml(h).replace(/\s+/g, " ").trim();
+  const depsDe = (an, f) => { const o = {}; (S.depenses || []).filter(d => String(d.date || "").startsWith(String(an)) && f(d)).forEach(d => o[d.categorie || "Autre"] = r2((o[d.categorie || "Autre"] || 0) + (+d.montant || 0))); return o; };
+  if (ctx.page === "bail") {
+    const b = bail(ctx.bail_id); if (!b) return { page: "fiche d'un locataire (introuvable)" };
+    const bi = bien(b.bienId), l = loyerAt(b, CUR), rv = revInfo(b), pl = b.plan ? planEtat(b) : null;
+    const revs = (b.revisions || []).map(r => ({ depuis: r.depuis, type: r.type === "avenant" ? "avenant" : "révision", loyer_hc: r.loyerHC, charges: r.charges ?? "", trimestre: r.trimestre || "" }));
+    return { page: "fiche du locataire " + b.nom, locataire_id: b.id, nom: b.nom, logement: bi ? { id: bi.id, nom: bi.nom, dpe: bi.dpe || "", meuble: bi.meuble || "" } : null,
+      type_bail: TYPES_BAIL[b.typeBail] || b.typeBail, entree: b.dateEntree, sortie: b.dateSortie || "", actif: isActive(b), loyer_hc: l.hc, charges: l.ch, mode_charges: b.chargesMode === "forfait" ? "forfait" : "provision + régularisation annuelle",
+      paye_le: +b.jourPaiement || 1, depot: +b.depot || 0, depot_rendu_le: b.depotRestitue || "", garant: b.garantNom ? "oui" : "non", assurance_jusqu_au: b.assuranceFin || "", email: b.email ? "oui" : "non",
+      indice: indiceDe(b), trimestre_reference: b.irlTrimestre || "", valeur_indice_bail: b.irlValeur || "", revisable: b.revisable !== false, revisions_et_avenants: revs.slice(-6),
+      revision: rv ? { statut: rv.statut, date_anniversaire: iso(rv.anniv), nouveau_loyer_hc: rv.nouveau || "" } : "rien à faire pour l'instant (date anniversaire le " + (b.dateEntree ? b.dateEntree.slice(5) : "?") + " chaque année)",
+      doit: detteBail(b), etalement: pl ? { par_mois: +b.plan.mensualite || 0, reste: pl.dette, fini: !!pl.fait } : null, aide_caf: b.caf && b.caf.direct ? "versée directement au propriétaire" : "",
+      echeances_12_derniers_mois: echeancesBail(b).slice(-12).map(e => ({ mois: e.m, du: r2(e.du), paye: r2(e.paye), reste: r2(e.reste), statut: e.statut })) };
+  }
+  if (ctx.page === "bien") {
+    const bi = bien(ctx.bien_id); if (!bi) return { page: "fiche d'un logement (introuvable)" };
+    const ids = new Set([bi.id, ...(bi.immeuble ? lotsDe(bi.id).map(x => x.id) : [])]), rec = recettes(y), rec1 = recettes(y - 1), som = (r, k) => r2([...ids].reduce((s, id) => s + ((r[id] || {})[k] || 0), 0));
+    const co = COMMUNE[bi.id] && COMMUNE[bi.id].etat === "ok" ? COMMUNE[bi.id] : null, cats = [...new Set((S.fichiers || []).filter(x => ids.has(x.bienId)).map(x => x.cat).filter(Boolean))];
+    return { page: "fiche du logement " + bi.nom, logement_id: bi.id, nom: bi.nom, adresse: adresseBien(bi), type: bi.immeuble ? "immeuble" : bi.type || "", lots: bi.immeuble ? lotsDe(bi.id).map(x => x.nom) : [], surface: bi.surface || "", pieces: bi.pieces || "", annee_construction: bi.annee || "",
+      meuble: bi.meuble || "", dpe: bi.dpe || "", chauffage: bi.chauffage || "", vmc: !!bi.vmc, cheminee_ou_poele: !!bi.cheminee, equipements: String(bi.equipements || "").slice(0, 300), zone_tendue: co ? co.zt : "", loyer_marche_m2: co && co.loyer ? co.loyer : "",
+      prix_achat: prixAchatDe(bi) || "", echeance_assurance_pno: bi.pnoEcheance || "", risques_verifies: bi.risquesVerifies || "", categories_de_documents_ranges: cats,
+      locataires: S.baux.filter(b => ids.has(b.bienId)).slice(-8).map(b => ({ nom: b.nom, entree: b.dateEntree, sortie: b.dateSortie || "", loyer_hc: loyerAt(b, CUR).hc, charges: loyerAt(b, CUR).ch, doit: detteBail(b) })),
+      ["annee_" + y]: { loyers: som(rec, "loyers"), charges_recues: som(rec, "charges"), depenses_par_categorie: depsDe(y, d => ids.has(d.bienId)), interets_pret: r2([...ids].reduce((s, id) => s + interetsTableaux(y, id), 0)) },
+      ["annee_" + (y - 1)]: { loyers: som(rec1, "loyers"), charges_recues: som(rec1, "charges"), depenses_par_categorie: depsDe(y - 1, d => ids.has(d.bienId)) },
+      prets: (S.prets || []).filter(p => ids.has(p.bienId)).map(p => ({ montant: +p.montant || 0, taux: p.taux || "", duree_mois: p.duree || "", reste_du: crdPret(p) })),
+      taxes_foncieres: (S.taxes || []).filter(t => ids.has(t.bienId)).slice(-3).map(t => ({ annee: t.annee, total: t.total })),
+      travaux: (bi.travaux || []).slice(-8).map(t => ({ titre: t.titre, date: t.date || "", statut: t.statut || "", montant: +t.facture || +t.devis || "" })) };
+  }
+  if (ctx.page === "compta") {
+    const an = +ctx.annee || y, rec = recettes(an), loy = r2(Object.values(rec).reduce((s, r) => s + (r.loyers || 0), 0)), ch = r2(Object.values(rec).reduce((s, r) => s + (r.charges || 0), 0));
+    const o = { page: "compta de l'année " + an, annee: an, regime: estPerso() ? "en nom propre (impôt sur le revenu)" : estIS() ? "SCI à l'impôt sur les sociétés" : "SCI à l'impôt sur le revenu", loyers_encaisses: loy, charges_encaissees: ch, depenses_par_categorie: depsDe(an, d => !HORS_RESULTAT.has(d.categorie)) };
+    if (estIS()) {
+      const cr = compteResultat(an), im = impotIS(an), bl = bilanIS(an);
+      o.compte_de_resultat = { produits: cr.produits, charges_externes: cr.L[242], impots_et_taxes: cr.L[244], autres_charges: cr.L[252], amortissements_de_l_annee: cr.dot, resultat_d_exploitation: cr.expl, interets_d_emprunt: cr.L[294], resultat_avant_impot: cr.avantIS, detail_charges: cr.detail, echeances_de_pret_pas_separees: cr.nonVentilees };
+      o.impot_sur_les_societes = { resultat_fiscal: im.rf, deficits_reportes_au_debut: im.stockDebut, deficits_utilises: im.impute, deficits_restant_a_reporter: im.stockFin, impot_estime: im.is, taux_reduit_15: im.reduit, acomptes_deja_dus: im.acomptes, solde_a_payer: im.solde, resultat_net: im.net };
+      if (bl) o.bilan_fin_annee = { biens_valeur_achat: bl.actif.brut, amortissements_cumules: bl.actif.amort, emprunts_restants: bl.passif.emprunts, capitaux_propres: bl.passif.capitaux, comptes_courants_associes: bl.passif.cca, tresorerie: bl.actif.dispo, ecart_non_explique: bl.ecart };
+      else o.bilan_fin_annee = "pas encore de bilan de départ du comptable dans l'appli";
+      o.amortissements_en_place = immos().length > 0;
+    } else if (estPerso()) {
+      const c = calcul2044(an);
+      o.declaration_revenus = { loyers_location_vide: c.L215, charges_deductibles_vide: c.L240, interets_emprunt: c.L250, resultat_foncier_reel: c.L261, micro_foncier_possible: c.microOk, base_micro_foncier: c.baseMicro, base_reel: c.baseReel, regime_conseille: c.conseil || "", recettes_meuble: c.recM, charges_meuble: c.chargesM, base_micro_bic: c.microBIC, depenses_a_verifier: c.aVerifier.length };
+    } else o.resultat_par_associe = (S.sci.associes || []).map(a => ({ nom: a.nom, parts: +a.parts || 0 }));
+    try { o.ce_qui_manque_pour_des_comptes_justes = estIS() ? manquesComptes(an).map(m => txt(m[0])) : []; } catch (e) {}
+    return o;
+  }
+  if (ctx.page === "afaire") return { page: "liste À faire", toutes_les_taches: taches().filter(t => !t.done || t.prio !== "info").slice(0, 40).map(t => ({ quoi: txt(t.t), detail: txt(t.d).slice(0, 160), date: t.date ? iso(t.date) : "", priorite: t.prio === "urgent" ? "urgent" : t.prio === "soon" ? "bientôt" : "à surveiller" })) };
+  return { page: String(ctx.page) };
+}
+/* Ce que l'assistant reçoit : un résumé des données de l'espace (jamais de document, jamais de code). La page d'où vient la question en premier. */
+function contexteQuestion(ctx) {
+  let pg = null; try { pg = contextePage(ctx); } catch (e) { pg = ctx && ctx.page ? { page: String(ctx.page) } : null; }
+  return Object.assign(pg ? { question_posee_depuis: pg } : {}, contexteEspace());
+}
+function contexteEspace() {
   const y = TODAY.getFullYear(), txt = h => sansHtml(h).replace(/\s+/g, " ").trim();
   const actifs = S.baux.filter(b => isActive(b) || P(b.dateEntree) > TODAY);
   let du = 0, recu = 0; S.baux.forEach(b => { for (let m = y + "-01"; m <= CUR; m = addM(m, 1)) { const e = echeance(b, m); if (e) { du += e.du; recu += Math.min(e.du, e.paye); } } });
@@ -8859,11 +8930,12 @@ function contexteQuestion() {
     annee: { annee: y, loyers_attendus: r2(du), loyers_recus: r2(recu), depenses_par_categorie: deps, taxes_foncieres: (S.taxes || []).filter(t => t.annee >= y - 1).map(t => ({ logement_id: t.bienId, annee: t.annee, total: t.total })) },
   };
 }
-function poserQuestion(q) {
+function poserQuestion(q, ctx) {
   if (!peutQuestion()) { toast("L'assistant est réservé au propriétaire de l'espace, dans l'appli en ligne."); return; }
+  IA.qctx = ctx && ctx.page ? ctx : null;
   const reste = IA.credits && !IA.credits.illimite && IA.credits.q_restantes != null ? IA.credits.q_restantes : null;
-  modal("💬 Pose ta question", `<div class="full"><div id="q_rep" aria-live="polite"></div>
-    <div class="q-ex">${EXEMPLES_Q.map(x => `<button type="button" class="chip" onclick="demanderReponse(this.textContent)">${esc(x)}</button>`).join("")}</div>
+  modal(IA.qctx && IA.qctx.sujet ? `💬 Une question sur ${esc(IA.qctx.sujet)}` : "💬 Pose ta question", `<div class="full"><div id="q_rep" aria-live="polite">${reste === 0 ? blocageQ() : ""}</div>
+    <div class="q-ex">${(IA.qctx && (IA.qctx.ex || []).length ? IA.qctx.ex : EXEMPLES_Q).map(x => `<button type="button" class="chip" onclick="demanderReponse(this.textContent)">${esc(x)}</button>`).join("")}</div>
     <label class="fl full">Ou écris ta question<textarea name="q" rows="2" maxlength="600" placeholder="Ex. : qui est en retard ce mois-ci ?" enterkeyhint="send" onkeydown="if(event.key==='Enter'&&!event.shiftKey){event.preventDefault();demanderReponse(this.value)}">${esc(q || "")}</textarea></label>
     <details class="pli-mini"><summary>Pourquoi ?</summary><p class="note">L'assistant lit tes logements, tes locataires et tes loyers dans l'appli (jamais tes documents) et répond avec les règles de la location. Il peut se tromper : vérifie avant d'agir.${reste != null ? ` Il te reste ${plur(reste, "question")} ce mois-ci.` : ""}</p></details></div>`,
     d => { demanderReponse(d.q); return false; }, { ok: "Demander", lecture: true, after: () => { if (q) demanderReponse(q); } });
@@ -8873,12 +8945,18 @@ async function demanderReponse(q) {
   const t0 = document.querySelector("#mform [name=q]"); if (t0) t0.blur(); // le clavier se range : la réponse se lit en entier
   zone.innerHTML = `<p class="q-moi">${esc(q)}</p><p class="note"><span class="spin" aria-hidden="true"></span> Je regarde tes données…</p>`; if (btn) btn.disabled = true;
   try {
-    const r = await fnIA({ action: "question", espace: ESPACE, question: q, contexte: contexteQuestion() });
+    const r = await fnIA({ action: "question", espace: ESPACE, question: q, contexte: contexteQuestion(IA.qctx) });
     zone.innerHTML = `<p class="q-moi">${esc(q)}</p><div class="q-rep"><p>${esc(r.reponse)}</p>${(r.boutons || []).length ? `<div class="row">${r.boutons.map((b, i) => `<button type="button" class="small ${i ? "" : "primary"}" onclick="closeOverlay();go('${esc(b.page)}')">${esc(b.texte)}</button>`).join("")}</div>` : ""}</div>`;
     const t = document.querySelector("#mform [name=q]"); if (t) { t.value = ""; t.placeholder = "Une autre question ?"; }
-  } catch (e) { zone.innerHTML = `<p class="q-moi">${esc(q)}</p><p class="note">⚠️ ${esc(e.message)}</p>`; }
+  } catch (e) { zone.innerHTML = `<p class="q-moi">${esc(q)}</p>` + (e.raison ? blocageQ(e.message) : `<p class="note">⚠️ ${esc(e.message)}</p><div class="row"><button type="button" class="small primary" onclick="demanderReponse(${esc(JSON.stringify(String(q)))})">Réessayer</button></div>`); }
   finally { if (btn) btn.disabled = false; }
   zone.scrollIntoView({ block: "start", behavior: "smooth" });
+}
+/* Plus de questions aujourd'hui (ou ce mois-ci) : on le dit, et on propose la suite en un geste (jamais d'impasse) */
+function blocageQ(msg) {
+  const c = IA.credits || {};
+  return grosMsg("stop", "⛔ " + esc(msg || (c.pause ? "L'assistant est en pause pour tout le monde jusqu'au 1er du mois." : "Tu as posé toutes tes questions pour l'instant.")), "En attendant, l'appli a sûrement déjà la réponse :")
+    + `<div class="row"><button type="button" class="small primary" onclick="closeOverlay();go('afaire')">Voir ce qu'il y a à faire</button><button type="button" class="small" onclick="closeOverlay();go('loyers')">Voir les loyers du mois</button><button type="button" class="small ghost" onclick="closeOverlay();ouvrirRecherche()">🔎 Chercher dans l'appli</button></div>`;
 }
 async function fnIA(corps) {
   const s = (await SB.auth.getSession()).data.session;
