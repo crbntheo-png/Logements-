@@ -3716,7 +3716,7 @@ const actsTache = t => (t.acts || []).filter(([l]) => !(t.done && /^✓?\s*C'est
 function corpsTaches(g) {
   const ty = t => t.key.split("-")[0], vus = new Set(), out = [];
   g.forEach(t => { const k = ty(t); if (vus.has(k)) return; const memes = g.filter(x => ty(x) === k);
-    if (memes.length >= 3 && LIB_TACHES[k]) { vus.add(k); out.push(`<details class="grp-t"><summary><span class="ico" aria-hidden="true">${icoTache(t)}</span><span class="tx"><b>${memes.length} ${LIB_TACHES[k][0]}</b>${k === "q" ? (peutEnvoyer() ? `<button class="small primary grp-go" onclick="event.preventDefault();event.stopPropagation();envoyerToutesQuittances()">Envoyer les ${memes.length} quittances</button>` : `<small>Touche pour voir le détail</small>`) : LIB_TACHES[k][1] ? `<small>${LIB_TACHES[k][1]}</small>` : `<small>Touche pour voir le détail</small>`}</span>${ic("chevR", "chev")}</summary>${memes.map(taskHtml).join("")}</details>`); }
+    if (memes.length >= 3 && LIB_TACHES[k]) { vus.add(k); out.push(`<details class="grp-t"><summary><span class="ico" aria-hidden="true">${icoTache(t)}</span><span class="tx"><b>${memes.length} ${LIB_TACHES[k][0]}</b>${k === "q" ? (peutEnvoyer() ? `<button class="small primary grp-go" onclick="event.preventDefault();event.stopPropagation();envoyerToutesQuittances()">Envoyer les ${toutesEcheances().filter(qAFaire).length} quittances</button>` : `<small>Touche pour voir le détail</small>`) : LIB_TACHES[k][1] ? `<small>${LIB_TACHES[k][1]}</small>` : `<small>Touche pour voir le détail</small>`}</span>${ic("chevR", "chev")}</summary>${memes.map(taskHtml).join("")}</details>`); }
     else out.push(taskHtml(t)); });
   return out.join("");
 }
@@ -8210,7 +8210,9 @@ function erreurConnecteur(e, nom) {
   const c = e && e.code;
   return c === "server_not_connected" || c === "needs_reauth" ? `Connecte ${nom} : claude.ai > Paramètres > Connecteurs > ${nom}.` :
     c === "not_in_manifest" || c === "approval_required" || c === "cancelled" ? `Il faut autoriser ${nom} pour cette appli.` :
-    (noterErreur(`${nom} : ${e && e.message || c || "erreur"}`, e && e.stack), `${nom} ne répond pas pour l'instant.`);
+    (noterErreur(`${nom} : ${e && e.message || c || "erreur"}`, e && e.stack),
+      // un message écrit par l'appli, en français (ex. "Fichier trop lourd…") reste affiché ; un message technique, non
+      e && e.message && /[éèêàùçô]/.test(e.message) && !/Cannot|undefined|null|fetch|Failed|TypeError|reading|properties|status|network/i.test(e.message) ? e.message : `${nom} ne répond pas pour l'instant.`);
 }
 const blocErreurDrive = () => `<div class="empty err-drive"><p>${esc(DOCS.err || "Google Drive ne répond pas pour l'instant.")}</p><div class="row"><button class="primary" onclick="indexerDrive()">↻ Réessayer</button><a class="btn" href="https://drive.google.com" target="_blank" rel="noopener">Ouvrir le Drive ↗</a></div></div>`;
 const b64Octets = b64 => { const s = atob(b64), u = new Uint8Array(s.length); for (let i = 0; i < s.length; i++) u[i] = s.charCodeAt(i); return u; };
