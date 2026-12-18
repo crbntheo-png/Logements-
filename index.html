@@ -2838,6 +2838,8 @@ function taches() {
   if (estIS()) { try {
     const y = TODAY.getFullYear(), esp = ["Espace professionnel ↗", "window.open('https://cfspro.impots.gouv.fr','_blank','noopener')"];
     crlAnneeManque().forEach(bi => { const k = "crlan-" + bi.id; if (!fait(k)) add({ key: k, prio: "soon", date: TODAY, t: `${esc(bi.nom)} : construit avant ${y - 15} ?`, d: "Si oui, la SCI paie 2,5 % de ses loyers (contribution sur les revenus locatifs). L'appli le calcule.", acts: [[`Oui, avant ${y - 15}`, `crlAnneeVite('${bi.id}')`, "primary"], ["Autre année", `anneeConstruction('${bi.id}')`]] }); });
+    const vus = new Set(); [crlAnnee(y), crlAnnee(y - 1)].forEach(cc => (cc && cc.locaux || []).forEach(l => { const k = "crlach-" + l.bienId;
+      if (!l.achat && !l.pourquoi && (l.manque || []).length && !vus.has(k) && !fait(k)) { vus.add(k); add({ key: k, prio: "soon", date: TODAY, t: `${esc(l.nom)} : date d'achat ?`, d: `Sans elle, l'appli attend des loyers de ${moisNom(l.manque[0])} à ${moisNom(l.manque[l.manque.length - 1])} ${cc.y} qu'elle n'a pas (contribution sur les loyers à confirmer).`, acts: [["📅 Date d'achat", `dateAchatBien('${l.bienId}')`, "primary"]] }); } }));
     const c = crlAnnee(y), lim = new Date(y, 11, 15), ka = `crlac-${y}`;
     if (c && c.acompte > 0 && TODAY >= addDays(lim, -20) && TODAY <= addDays(lim, 30) && !fait(ka)) add({ key: ka, prio: TODAY > lim ? "urgent" : "soon", date: lim, done: true, t: `Acompte de contribution sur les loyers : ${eur(c.acompte)}`, d: `Avant le ${fd(lim)}, avec le dernier acompte d'impôt (relevé 2571). 2,5 % des loyers ${y - 1} des logements de plus de 15 ans (${eur(c.base0)}).`, acts: [esp.concat("primary"), ["Détail", `docCRL(${y})`]] });
     const c1 = crlAnnee(y - 1), lim1 = new Date(y, 4, 15), ks = `crlso-${y - 1}`, s1 = c1 && (y - 1 > anDepartComptes() ? c1.solde : 0);
@@ -10431,21 +10433,29 @@ function anciennete(bi, y) {
   const src = +(bi && bi.annee) > 1000 ? bi : immeubleDe(bi) || {}, max = +src.annee || 0, min = src.anneeMin === undefined || src.anneeMin === "" ? max : +src.anneeMin;
   return !(max > 1000) ? "inconnu" : max <= y - 16 ? "ancien" : min > y - 16 ? "recent" : "inconnu";
 }
-/* Mois de l'année y où l'appli ne voit pas les loyers du logement : pas de bail noté, ou avant le suivi sans banque qui remonte jusque-là (à partir de la date d'achat si elle est notée) */
+/* Mois de l'année y (à partir de la date d'achat si elle est notée, jusqu'au mois en cours) :
+   manque = un bail noté couvre le mois mais ses loyers ne sont pas dans l'appli (avant le suivi et avant la 1re opération de banque) → compté, "année incomplète" ;
+   sansBail = aucun bail noté ce mois-là → pas de loyer (pas compté), signalé : "s'il était loué, ajoute l'ancien locataire" */
 function moisManquants(bi, y) {
-  const ach = String(bi.dateAchat || "").slice(0, 7), bq = SB && BANQUE && BANQUE.ops && BANQUE.ops.length ? BANQUE.ops.reduce((m, o) => o.date < m ? o.date : m, "9999").slice(0, 7) : "9999", B = S.baux.filter(b => b.bienId === bi.id), M = [];
+  const ach = String(bi.dateAchat || "").slice(0, 7), bq = SB && BANQUE && BANQUE.ops && BANQUE.ops.length ? BANQUE.ops.reduce((m, o) => o.date < m ? o.date : m, "9999").slice(0, 7) : "9999", B = S.baux.filter(b => b.bienId === bi.id), manque = [], sansBail = [];
   for (let k = 1; k <= 12; k++) { const m = `${y}-${String(k).padStart(2, "0")}`; if (ach && m < ach) continue; if (m > mk(TODAY)) break;
-    if (!B.some(b => String(b.dateEntree || "").slice(0, 7) <= m && (!b.dateSortie || b.dateSortie.slice(0, 7) >= m) && (m >= (b.suiviDepuis || String(b.dateEntree || "").slice(0, 7)) || m >= bq))) M.push(m); }
-  return M;
+    const L = B.filter(b => String(b.dateEntree || "").slice(0, 7) <= m && (!b.dateSortie || b.dateSortie.slice(0, 7) >= m));
+    if (!L.length) sansBail.push(m); else if (!L.some(b => m >= (b.suiviDepuis || String(b.dateEntree || "").slice(0, 7)) || m >= bq)) manque.push(m); }
+  return { manque, sansBail };
+}
+function dateAchatBien(bienId) {
+  const bi = bien(bienId); if (!bi) return;
+  modal(`📅 ${esc(bi.nom)} : acheté le ?`, `${fld("Date d'achat (acte notarié)", "dateAchat", bi.dateAchat || "", "date", "full", "required autofocus")}<p class="full note">Avant cette date, les loyers n'étaient pas à la SCI : l'appli ne les attend pas.</p>`,
+    d => { if (!d.dateAchat) { toast("Indique la date."); return false; } bi.dateAchat = d.dateAchat; toast(`✓ ${bi.nom} : acheté le ${fds(d.dateAchat)}`); });
 }
 /* Chaque local loué de l'année : encaissé (loyers + charges), base (loyers seuls), année de construction, concerné ou pas (et pourquoi) */
 function crlLocaux(y) {
   const rec = recettes(y);
   return Object.entries(rec).map(([id, r]) => { const bi = bien(id); if (!bi) return null;
-    const enc = r2((r.loyers || 0) + (r.charges || 0)), base = Math.round(r.loyers || 0), an = anAchevement(bi), st = anciennete(bi, y), manque = moisManquants(bi, y);
+    const enc = r2((r.loyers || 0) + (r.charges || 0)), base = Math.round(r.loyers || 0), an = anAchevement(bi), st = anciennete(bi, y), mm = moisManquants(bi, y), manque = mm.manque;
     /* année incomplète dans l'appli : l'exonération (≤ 1 830 €) n'est pas acquise, comptée à confirmer ; année inconnue : comptée (comme plus de 15 ans), à confirmer */
     const pourquoi = enc <= CRL.seuil && !manque.length ? "seuil" : st === "recent" ? "recent" : "";
-    return { bienId: id, nom: bi.nom, enc, base, an, inconnu: st === "inconnu" && !pourquoi, manque: pourquoi ? [] : manque, pourquoi };
+    return { bienId: id, nom: bi.nom, enc, base, an, inconnu: st === "inconnu" && !pourquoi, manque: pourquoi ? [] : manque, sansBail: mm.sansBail, achat: !!bi.dateAchat, pourquoi };
   }).filter(Boolean).sort((a, b) => a.nom.localeCompare(b.nom));
 }
 function crlAnnee(y) {
@@ -10508,7 +10518,7 @@ function docCRL(y) {
   const c0 = crlAnnee(y); if (!c0) return; const c = { locaux: [], base0: null, ...c0 };
   const motif = l => l.pourquoi === "seuil" ? `exonéré : ${eur(l.enc)} encaissés, pas plus de ${eur(CRL.seuil)}` : l.pourquoi === "recent" ? `exonéré : construit en ${l.an}, moins de 15 ans au 1er janvier ${y}` : (l.inconnu ? "<b>⚠️ année de construction pas sûre : comptée comme plus de 15 ans, à confirmer sur la fiche du logement</b>" : `construit en ${l.an === 1947 ? "avant 1948" : l.an}`) + (l.manque && l.manque.length ? ` · <b>⚠️ ${texteManque(l.manque)} : montant à compléter${l.enc <= CRL.seuil ? ", l'exonération jusqu'à " + eur(CRL.seuil) + " n'est pas sûre" : ""}</b>` : "");
   showDoc(`<h1>Contribution sur les revenus locatifs ${y}</h1><p>${esc(S.sci.nom || "")}${S.sci.siren ? " · SIREN " + esc(S.sci.siren) : ""} · exercice du 01/01/${y} au 31/12/${y}${y >= TODAY.getFullYear() ? " · <b>provisoire</b>" : ""}</p>
-    <table><thead><tr><th>Logement</th><th class="right">Encaissé</th><th class="right">Loyers (base)</th></tr></thead><tbody>${c.locaux.map(l => `<tr><td>${esc(l.nom)}<div class="sub">${motif(l)}</div></td><td class="right">${eur(l.enc)}</td><td class="right">${l.pourquoi ? "—" : eur(l.base)}</td></tr>`).join("")}
+    <table><thead><tr><th>Logement</th><th class="right">Encaissé</th><th class="right">Loyers (base)</th></tr></thead><tbody>${c.locaux.map(l => `<tr><td>${esc(l.nom)}<div class="sub">${motif(l)}</div>${l.sansBail && l.sansBail.length ? `<div class="sub">ℹ️ ${l.sansBail.length} mois sans locataire dans l'appli (${l.sansBail.length === 1 ? moisNom(l.sansBail[0]) : moisNom(l.sansBail[0]) + " à " + moisNom(l.sansBail[l.sansBail.length - 1])}) : s'il était loué, ajoute l'ancien locataire. <button class="small" onclick="fermerDoc();editAncien('${l.bienId}')">+ Ancien locataire</button>${l.achat ? "" : ` <button class="small" onclick="fermerDoc();dateAchatBien('${l.bienId}')">📅 Date d'achat</button>`}</div>` : ""}</td><td class="right">${eur(l.enc)}</td><td class="right">${l.pourquoi ? "—" : eur(l.base)}</td></tr>`).join("")}
     <tr><td><b>Recettes nettes soumises à la contribution (2065, cadre E)</b></td><td></td><td class="right"><b>${eur(c.base)}</b></td></tr></tbody></table>
     <table><tbody><tr><td>Contribution (2,5 %, arrondie à l'euro)</td><td class="right"><b>${eur(c.total)}</b></td></tr><tr><td>Acompte du 15/12/${y} (2,5 % des loyers ${y - 1} soumis${c.base0 === null ? " : pas connus" : ` : ${eur(c.base0)}`} ; pas d'acompte s'il ne dépasse pas ${eur(CRL.acompteMin)})</td><td class="right">${eur(c.acompte)}</td></tr><tr><td>${c.solde >= 0 ? `Solde à payer avant le 15 mai ${y + 1} (relevé de solde 2572, avec l'impôt sur les sociétés)` : "Trop versé, remboursé (relevé de solde 2572)"}</td><td class="right"><b>${eur(Math.abs(c.solde))}</b></td></tr></tbody></table>
     <p class="small">Règles : CGI art. 234 nonies à 234 quindecies ; BOFiP BOI-RFPI-CTRL-20. Base : loyers encaissés dans l'année (les charges remboursées par le locataire n'en font pas partie). Le seuil de ${eur(CRL.seuil)} compte tout ce qui est encaissé pour le local. Comptée dans les charges (impôts et taxes, case 244). Locations soumises à la TVA, à l'État ou à vie : exonérées, pas gérées ici.</p>`, { titre: "CRL " + y, fichier: `CRL-${y}` });
