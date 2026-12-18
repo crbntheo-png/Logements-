@@ -3195,11 +3195,85 @@ function nomPagePiste(h) {
   return { loyers: "Loyers", demarrage: "Démarrage", aide: "Ce que l'appli fait", historique: "Historique", "ajouter-doc": "Ajouter un document", tous: "Tous mes espaces", nouveautes: "Nouveautés", integrations: "Intégrations", bientot: "Prochaines sorties", legal: "Mentions légales" }[h] || "Retour";
 }
 const ongletPiste = () => PISTE.length && PAGES.some(p => p[0] === PISTE[0]) ? PISTE[0] : null;
-window.addEventListener("hashchange", () => { const o = document.getElementById("overlay"); if (!o.hidden) { o.hidden = true; o.innerHTML = ""; } window.scrollTo(0, 0); render(); memoriserPage(); });
+/* ================= Navigation : retour = exactement là où on était =================
+   Chaque étape de l'historique a un numéro (history.state.k). On garde, par étape, la position dans la page et l'état des
+   sous-vues (onglet de la compta, dossier des documents…). Retour / avant : on remet tout ça. Nouvelle page : en haut.
+   Changer d'onglet ou de dossier ajoute une étape : le retour revient à l'onglet d'avant au lieu de quitter la page.
+   Après un rechargement (mise à jour, tirer pour rafraîchir), la position est remise aussi. */
+const VUE_NAV = ["comptaOnglet", "comptaAnnee", "docDossier", "docVue", "docRacine", "loyersMois", "banquePage"];
+const NAV = { pos: {}, k: null, restaurer: null, pop: false, ignorePop: 0, n: 0 };
+try { NAV.pos = JSON.parse(sessionStorage.getItem("nav-pos") || "{}") || {}; } catch (e) { NAV.pos = {}; }
+try { history.scrollRestoration = "manual"; } catch (e) {}
+const vueNav = () => { const v = {}; VUE_NAV.forEach(c => { if (view[c] !== undefined) v[c] = view[c]; }); return v; };
+function appliquerVue(v) { VUE_NAV.forEach(c => { if (v && v[c] !== undefined) view[c] = v[c]; else if (c !== "comptaAnnee" && c !== "loyersMois") delete view[c]; }); }
+const memeVue = (a, b) => VUE_NAV.every(c => String((a || {})[c] ?? "") === String((b || {})[c] ?? ""));
+function navNumero() { // l'étape actuelle a-t-elle un numéro ? sinon on lui en donne un (sans toucher au reste de son état)
+  const st = history.state || {}; if (st.k) return st.k;
+  const k = Date.now().toString(36) + (NAV.n++); try { history.replaceState({ ...st, k }, "", location.href); } catch (e) {} return k;
+}
+function navGarder(y) {
+  if (!NAV.k || location.hash !== NAV.hash) return; const e = NAV.pos[NAV.k] || (NAV.pos[NAV.k] = {}); e.h = location.hash; e.v = vueNav(); if (y !== undefined) e.y = y; e.t = Date.now();
+  clearTimeout(NAV.tw); NAV.tw = setTimeout(() => { const ks = Object.keys(NAV.pos); if (ks.length > 60) ks.sort((a, b) => (NAV.pos[a].t || 0) - (NAV.pos[b].t || 0)).slice(0, ks.length - 60).forEach(k => delete NAV.pos[k]);
+    try { sessionStorage.setItem("nav-pos", JSON.stringify(NAV.pos)); } catch (e) {} }, 250);
+}
+const ouverteNav = () => { const o = document.getElementById("overlay"), fo = document.getElementById("focus"); return (o && !o.hidden) || (fo && !fo.hidden); };
+let NAV_SCROLL = 0;
+addEventListener("scroll", () => { if (NAV_SCROLL || ouverteNav()) return; NAV_SCROLL = requestAnimationFrame(() => { NAV_SCROLL = 0; if (!NAV.restaurer) navGarder(window.scrollY); }); }, { passive: true });
+addEventListener("pagehide", () => { if (!ouverteNav()) navGarder(window.scrollY); try { sessionStorage.setItem("nav-pos", JSON.stringify(NAV.pos)); } catch (e) {} });
+/* Remet la position après l'affichage ; réessaie tant que la page n'est pas assez haute (données qui arrivent), 2 s au plus */
+function navRemettre(y) {
+  NAV.restaurer = { y: +y || 0, fin: Date.now() + 2000 };
+  const essai = () => { const r = NAV.restaurer; if (!r) return; const max = document.documentElement.scrollHeight - innerHeight;
+    window.scrollTo(0, Math.min(r.y, Math.max(0, max)));
+    if (max >= r.y - 2 || Date.now() > r.fin) { NAV.restaurer = null; navGarder(window.scrollY); } else requestAnimationFrame(essai); };
+  requestAnimationFrame(essai);
+}
+/* Retour / avant du navigateur. Une fenêtre ouverte se ferme d'abord (voir plus bas) : on ne touche alors à rien. */
+addEventListener("popstate", e => {
+  if (NAV.ignorePop) { // étape d'une fenêtre fermée à la croix, retirée par l'appli : rien d'autre à faire
+    NAV.ignorePop--; NAV.sautPop = true; setTimeout(() => { NAV.sautPop = false; }, 0);
+    if (ouverteNav()) { try { history.pushState({ fenetre: 1, k: NAV.k }, "", location.href); NAV.fenetre = true; } catch (e) {} } // une autre fenêtre s'est ouverte entre-temps
+    return;
+  }
+  if (NAV.fenetre) { NAV.fenetre = false; return; } // l'étape quittée était une fenêtre : seulement la fermer
+  const st = e.state || {}; if (!st.k) return; // lien vers une nouvelle page (#…) : Chrome envoie aussi popstate, sans état → nouvelle page
+  const p = st.k && NAV.pos[st.k];
+  if (location.hash !== NAV.hash) { NAV.pop = p || true; return; } // la page change : hashchange s'en charge
+  NAV.k = navNumero(); if (p && p.v && !memeVue(p.v, vueNav())) { appliquerVue(p.v); render(); }
+  navRemettre(p ? p.y : 0);
+});
+window.addEventListener("hashchange", () => {
+  const o = document.getElementById("overlay"); if (!o.hidden) { o.hidden = true; o.innerHTML = ""; }
+  const p = NAV.pop, avant = NAV.k; NAV.pop = false; NAV.fenetre = false; NAV.hash = location.hash; NAV.k = navNumero();
+  if (!p && avant && avant !== NAV.k) (NAV.pos[NAV.k] = NAV.pos[NAV.k] || {}).avant = avant;
+  if (p && p !== true && p.v) appliquerVue(p.v);
+  if (!p) window.scrollTo(0, 0);
+  render(); memoriserPage();
+  if (p) navRemettre(p === true ? 0 : p.y); else navGarder(0);
+});
+/* Le lien "← Page d'avant" en haut d'une page : si c'est bien la page d'où l'on vient, faire un vrai retour (position gardée) */
+document.addEventListener("click", e => {
+  const a = e.target.closest && e.target.closest("a.back"); if (!a || e.defaultPrevented || e.metaKey || e.ctrlKey) return;
+  const cur = NAV.pos[NAV.k], prec = cur && cur.avant && NAV.pos[cur.avant];
+  if (prec && prec.h === a.getAttribute("href") && history.state && history.state.k === NAV.k) { e.preventDefault(); history.back(); }
+});
 function render() {
   MEMO = new Map();
   try { render0(); } finally { MEMO = null; }
-  memoriserCache();
+  memoriserCache(); navApresRender();
+}
+/* Après chaque affichage : 1re fois (ouverture, rechargement) → remettre la position de cette étape ; un onglet ou un dossier
+   changé par un geste (pas par retour) → nouvelle étape d'historique, pour que le retour y revienne. */
+function navApresRender() {
+  if (MODE !== "partage" && MODE !== "local") return;
+  if (!NAV.k) { NAV.hash = location.hash; NAV.k = navNumero(); const p = NAV.pos[NAV.k];
+    if (p && p.h === location.hash) { if (p.v && !memeVue(p.v, vueNav())) { appliquerVue(p.v); render(); } navRemettre(p.y); } else navGarder(); return; }
+  if (location.hash !== NAV.hash) return; // la page change : hashchange arrive juste après
+  const p = NAV.pos[NAV.k];
+  if (p && p.h === location.hash && p.v && !memeVue(p.v, vueNav()) && !NAV.restaurer && !ouverteNav()) {
+    const k = Date.now().toString(36) + (NAV.n++); try { history.pushState({ k }, "", location.href); NAV.k = k; } catch (e) {}
+  }
+  navGarder();
 }
 function render0() {
   const app = document.getElementById("app");
@@ -6102,9 +6176,14 @@ function modal(title, body, onSubmit, opts = {}) {
 (function () {
   const o = document.getElementById("overlay"), fo = document.getElementById("focus");
   const ouverte = () => (o && !o.hidden) || (fo && !fo.hidden);
-  const suivre = () => { if (ouverte() && !(history.state && history.state.fenetre)) { try { history.pushState({ fenetre: 1 }, "", location.href); } catch (e) {} } };
+  const suivre = () => {
+    if (ouverte() && !(history.state && history.state.fenetre)) { try { history.pushState({ fenetre: 1, k: NAV.k }, "", location.href); NAV.fenetre = true; } catch (e) {} }
+    // fermée par la croix, "Annuler", "Enregistrer"… : on retire l'étape de la fenêtre, sinon le prochain "retour" ne ferait rien
+    else if (!ouverte() && history.state && history.state.fenetre) setTimeout(() => { if (!ouverte() && history.state && history.state.fenetre) { NAV.ignorePop++; NAV.fenetre = false; history.back(); } }, 0);
+  };
   [o, fo].forEach(el => el && new MutationObserver(suivre).observe(el, { attributes: true, attributeFilter: ["hidden"] }));
   addEventListener("popstate", () => {
+    if (NAV.sautPop) return;
     if (fo && !fo.hidden && typeof fermerPoint === "function") { fermerPoint(); return; }
     if (o && !o.hidden) { if (o.querySelector('.docwrap [onclick="fermerDoc()"]') && typeof fermerDoc === "function") fermerDoc(); else closeOverlay(); }
   });
