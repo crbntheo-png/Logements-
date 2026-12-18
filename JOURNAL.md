@@ -86,6 +86,11 @@ Payant, seulement si les demandes d'intégration le justifient : Bridge/Powens (
 
 ## Historique
 
+### 18/12/2026 (suite) : repasse globale de l'interface (en ligne)
+- Audit sur téléphone (390 / 360 px, sombre) : 0 erreur JS, 0 débordement, CLS 0, render 1-2 ms. 15 points corrigés : relance / quittance (actions en haut, lettre repliée, focus sur la croix), recherche "Rien trouvé" avec boutons, accueil (bouton principal d'abord, ghost bordé), boutons 44 px, "Pourquoi ?" 40 px, détails À faire dépliables, Compta › Banque sans mur de texte, fiche bail (loyers en haut, "↺ Annuler le paiement" / "↺ Annuler" si vieux, "Avis de loyer"), quittances sans doublon, rentabilité → prix d'achat, erreurs Drive / Gmail lisibles (détail via noterErreur, message français de l'appli gardé), tailles / contrastes, espace locataire ("📷 Ajouter une photo", "Envoyer au propriétaire"), "Supprimer" sorti de la barre collante de modal(), "Enregistrer le paiement".
+- Relecteur OK (aucun calcul / donnée / envoi changé ; avant_apres : seulement des libellés sur les fiches bail). test132 (37 OK) + 20 tests existants ; test83 adapté (texte replié exprès).
+- Restes : texte "Envoyer…" au lieu de "Envoyer" après un échec d'envoi (showDoc haut) ; pas vu sur un vrai téléphone ni à l'impression réelle.
+
 ### 18/12/2026 : navigation fluide, retour = là où on était (en ligne)
 - Demande de Théo. Bloc `NAV` dans index.html (avant `render`) : scrollRestoration manuel ; chaque étape d'historique a `history.state.k` ; position + sous-vues (`VUE_NAV`) gardées par étape dans sessionStorage "nav-pos" ; retour / avant les remettent (`navRemettre`, 2 s max, le doigt l'emporte) ; changer d'onglet compta / dossier docs après un vrai geste ajoute une étape (`VUE_ETAPE`, pas mois / année / page banque) ; fenêtre fermée à la croix → son étape est retirée (`ignorePop`, `sautPop`) ; lien `a.back` = vrai retour si c'est la page d'avant ; position remise après rechargement. Chrome envoie popstate sans état pour un simple changement de # : ignoré.
 - Relecteur : 1er passage refusé (boucle au retour quand l'affichage remet un dossier disparu à "") → corrigé (geste < 1,5 s, jamais pendant un retour). OK au 2e passage. test131 (16 OK), test90, test5, test128, test129, test122, test121, test77 ; avant_apres sans différence.
