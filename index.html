@@ -9058,7 +9058,7 @@ function chargerCreditsIA() {
   if (IA.creditsDemandes) return; IA.creditsDemandes = true;
   fnIA({ action: "credits" }).then(c => { IA.credits = c; if (pageCourante() === "docs") render(); }, () => {});
 }
-const plur = (n, mot) => `${n} ${mot}${n > 1 ? "s" : ""}`;
+const plur = (n, mot) => `${n} ${mot}${n > 1 && !/[sxz]$/.test(mot) ? "s" : ""}`; // "mois", "prix" : pas de s en plus
 const resteIA = c => !c ? "" : c.illimite ? "Analyses illimitées pour toi." : `Il te reste ${plur(c.mois_restant, "analyse")} ce mois-ci (${plur(Math.min(c.jour_restant, c.mois_restant), "analyse")} aujourd'hui).`;
 const iaBloquee = c => c && !c.illimite && (c.pause || c.mois_restant <= 0 || c.jour_restant <= 0); // analyses du Drive
 const docsBloques = c => !!(c && !c.illimite && (c.pause || c.docs_restants <= 0)); // lectures de papiers : un quota à part
