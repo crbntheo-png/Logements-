@@ -4569,7 +4569,7 @@ function reponseMois(id, oui) {
   const b = bail(id), e = echeanceAConfirmer(b); if (!b || !e) return;
   if (oui) confettis();
   avecAnnuler(() => { b.suiviDepuis = e.m; delete b.moisAConfirmer;
-    if (oui && e.reste > 0) S.paiements.push({ id: uid(), bailId: id, mois: e.m, montant: e.reste, date: iso(TODAY), mode: "virement" });
+    if (oui && e.reste > 0) S.paiements.push({ id: uid(), bailId: id, mois: e.m, montant: e.reste, date: iso(e.dueDate && e.dueDate < TODAY ? e.dueDate : TODAY), mode: "virement" }); // daté à l'échéance : la lecture de la banque le reconnaît (12 jours près)
     save(); render(); toast(oui ? `${eur(e.reste)} reçus · quittance prête` : `Noté : loyer ${deM(e.m)} attendu`); });
 }
 function actionsEcheance(e) {
@@ -6176,7 +6176,7 @@ function pageReglages() {
   const lib = (sciTxt, persoTxt) => `<span class="pour-sci">${sciTxt}</span><span class="pour-perso">${persoTxt}</span>`;
   const sci = rubrique("sci", "🏛️", estPerso() ? "Tes infos" : "La SCI", `${esc(s.nom || "À remplir")} · ${estPerso() ? "nom, adresse, IBAN, Drive" : "adresse, IBAN, associés, Drive"}`, `  <form class="f ${estPerso() ? "perso" : ""}" id="fSci" onsubmit="event.preventDefault();saveSci(this)">
     ${sel("Tu loues", "forme", s.forme || "sci", [["sci", "Avec une SCI"], ["perso", "En nom propre (particulier)"]], "full", `onchange="this.form.classList.toggle('perso',this.value==='perso')"`)}
-    ${fld(lib("Nom de la SCI", "Nom de l'espace (ex : Mes locations)"), "nom", s.nom)}${fld("N° SIREN", "siren", s.siren, "text", "sci-seul")}
+    ${fld(lib("Nom de la SCI", "Ton prénom et nom (écrit sur les quittances)"), "nom", s.nom)}${fld("N° SIREN", "siren", s.siren, "text", "sci-seul")}
     ${fld(lib("Adresse du siège", "Ton adresse"), "siege", s.siege, "text", "full")}
     ${fld(lib("Gérant (signe les documents)", "Ton nom (signe les documents)"), "gerant", s.gerant)}${fld("Ville de signature (\"Fait à…\")", "ville", s.ville)}
     ${fld("Téléphone", "telephone", s.telephone)}${fld(lib("E-mail de la SCI (reçoit une copie de chaque envoi)", "Ton e-mail (reçoit une copie de chaque envoi)"), "email", s.email, "email")}

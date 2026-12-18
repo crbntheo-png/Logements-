@@ -39,6 +39,7 @@ let KO = 0; const ok = (n, v) => { console.log((v ? '  ✓ ' : '  ✗ ') + n); i
     await p.fill('#mform input[name=nom]', 'Jean Dupont'); await p.fill('#mform input[name=loyerHC]', '500'); await p.fill('#mform input[name=dateEntree]', '2026-01-01');
     await p.screenshot({ path: OUT + '/3b-form.png' });
     await p.evaluate(() => document.getElementById('mform').requestSubmit()); await p.waitForTimeout(1200);
+    await p.evaluate(() => { if (!document.getElementById('overlay').hidden) closeOverlay(); }); await p.waitForTimeout(200); // question "déjà payé ?"
     console.log('   (hash après ajout :', await p.evaluate(() => location.hash + ' baux=' + S.baux.length + ' overlay=' + !document.getElementById('overlay').hidden + ' toast=' + ((document.getElementById('toast') || {}).textContent || '')), ')');
     ok('locataire créé, on reste sur le démarrage', await p.evaluate(() => S.baux.length === 1 && location.hash === '#demarrage'));
     await p.screenshot({ path: OUT + '/4-fin.png', fullPage: true });

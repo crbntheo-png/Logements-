@@ -44,9 +44,10 @@ const page = c => `<html><body style="font:14px Arial;padding:30px">${c}</body><
     // Locataire déjà en place (bail de 2024)
     await p.evaluate(() => editBail(null, S.biens[0].id)); await p.waitForTimeout(400);
     const defaut = await p.evaluate(() => document.querySelector('#mform input[name=suiviDepuis]').value);
-    ok('"Suivre les loyers à partir de" : le prochain loyer attendu', defaut === await p.evaluate(() => TODAY.getDate() > 5 ? addM(CUR, 1) : CUR));
+    ok('"Suivre les loyers à partir de" : le mois en cours (la question "déjà payé ?" vient après)', defaut === await p.evaluate(() => CUR));
     await p.fill('#mform input[name=nom]', 'Jeanne Roux'); await p.fill('#mform input[name=loyerHC]', '700'); await p.fill('#mform input[name=dateEntree]', '2024-03-01');
     await p.evaluate(() => document.getElementById('mform').requestSubmit()); await p.waitForTimeout(1200);
+    await p.evaluate(() => { if (!document.getElementById('overlay').hidden) closeOverlay(); }); await p.waitForTimeout(200); // question "déjà payé ?"
     ok('locataire créé, on reste sur le démarrage', await p.evaluate(() => S.baux.length === 1 && location.hash === '#demarrage'));
     await p.screenshot({ path: OUT + '/2-demarrage-fin.png', fullPage: true });
     ok('fin : logement et locataire cochés (faits à la main), la suite est une autre étape', await p.evaluate(() => [...document.querySelectorAll('.dem-e.ok')].filter(x => /Tes logements|Tes locataires/.test(x.innerText)).length === 2 && !!document.querySelector('.dem-e.cur') && !/Tes logements|Tes locataires/.test(document.querySelector('.dem-e.cur').innerText)));
@@ -57,7 +58,8 @@ const page = c => `<html><body style="font:14px Arial;padding:30px">${c}</body><
     await p.evaluate(() => { editBail(null, S.biens[0].id); }); await p.waitForTimeout(300);
     await p.fill('#mform input[name=nom]', 'Paul Neuf'); await p.fill('#mform input[name=loyerHC]', '500'); await p.fill('#mform input[name=dateEntree]', await p.evaluate(() => CUR + '-02'));
     await p.evaluate(() => document.getElementById('mform').requestSubmit()); await p.waitForTimeout(800);
-    ok('entrée ce mois-ci : suivi dès ce mois (prorata compté)', await p.evaluate(() => S.baux.find(x => x.nom === 'Paul Neuf').suiviDepuis === CUR));
+    ok('entrée ce mois-ci : ce mois suivi, ou demandé ("déjà payé ?") s\'il est déjà dû', await p.evaluate(() => { const x = S.baux.find(x => x.nom === 'Paul Neuf'); return x.suiviDepuis === CUR || x.moisAConfirmer === CUR; }));
+    await p.evaluate(() => { if (!document.getElementById('overlay').hidden) closeOverlay(); });
     await p.evaluate(() => { S.baux = S.baux.filter(x => x.nom !== 'Paul Neuf'); save(); });
     // Documents : bouton d'ajout, pas d'"Actualiser" sans Drive, bon onglet sur la page d'ajout
     await p.evaluate(() => { location.hash = 'docs'; render(); }); await p.waitForTimeout(500);
