@@ -25,7 +25,7 @@ function lire(f) {
   }
   let p = await page(2027, 3, 20);
   await p.evaluate(() => { S = blank(); S.sci = Object.assign(S.sci, { forme: 'sci', regime: 'IS', nom: 'SCI Les Comptes', siren: '123 456 789', associes: [{ nom: 'Camille', parts: 60 }, { nom: 'Dominique', parts: 40 }] });
-    S.biens = [{ id: 'b1', nom: 'Appart 1', adresse: '1 rue Test', cp: '75001', ville: 'Paris' }];
+    S.biens = [{ id: 'b1', nom: 'Appart 1', adresse: '1 rue Test', cp: '75001', ville: 'Paris', annee: 2015 }]; // construit en 2015 : pas de contribution sur les loyers (test136)
     S.baux = [{ id: 'l1', nom: 'Locataire Un', bienId: 'b1', loyerHC: 1000, charges: 50, dateEntree: '2025-01-01', suiviDepuis: '2026-01', jourPaiement: 5, depot: 1000, typeBail: 'vide' }];
     for (let m = 1; m <= 11; m++) { const mm = String(m).padStart(2, '0'); S.paiements.push({ id: 'p' + m, bailId: 'l1', mois: '2026-' + mm, montant: 1050, date: '2026-' + mm + '-05', mode: 'virement' }); }
     S.paiements.push({ id: 'p12', bailId: 'l1', mois: '2026-12', montant: 1050, date: '2027-01-06', mode: 'virement' }, { id: 'p13', bailId: 'l1', mois: '2027-01', montant: 1050, date: '2026-12-28', mode: 'virement' });
@@ -115,7 +115,7 @@ function lire(f) {
   // ---------- 5 bis. Deux prêts de 48 000 € débloqués à la banque (entrées "DEBLOCAGE PRET" pas classées), achat payé 130 000 € ----------
   p = await page(2026, 12, 11);
   r = await p.evaluate(() => { S = blank(); S.sci = Object.assign(S.sci, { forme: 'sci', regime: 'IS', nom: 'SCI Prêts', siren: '987654321' });
-    S.biens = [{ id: 'b1', nom: 'Maison' }]; S.depenses = [{ id: 'ach', date: '2026-10-22', montant: 130000, categorie: 'Achat du bien / frais d\'acquisition', bienId: 'b1', libelle: 'Notaire' }];
+    S.biens = [{ id: 'b1', nom: 'Maison', annee: 2015 }]; S.depenses = [{ id: 'ach', date: '2026-10-22', montant: 130000, categorie: 'Achat du bien / frais d\'acquisition', bienId: 'b1', libelle: 'Notaire' }];
     S.prets = [1, 2].map(i => ({ id: 'pr' + i, banque: 'CA', bienId: 'b1', montant: 48000, taux: 3, duree: 240, premiere: '2026-11-21', assurance: 0, differe: 0, differeType: 'partiel' }));
     const lit = () => { MEMO = null; const L = contenuFEC(2026).texte.split('\r\n').slice(1).map(l => l.split('\t')), s = c => Math.round(L.filter(x => x[4] === c && !/^PRET/.test(x[8])).reduce((t, x) => t + +x[11].replace(',', '.') - +x[12].replace(',', '.'), 0) * 100) / 100; return { b213: s('213'), b512: s('512'), b164: s('164'), direct: L.filter(x => /versé directement/.test(x[10])).length / 2 }; };
     const sans = lit();
