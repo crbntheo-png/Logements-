@@ -86,6 +86,11 @@ Payant, seulement si les demandes d'intégration le justifient : Bridge/Powens (
 
 ## Historique
 
+### 18/12/2026 : navigation fluide, retour = là où on était (en ligne)
+- Demande de Théo. Bloc `NAV` dans index.html (avant `render`) : scrollRestoration manuel ; chaque étape d'historique a `history.state.k` ; position + sous-vues (`VUE_NAV`) gardées par étape dans sessionStorage "nav-pos" ; retour / avant les remettent (`navRemettre`, 2 s max, le doigt l'emporte) ; changer d'onglet compta / dossier docs après un vrai geste ajoute une étape (`VUE_ETAPE`, pas mois / année / page banque) ; fenêtre fermée à la croix → son étape est retirée (`ignorePop`, `sautPop`) ; lien `a.back` = vrai retour si c'est la page d'avant ; position remise après rechargement. Chrome envoie popstate sans état pour un simple changement de # : ignoré.
+- Relecteur : 1er passage refusé (boucle au retour quand l'affichage remet un dossier disparu à "") → corrigé (geste < 1,5 s, jamais pendant un retour). OK au 2e passage. test131 (16 OK), test90, test5, test128, test129, test122, test121, test77 ; avant_apres sans différence.
+- Restes : fenêtre fermée puis changement de page dans la même seconde → un retour mort (déjà le cas avant) ; dossier disparu → un retour semble ne rien faire. Pas testé sur un vrai iPhone Safari.
+
 ### 17/12/2026 (suite) : détection automatique VMC / cheminée / chauffage (en ligne)
 - Demande de Théo : ne plus cocher à la main. Expert loyers : `equipDepuisTexte` / `detecterEquipements` lisent le texte PDF (sans IA) des papiers rangés sur le logement (DPE / audit, synthèse, état des lieux, bail), 15 s après la lecture du Drive, 8 papiers max par passage, jamais relus ; `saveAuto()` ; seulement les champs jamais touchés à la main (`equipMain`) ; message "🔎 Trouvé dans …" avec Voir / Annuler. Partie travaux / recommandations ignorée (`sansTravaux`), ventilation naturelle, hors service / condamnée / non fonctionnel, chauffage collectif vs "(système individuel)".
 - 3 passages de relecture (faux positifs, erreurs passagères notées "x", chaudière individuelle en immeuble) : OK. test130 (27 OK), test129, test128, test5 ; avant_apres sans différence (ne lit pas le Drive).
