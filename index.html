@@ -3206,7 +3206,8 @@ try { NAV.pos = JSON.parse(sessionStorage.getItem("nav-pos") || "{}") || {}; } c
 try { history.scrollRestoration = "manual"; } catch (e) {}
 const vueNav = () => { const v = {}; VUE_NAV.forEach(c => { if (view[c] !== undefined) v[c] = view[c]; }); return v; };
 function appliquerVue(v) { VUE_NAV.forEach(c => { if (v && v[c] !== undefined) view[c] = v[c]; else if (c !== "comptaAnnee" && c !== "loyersMois") delete view[c]; }); }
-const memeVue = (a, b) => VUE_NAV.every(c => String((a || {})[c] ?? "") === String((b || {})[c] ?? ""));
+const VUE_ETAPE = ["comptaOnglet", "docDossier", "docVue", "docRacine"]; // seuls ces changements ajoutent une étape (pas mois, année, page de la banque)
+const memeVue = (a, b, L = VUE_NAV) => L.every(c => String((a || {})[c] ?? "") === String((b || {})[c] ?? ""));
 function navNumero() { // l'étape actuelle a-t-elle un numéro ? sinon on lui en donne un (sans toucher au reste de son état)
   const st = history.state || {}; if (st.k) return st.k;
   const k = Date.now().toString(36) + (NAV.n++); try { history.replaceState({ ...st, k }, "", location.href); } catch (e) {} return k;
@@ -3218,6 +3219,8 @@ function navGarder(y) {
 }
 const ouverteNav = () => { const o = document.getElementById("overlay"), fo = document.getElementById("focus"); return (o && !o.hidden) || (fo && !fo.hidden); };
 let NAV_SCROLL = 0;
+["click", "keydown", "change"].forEach(ev => addEventListener(ev, () => { NAV.geste = Date.now(); }, true)); // un vrai geste de l'utilisateur
+["touchstart", "wheel"].forEach(ev => addEventListener(ev, () => { if (NAV.restaurer) { NAV.restaurer = null; navGarder(window.scrollY); } }, { passive: true })); // le doigt gagne toujours
 addEventListener("scroll", () => { if (NAV_SCROLL || ouverteNav()) return; NAV_SCROLL = requestAnimationFrame(() => { NAV_SCROLL = 0; if (!NAV.restaurer) navGarder(window.scrollY); }); }, { passive: true });
 addEventListener("pagehide", () => { if (!ouverteNav()) navGarder(window.scrollY); try { sessionStorage.setItem("nav-pos", JSON.stringify(NAV.pos)); } catch (e) {} });
 /* Remet la position après l'affichage ; réessaie tant que la page n'est pas assez haute (données qui arrivent), 2 s au plus */
@@ -3239,7 +3242,7 @@ addEventListener("popstate", e => {
   const st = e.state || {}; if (!st.k) return; // lien vers une nouvelle page (#…) : Chrome envoie aussi popstate, sans état → nouvelle page
   const p = st.k && NAV.pos[st.k];
   if (location.hash !== NAV.hash) { NAV.pop = p || true; return; } // la page change : hashchange s'en charge
-  NAV.k = navNumero(); if (p && p.v && !memeVue(p.v, vueNav())) { appliquerVue(p.v); render(); }
+  NAV.k = navNumero(); if (p && p.v && !memeVue(p.v, vueNav())) { appliquerVue(p.v); NAV.enPop = true; try { render(); } finally { NAV.enPop = false; } }
   navRemettre(p ? p.y : 0);
 });
 window.addEventListener("hashchange", () => {
@@ -3248,7 +3251,7 @@ window.addEventListener("hashchange", () => {
   if (!p && avant && avant !== NAV.k) (NAV.pos[NAV.k] = NAV.pos[NAV.k] || {}).avant = avant;
   if (p && p !== true && p.v) appliquerVue(p.v);
   if (!p) window.scrollTo(0, 0);
-  render(); memoriserPage();
+  NAV.enPop = true; try { render(); } finally { NAV.enPop = false; } memoriserPage();
   if (p) navRemettre(p === true ? 0 : p.y); else navGarder(0);
 });
 /* Le lien "← Page d'avant" en haut d'une page : si c'est bien la page d'où l'on vient, faire un vrai retour (position gardée) */
@@ -3267,10 +3270,11 @@ function render() {
 function navApresRender() {
   if (MODE !== "partage" && MODE !== "local") return;
   if (!NAV.k) { NAV.hash = location.hash; NAV.k = navNumero(); const p = NAV.pos[NAV.k];
-    if (p && p.h === location.hash) { if (p.v && !memeVue(p.v, vueNav())) { appliquerVue(p.v); render(); } navRemettre(p.y); } else navGarder(); return; }
+    if (p && p.h === location.hash) { if (p.v && !memeVue(p.v, vueNav())) { appliquerVue(p.v); NAV.enPop = true; try { render(); } finally { NAV.enPop = false; } } navRemettre(p.y); } else navGarder(); return; }
   if (location.hash !== NAV.hash) return; // la page change : hashchange arrive juste après
   const p = NAV.pos[NAV.k];
-  if (p && p.h === location.hash && p.v && !memeVue(p.v, vueNav()) && !NAV.restaurer && !ouverteNav()) {
+  // une étape seulement après un vrai geste (moins de 1,5 s), jamais pendant un retour, une remise en place ou un affichage dû aux données
+  if (p && p.h === location.hash && p.v && !memeVue(p.v, vueNav(), VUE_ETAPE) && !NAV.restaurer && !NAV.enPop && !ouverteNav() && Date.now() - (NAV.geste || 0) < 1500) {
     const k = Date.now().toString(36) + (NAV.n++); try { history.pushState({ k }, "", location.href); NAV.k = k; } catch (e) {}
   }
   navGarder();
