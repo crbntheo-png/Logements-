@@ -33,9 +33,9 @@ const page = c => `<html><body style="font:14px Arial;padding:30px">${c}</body><
     ok('"En mon nom" retenu, la question disparaît', await p.evaluate(() => S.sci.forme === 'perso' && !document.querySelector('.forme-q')));
     // Démarrage sans Drive
     await p.evaluate(() => { location.hash = 'demarrage'; render(); }); await p.waitForTimeout(500);
-    await p.click('.dem-e.cur button:has-text("Je n\'utilise pas Drive")'); await p.waitForTimeout(400);
-    ok('sans Drive : étape "Tes logements" (pas "L\'IA trouve…"), Drive marqué passé ↪', await p.evaluate(() => /Tes logements/.test(document.querySelector('.dem-e.cur').innerText) && !/L'IA trouve/.test(document.body.innerText) && document.querySelector('.dem-e.passee .num').textContent === '↪'));
-    await p.click('.dem-e.cur button:has-text("Ajouter un logement")'); await p.waitForTimeout(400);
+    await p.click('.dem-drive button:has-text("Je n\'utilise pas Drive")'); await p.waitForTimeout(400);
+    ok('sans Drive : la carte Drive disparaît (reprise possible), "Tes logements" reste une étape', await p.evaluate(() => !document.querySelector('.dem-drive') && /Utiliser mon Google Drive finalement/.test(document.body.innerText) && [...document.querySelectorAll('.dem-e')].some(x => /Tes logements/.test(x.innerText))));
+    await p.click('.dem-e button:has-text("Ajouter un logement")'); await p.waitForTimeout(400);
     await p.fill('#mform input[name=adresse]', '147 avenue du Maréchal de Lattre de Tassigny'); await p.fill('#mform input[name=cp]', '69003'); await p.fill('#mform input[name=ville]', '');
     await p.evaluate(() => document.getElementById('mform').requestSubmit()); await p.waitForTimeout(1200);
     const nom = await p.evaluate(() => S.biens[0] && S.biens[0].nom);
@@ -49,7 +49,7 @@ const page = c => `<html><body style="font:14px Arial;padding:30px">${c}</body><
     await p.evaluate(() => document.getElementById('mform').requestSubmit()); await p.waitForTimeout(1200);
     ok('locataire créé, on reste sur le démarrage', await p.evaluate(() => S.baux.length === 1 && location.hash === '#demarrage'));
     await p.screenshot({ path: OUT + '/2-demarrage-fin.png', fullPage: true });
-    ok('fin : "C\'est en place" (une étape passée), pas "C\'est prêt", fiches "–" (pas de papier)', await p.evaluate(() => /C'est en place/.test(document.body.innerText) && !/C'est prêt/.test(document.body.innerText) && /Étape passée/.test(document.body.innerText) && [...document.querySelectorAll('.dem-e')].map(x => x.className.replace('dem-e', '').trim()).join(',') === 'passee,ok,ok,passee'));
+    ok('fin : logement et locataire cochés (faits à la main), la suite est une autre étape', await p.evaluate(() => [...document.querySelectorAll('.dem-e.ok')].filter(x => /Tes logements|Tes locataires/.test(x.innerText)).length === 2 && !!document.querySelector('.dem-e.cur') && !/Tes logements|Tes locataires/.test(document.querySelector('.dem-e.cur').innerText)));
     await p.evaluate(() => { location.hash = 'locataires'; render(); }); await p.waitForTimeout(500);
     ok('accueil : la locataire n\'est pas "Impayé"', await p.evaluate(() => /Jeanne/.test(document.body.innerText) && !/Impayé/.test(document.body.innerText)));
     ok('pas de "Régulariser les charges 2025" (suivi commencé en 2026)', await p.evaluate(() => !taches().some(t => /^regul-/.test(t.key))));

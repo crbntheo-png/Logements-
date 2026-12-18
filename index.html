@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover, interactive-widget=resizes-content">
-<title>Gestion SCI</title>
+<title>Gestion locative</title>
 <meta name="claude:viewport-fit-sides" content="cover">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
@@ -73,6 +73,9 @@ header.top { position: sticky; top: env(safe-area-inset-top, 0px); z-index: 30; 
 .logo .ic { width: 19px; height: 19px; }
 .brand-t { display: flex; flex-direction: column; min-width: 0; line-height: 1.15; }
 .brand-t b { font-weight: 800; font-size: 1rem; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; letter-spacing: -.01em; }
+.f .pour-perso, .f.perso .pour-sci, .f.perso .sci-seul { display: none; } .f.perso .pour-perso { display: inline; }
+.install-pli { margin-top: 16px; padding-top: 10px; border-top: 1px solid var(--line); text-align: left; } .install-pli > summary { font-weight: 600; color: var(--ink-2); }
+#brandName.long { font-size: .84rem; line-height: 1.08; white-space: normal; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow-wrap: anywhere; }
 .brand-t small { color: var(--muted); font-size: .72rem; font-weight: 600; display: flex; align-items: center; gap: 5px; }
 small.trouve { color: var(--muted); font-weight: 400; font-size: .78rem; }
 .brand-t small i { width: 7px; height: 7px; border-radius: 50%; background: var(--ok); display: inline-block; }
@@ -436,10 +439,11 @@ ol.dem { list-style: none; padding: 0; margin: 14px 0; display: grid; gap: 10px;
 .dem-e.ok .num { background: var(--ok-soft); color: var(--ok); } .dem-e.ok .tx > b { color: var(--muted); }
 .dem-e.passee .num { background: var(--surface-2); color: var(--muted); } .dem-e.passee .tx > b { color: var(--muted); } .dem-e .tx > button { margin-top: 6px; }
 .dem-e.cur { outline: 2px solid var(--accent); } .dem-e.cur .num { background: var(--accent); color: var(--accent-ink); }
-.dem-e:not(.ok):not(.cur) { opacity: .6; }
+.dem-e:not(.ok):not(.cur) { opacity: .85; } .dem-drive h2 { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; font-size: 1.05rem; } .dem-drive.ok p { margin: 0; }
 .dem-e .tx { flex: 1; display: grid; gap: 3px; min-width: 0; } .dem-e .tx > small { color: var(--ink-2); font-size: .82rem; }
 .dem-c { margin-top: 10px; display: grid; gap: 8px; } .dem-c .ia-card { box-shadow: none; padding: 0; border: 0; }
-.dem-recap { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 8px; text-align: center; }
+.partage-aide .adresse-seule { display: block; padding: 10px 12px; background: var(--surface-2); border-radius: 10px; font-size: .8rem; overflow-wrap: anywhere; margin: 6px 0 8px; } .partage-aide .plein { width: 100%; } .etapes-courtes { padding-left: 22px; display: grid; gap: 6px; margin: 12px 0; }
+.dem-recap { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 8px; text-align: center; }
 .dem-recap b { display: block; font-size: 1.3rem; } .dem-recap span { font-size: .75rem; color: var(--ink-2); }
 @media (max-width: 420px) { .dem-recap { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
 .doc-tuile .t-manque { color: var(--warn); font-weight: 650; } .doc-tuile .t-ok { color: var(--ok); font-weight: 650; }
@@ -499,7 +503,7 @@ details.plus-infos[open] > summary { border-bottom: 1px solid var(--line); }
 button.suite, button.dpe-chip { text-align: left !important; justify-content: flex-start !important; } /* le téléphone centre les boutons par défaut */
 .suite-ico { width: 40px; height: 40px; border-radius: 12px; display: grid; place-items: center; background: var(--surface); box-shadow: var(--sh-1); font-size: 1.2rem; flex: none; }
 .bienvenue { display: grid; gap: 10px; }
-.forme-choix button { flex: 1; min-width: 140px; }
+.forme-choix button { flex: 1; min-width: 140px; min-height: 52px; font-weight: 700; border: 2px solid var(--accent); background: var(--surface); color: var(--ink); }
 .bienvenue h2 { margin: 0; }
 .bienvenue > p { margin: 0; }
 .a-completer .barre { margin: 6px 0 4px; }
@@ -909,7 +913,7 @@ input.code { font-size: 1.6rem; letter-spacing: .4em; text-align: center; font-w
 <body>
 <header class="top">
   <div class="top-inner">
-    <a class="brand" href="#locataires" aria-label="Accueil"><span class="logo" aria-hidden="true">🏠</span><span class="brand-t"><b id="brandName">Gestion SCI</b><small id="brandSub"></small></span></a>
+    <a class="brand" href="#locataires" aria-label="Accueil"><span class="logo" aria-hidden="true">🏠</span><span class="brand-t"><b id="brandName">Gestion locative</b><small id="brandSub"></small></span></a>
     <nav class="tabs" id="nav" aria-label="Navigation"></nav>
     <div class="top-acts"><button class="search-btn" onclick="ouvrirRecherche()" aria-label="Rechercher">🔎 Rechercher…<kbd>/</kbd></button><button class="icon-btn only-m" onclick="ouvrirRecherche()" aria-label="Rechercher">🔎</button><button class="icon-btn only-m" onclick="ajoutRapide()" aria-label="Ajouter">➕</button><button class="primary small only-d" onclick="ajoutRapide()">➕ Ajouter</button><a class="icon-btn" href="#reglages" aria-label="Réglages">⚙️</a></div>
   </div>
@@ -1936,7 +1940,8 @@ function pageConnexion() {
       <form onsubmit="event.preventDefault();verifierCode(this)"><label class="fl">Code reçu par e-mail<input id="auth_code" name="code" inputmode="numeric" autocomplete="one-time-code" pattern="[0-9]{6}" maxlength="6" required placeholder="123456" class="code"></label>
       <button class="primary big" id="auth_btn">Se connecter</button></form>
       <button class="ghost" onclick="CONNEXION.etape='email';render()">Changer d'adresse</button>`}
-  </div>${!estInstallee() && (estIOS() || estAndroid()) && e.etape === "email" ? `<div class="auth-card install-tuto"><h2>📲 D'abord, installe l'appli</h2><p class="note">Fais-le avant de te connecter${estIOS() ? " : sur iPhone, l'appli installée ne garde pas la connexion faite dans Safari" : ""}.</p>${estIOS() ? tutoIphone() : tutoAndroid()}</div>` : ""}</div>`;
+    ${!estInstallee() && (estIOS() || estAndroid()) && e.etape === "email" ? `<details class="pli-mini install-pli"><summary>📲 Tu l'utiliseras souvent ? Installe-la d'abord</summary><p class="note">${estIOS() ? "Sinon il faudra te reconnecter dans l'appli installée (l'iPhone ne garde pas la connexion faite dans Safari)." : "Une icône sur ton écran d'accueil, comme une vraie appli."}</p>${estIOS() ? tutoIphone() : tutoAndroid()}</details>` : ""}
+  </div></div>`;
 }
 /* Connexion avec Google (jeton d'identité vérifié par Supabase) : aucun e-mail n'est envoyé */
 const GOOGLE_CLIENT_ID = "502656965437-j06kbn3e5lrim4db8n7kbbo2lghbl9qh.apps.googleusercontent.com";
@@ -1978,10 +1983,10 @@ function pageNouvelEspace() {
   return `<div class="auth"><div class="auth-card">
     <span class="logo big" aria-hidden="true">🏠</span>
     <h1>${ESPACES.length ? "Nouvel espace" : "Bienvenue"}</h1>
-    <p>Un espace regroupe tes biens, tes locataires et ta compta. Tu peux y inviter tes associés.</p>
+    <p>Un espace regroupe tes biens, tes locataires et ta compta. Tu peux y inviter qui tu veux (associé, proche, comptable).</p>
     <form onsubmit="event.preventDefault();creerEspace(this)"><label class="fl">Nom de l'espace<input id="esp_nom" name="nom" required maxlength="120" placeholder="Ma SCI, Mes appartements…"></label>
     <button class="primary big" id="esp_btn">Créer mon espace</button></form>
-    ${ESPACES.length ? `<button class="ghost" onclick="ouvrirEspace(ESPACE || ESPACES[0].id)">Annuler</button>` : `<p class="note">Un associé t'a invité ? Demande-lui de t'ajouter avec l'adresse <b>${esc(SB_USER && SB_USER.email || "")}</b>, puis <a href="#" onclick="event.preventDefault();apresConnexion(SB_USER)">actualise</a>.</p>`}
+    ${ESPACES.length ? `<button class="ghost" onclick="ouvrirEspace(ESPACE || ESPACES[0].id)">Annuler</button>` : `<p class="note">Quelqu'un t'a invité ? Demande-lui de t'ajouter avec l'adresse <b>${esc(SB_USER && SB_USER.email || "")}</b>, puis <a href="#" onclick="event.preventDefault();apresConnexion(SB_USER)">actualise</a>.</p>`}
     <button class="ghost" onclick="seDeconnecter()">Se déconnecter</button>
   </div></div>`;
 }
@@ -2045,7 +2050,7 @@ function sectionMembres() {
   setTimeout(chargerMembres, 0);
   return `<section class="card"><h2>👤 Membres de l'espace</h2>
     <p class="note">Chaque membre voit tout cet espace sur son propre téléphone. "Peut modifier" : comme toi. "Lecture seule" : il regarde les chiffres et les documents, sans rien changer ni envoyer (parfait pour un associé ou le comptable). Pour inviter : entre une ou plusieurs adresses e-mail, puis envoie le message que l'appli prépare.</p>
-    ${estProprio() ? `<p class="note">🔒 Les <b>crédits IA</b> (analyse du Drive, lecture des baux) sont à toi : tes associés ne peuvent pas les utiliser.</p>` : ""}
+    ${estProprio() ? `<p class="note">🔒 Les <b>crédits IA</b> (analyse du Drive, lecture des baux) sont à toi : les autres membres ne peuvent pas les utiliser.</p>` : ""}
     <div id="membres">${listeMembres()}</div>
     <form class="row" style="margin-top:12px" onsubmit="event.preventDefault();inviter(this)"><input name="email" id="inv_email" type="text" inputmode="email" autocomplete="off" required placeholder="email@exemple.fr (plusieurs : séparés par une virgule)" aria-label="E-mail des personnes à inviter" style="flex:1;min-width:200px"><select name="role" aria-label="Ce qu'elle peut faire" style="flex:1;min-width:160px"><option value="membre">Peut modifier</option><option value="lecteur">Lecture seule (associé, comptable)</option></select><button class="primary">Inviter</button></form>
     <div class="row" style="margin-top:12px"><button class="small" onclick="partagerLien()">📤 Partager le lien de l'appli</button><button class="small ghost" onclick="choisirEspace()">Mes espaces</button></div>
@@ -2077,7 +2082,7 @@ function sectionGmail() {
   const ancien = GMAIL ? `<p class="drive-avant">⚠️ Ton Gmail est branché avec un <b>mot de passe d'application</b> : il donne accès à toute ta boîte mail. Passe à la connexion Google ci-dessous (envoi seulement), puis supprime ce mot de passe sur <a href="https://myaccount.google.com/apppasswords" target="_blank" rel="noopener">la page "Mots de passe des applications"</a> (touche la corbeille à côté de "Gestion SCI").</p>` : `<p class="note">Branche ton Gmail pour envoyer quittances, relances et documents d'ici, depuis ta vraie adresse. Sans Gmail, l'appli n'envoie aucun e-mail : tu partages les PDF toi-même (WhatsApp, ta messagerie…).</p>`;
   return `<section class="card install-tuto"><h2>✉️ Envoyer depuis ton adresse Gmail</h2>${ancien}${sur}
     <p class="note">Tant que l'appli n'est pas vérifiée par Google, un écran "Google n'a pas validé cette application" peut s'afficher : touche <b>Paramètres avancés</b>, puis <b>Accéder à l'appli</b>.</p>
-    <div class="row"><button class="primary" id="gm_btn" onclick="connecterGmail()">Continuer avec Google</button>${GMAIL ? `<button class="small ghost" onclick="debrancherGmail()">Débrancher</button>` : ""}</div></section>`;
+    <div class="row"><button class="primary" id="gm_btn" onclick="connecterGmail()">Continuer avec Google</button>${GMAIL ? `<button class="small ghost" onclick="debrancherGmail()">Débrancher</button>` : `<button class="small ghost" onclick="gmailPasOuvert()">Google bloque ?</button>`}</div></section>`;
 }
 let GMCFG = null;
 async function connecterGmail() {
@@ -2090,7 +2095,7 @@ async function connecterGmail() {
   } catch (e) { fin(); toast(e.message || "Google n'a pas pu s'ouvrir."); return; }
   const cl = google.accounts.oauth2.initCodeClient({ client_id: GMCFG.client_id, scope: GMCFG.scope, ux_mode: "popup", select_account: true, include_granted_scopes: false, prompt: "consent",
     callback: async r => {
-      if (!r || !r.code) { fin(); if (r && r.error) erreurGmail("Google a arrêté la connexion (" + r.error + ")."); else toast("Connexion annulée."); return; }
+      if (!r || !r.code) { fin(); if (r && r.error === "access_denied") gmailPasOuvert(); else if (r && r.error) erreurGmail("Google a arrêté la connexion (" + r.error + ")."); else toast("Connexion annulée."); return; }
       if (r.scope && !/gmail\.send/.test(r.scope)) { fin(); erreurGmail("", true); return; }
       toast("Branchement de ton Gmail…");
       const j = await appelGmail({ action: "brancher_google", code: r.code });
@@ -2098,8 +2103,16 @@ async function connecterGmail() {
       if (!j.ok) { erreurGmail(j.erreur, /cocher/.test(j.erreur || "")); return; }
       GMAIL = { adresse: (j.adresse || "").toLowerCase(), mode: "google" }; render(); toast("✅ Gmail branché : tes e-mails partent maintenant de " + GMAIL.adresse);
     },
-    error_callback: e => { fin(); toast(e && e.type === "popup_closed" ? "Connexion annulée." : "Google n'a pas pu s'ouvrir. Autorise les fenêtres pour ce site, puis réessaie."); } });
+    // Fenêtre Google fermée : souvent après "Accès bloqué" (appli Google pas encore ouverte à tous) → on propose la suite
+    error_callback: e => { fin(); if (e && e.type === "popup_closed") toastActions("Gmail pas branché.", [["Google a bloqué ?", "gmailPasOuvert()"]]); else toast("Google n'a pas pu s'ouvrir. Autorise les fenêtres pour ce site, puis réessaie."); } });
   cl.requestCode();
+}
+/* Google a refusé (access_denied : l'appli Google n'est pas encore ouverte à tous) : pas d'impasse, on envoie par WhatsApp / partage */
+function gmailPasOuvert() {
+  const p = [...S.paiements].filter(x => bail(x.bailId)).sort((a, b) => String(b.date).localeCompare(String(a.date)))[0];
+  modal("✉️ Gmail", `<div class="full">${grosMsg("attention", "Le branchement Gmail n'est pas encore ouvert à tous", "En attendant, envoie tes quittances et relances par WhatsApp, SMS ou ta messagerie : l'appli prépare le PDF, tu choisis à qui l'envoyer.")}</div>
+    ${p ? `<div class="full"><button type="button" class="primary big" onclick="closeOverlay();quittance('${p.bailId}','${p.mois}')">📤 Envoyer la dernière quittance</button></div>` : ""}`,
+    () => true, { ok: p ? "Plus tard" : "Compris", lecture: true });
 }
 /* Le branchement de Gmail n'a pas marché : on le dit clairement, avec le geste qui règle le problème */
 function erreurGmail(msg, caseNonCochee) {
@@ -2119,10 +2132,11 @@ const estInstallee = () => matchMedia("(display-mode: standalone)").matches || n
 const estIOS = () => /iphone|ipad|ipod/i.test(navigator.userAgent);
 function bandeauInstall() {
   if (!SB || estInstallee() || location.hash === "#reglages") return "";
-  let cache = false; try { cache = localStorage.getItem("gestion-sci-install-ok") === "1"; } catch (e) {}
-  if (cache) return "";
-  if (INSTALL) return `<div class="banner install"><span>📲 Installe l'appli sur ton téléphone pour l'ouvrir d'un geste.</span><span class="row"><button class="small primary" onclick="installer()">Installer</button><button class="small ghost" onclick="masquerInstall()">Plus tard</button></span></div>`;
-  if (estIOS() || estAndroid()) return `<div class="banner install"><span>📲 Installe l'appli sur ton écran d'accueil : c'est 30 secondes.</span><span class="row"><button class="small primary" onclick="reglage('install')">Voir comment</button><button class="small ghost" onclick="masquerInstall()">Plus tard</button></span></div>`;
+  // Proposé une seule fois, après un premier succès (premier "A payé" ou première quittance), avec ce qu'on y gagne
+  let cache = false, succes = false; try { cache = localStorage.getItem("gestion-sci-install-ok") === "1"; succes = localStorage.getItem("gestion-sci-premier-succes") === "1"; } catch (e) {}
+  if (cache || !succes) return "";
+  if (INSTALL) return `<div class="banner install"><span>📲 Installe l'appli pour être prévenu quand un loyer arrive.</span><span class="row"><button class="small primary" onclick="installer()">Installer</button><button class="small ghost" onclick="masquerInstall()">Plus tard</button></span></div>`;
+  if (estIOS() || estAndroid()) return `<div class="banner install"><span>📲 Installe l'appli pour être prévenu quand un loyer arrive (30 secondes).</span><span class="row"><button class="small primary" onclick="reglage('install')">Voir comment</button><button class="small ghost" onclick="masquerInstall()">Plus tard</button></span></div>`;
   return "";
 }
 /* Tuto d'installation, mot à mot */
@@ -2134,7 +2148,7 @@ function tutoIphone() {
     ${iosPasSafari() ? `<li><b>Ouvre l'appli dans Safari</b> (la boussole bleue), pas dans Chrome, Gmail ou WhatsApp. Touche ce bouton, puis colle le lien dans la barre d'adresse de Safari : <button type="button" class="small" onclick="copierTexte(location.origin + location.pathname)">Copier le lien</button></li>` : `<li>Vérifie que tu es dans <b>Safari</b> (la boussole bleue). Si tu as ouvert le lien depuis Gmail, WhatsApp ou Chrome, copie-le et colle-le dans Safari : <button type="button" class="small" onclick="copierTexte(location.origin + location.pathname)">Copier le lien</button></li>`}
     <li>Touche le bouton <b>Partager</b> ${icoPartage} : un carré avec une flèche vers le haut.<br><span class="note">Il est en bas au milieu de l'écran. Tu ne le vois pas ? Touche les <b>3 petits points •••</b> en bas à droite, puis <b>Partager</b>.</span></li>
     <li>Fais glisser la liste vers le haut, puis touche <b>Sur l'écran d'accueil</b> (parfois écrit <b>Ajouter à l'écran d'accueil</b>), avec l'icône d'un carré et d'un <b>+</b>.<br><span class="note">Tu ne la vois pas ? Tout en bas, touche <b>Modifier les actions</b> et ajoute-la.</span></li>
-    <li>Laisse le nom <b>Gestion SCI</b>. Si l'option <b>Ouvrir en tant qu'app web</b> apparaît, laisse-la activée (en vert).</li>
+    <li>Laisse le nom proposé. Si l'option <b>Ouvrir en tant qu'app web</b> apparaît, laisse-la activée (en vert).</li>
     <li>Touche <b>Ajouter</b> en haut à droite.</li>
     <li>Ferme Safari. Sur ton écran d'accueil, touche la nouvelle icône verte avec la maison 🏠, puis connecte-toi avec ton e-mail.</li></ol>`;
 }
@@ -2158,6 +2172,7 @@ function sectionInstall() {
   </section>`;
 }
 async function installer() { if (!INSTALL) return; INSTALL.prompt(); try { await INSTALL.userChoice; } catch (e) {} INSTALL = null; render(); }
+function premierSucces() { try { localStorage.setItem("gestion-sci-premier-succes", "1"); } catch (e) {} }
 function masquerInstall() { try { localStorage.setItem("gestion-sci-install-ok", "1"); } catch (e) {} render(); }
 
 /* Envoi d'e-mails (Gmail) et téléchargement de PDF, quand la page y a accès */
@@ -2878,7 +2893,7 @@ function taxeFonciere(bienId, an) {
   if (immeubleDe(bien(bienId))) { const im = immeubleDe(bien(bienId)); toast(`La taxe foncière se saisit une fois pour ${im.nom}`); bienId = im.id; }
   const bi = bien(bienId), t0 = taxeDe(bienId, an) || {};
   modal(`Taxe foncière ${an} — ${esc(bi.nom)}`, `${bi.immeuble ? `<p class="full note">🏢 Le total de l'avis pour tout l'immeuble. Les ordures ménagères sont réparties entre les ${plur(lotsDe(bi.id).length, "lot")} selon ${cleRepartition(bi)}, puis entre les locataires selon leurs jours dans le logement.${(S.taxes || []).some(t => lotsDe(bi.id).some(l => l.id === t.bienId) && +t.annee === +an) ? " <b>Les taxes saisies lot par lot pour " + an + " seront remplacées.</b>" : ""}</p>` : ""}
-    <p class="full note">La SCI paie la taxe foncière. Mais la <b>taxe d'ordures ménagères</b> (une ligne de l'avis, souvent "TEOM") se récupère auprès des locataires, au prorata des jours passés dans le logement. L'appli fait le calcul.</p>
+    <p class="full note">${estPerso() ? "Tu paies" : "La SCI paie"} la taxe foncière. Mais la <b>taxe d'ordures ménagères</b> (une ligne de l'avis, souvent "TEOM") se récupère auprès des locataires, au prorata des jours passés dans le logement. L'appli fait le calcul.</p>
     ${fld("Total de l'avis (€)", "total", t0.total, "number", "", "required")}${fld("Dont ordures ménagères (€)", "teom", t0.teom, "number", "", "required")}
     <div class="full" id="teomCalc"></div>`,
     d => {
@@ -3095,9 +3110,9 @@ const ACTIONS = [
   ["⚡", "Faire le point du mois", "lancerPoint()"], ["💶", "Un loyer est arrivé", "ajoutRapide('loyer')"], ["🏦", "Importer le relevé bancaire", "importerReleve()"],
   ["🧾", "Ajouter une dépense", "editDepense()"], ["👤", "Nouveau locataire", "editBail()"], ["🏠", "Nouveau bien", "editBien()"], ["⏰", "Nouveau rappel", "editRappel()"],
   ["🗑️", "Saisir une taxe foncière", "taxeFonciere()"], ["📊", "Export pour le comptable", `exportCSV(${TODAY.getFullYear()})`], ["📄", "Bilan de l'année", `docBilanOpen(${TODAY.getFullYear()})`],
-  ["📅", "Tous les loyers du mois", "go('loyers')"], ["⚙️", "Réglages de la SCI", "go('reglages')"], ["📁", "Documents du Drive", "go('docs')"],
+  ["📅", "Tous les loyers du mois", "go('loyers')"], ["⚙️", "Réglages", "go('reglages')"], ["📁", "Documents du Drive", "go('docs')"],
   ["📷", "Photo d'une facture", "photoFacture()"], ["📎", "Retrouver mes factures", `assistantFactures(${TODAY.getFullYear()})`], ["📦", "Pack pour le comptable (factures + FEC)", `packComptable(${TODAY.getFullYear()})`], ["📊", "Importer mes logements depuis Excel", "importTableur()"], ["🧾", "Régulariser les charges", `regulTous(${TODAY.getFullYear() - 1})`], ["🧮", "Fichier FEC pour le comptable", `exportFEC(${TODAY.getFullYear()})`],
-  ["📆", "Mes dates dans mon agenda", "abonnerAgenda()"], ["📈", "Chercher le dernier indice IRL", "majIrlInsee(true)"], ["📖", "Petit lexique (c'est quoi ?)", "go('aide')"], ["🔔", "Notifications", "reglage('notif')"], ["⚖️", "Mentions légales et confidentialité", "go('legal')"]
+  ["📆", "Mes dates dans mon agenda", "abonnerAgenda()"], ["📈", "Chercher le dernier indice IRL", "majIrlInsee(true)"], ["📖", "Petit lexique (c'est quoi ?)", "ouvrirLexique()"], ["🔔", "Notifications", "reglage('notif')"], ["⚖️", "Mentions légales et confidentialité", "go('legal')"]
 ];
 function majRecherche() {
   const q = sansAccent((document.getElementById("srq") || {}).value || ""), mots = q.split(/\s+/).filter(Boolean), ok = t => mots.every(m => sansAccent(t).includes(m));
@@ -3320,7 +3335,7 @@ function render0() {
   const nav = document.getElementById("nav"), bn = document.getElementById("bottomnav");
   if (nav.innerHTML !== navHtml) nav.innerHTML = navHtml;
   if (bn.innerHTML !== navHtml) bn.innerHTML = navHtml;
-  document.getElementById("brandName").textContent = S.sci.nom || "Gestion SCI";
+  const bnm = document.getElementById("brandName"), nomEsp = S.sci.nom || "Gestion locative"; bnm.textContent = nomEsp; bnm.classList.toggle("long", nomEsp.length > 13);
   const nAtt = nbEnAttente();
   const sub = MODE === "partage" ? (SB ? (nAtt ? `<span class="badge-file">⏳ ${nAtt} modif${nAtt > 1 ? "s" : ""} en attente</span>` : `<i aria-hidden="true"></i>${ESPACES.length > 1 ? "Changer ▾" : "Synchronisé"}`) : '<i aria-hidden="true"></i>Synchronisé') : "Sur cet appareil";
   document.querySelector(".brand").setAttribute("href", SB ? "#" : "#locataires");
@@ -3364,7 +3379,7 @@ function render0() {
   app.__page = h;
   if (h.startsWith("edl-") || h.startsWith("bail-") || page === "biens") setTimeout(hydraterPhotos, 0);
   if (focusId) { const el = document.getElementById(focusId); if (el) { el.focus(); try { el.setSelectionRange(selS, selE); } catch (e) {} } }
-  document.title = S.sci.nom || "Gestion SCI";
+  document.title = S.sci.nom || "Gestion locative";
   boutonAide();
   if (POINT) afficherPoint();
 }
@@ -3383,97 +3398,85 @@ function etapesGuide() {
   const relOk = Object.keys(S.faits || {}).some(k => k.startsWith("rel-")) || !!(BANQUE && BANQUE.lien);
   let installOk = false; try { installOk = estInstallee() || localStorage.getItem("gestion-sci-install-ok") === "1"; } catch (e) { installOk = estInstallee(); }
   const L = [
-    { ok: !!(S.sci.nom && S.sci.gerant && S.sci.siege), ico: "🏛", t: estPerso() ? "Tes infos de propriétaire" : "Les infos de ta société", pourquoi: "Ton nom, ton adresse et le signataire apparaissent sur chaque quittance, bail et courrier. Sans eux, les documents sont incomplets.", comment: "Réglages › rubrique « La SCI ». 1 minute.", btn: ["Remplir", "reglage('sci')"] },
-    { ok: S.biens.length > 0, ico: "🏢", t: "Tes logements", pourquoi: "Chaque logement a sa fiche : documents, DPE, taxe foncière, rentabilité, états des lieux.", comment: SB ? "Le plus rapide : partage le dossier Drive de tes locations, l'IA te fait le bilan et crée tes logements (tu corriges avant). Tu as un tableur Excel ou une autre appli ? Biens › 📊 Depuis un tableur. Sinon : Biens › + Ajouter." : "Un par logement : adresse, surface, meublé ou vide.", btn: SB ? ["🤖 Depuis mon Drive", "go('demarrage')"] : ["Ajouter un logement", "editBien()"] },
-    { ok: S.baux.length > 0, ico: "👤", t: "Tes locataires", pourquoi: "L'appli calcule chaque mois ce qui est dû, te dit qui est en retard, prépare quittances et relances, et te rappelle la révision du loyer (IRL) au bon moment.", comment: "Nom, e-mail, date d'entrée, loyer. L'e-mail sert à envoyer les documents.", btn: ["Ajouter un locataire", "editBail()"] },
-    { ok: relOk, ico: "🏦", t: "Ta banque", pourquoi: "Les loyers reçus se cochent tout seuls et la compta se remplit avec tes dépenses : plus de pointage à la main.", comment: "Ton relevé une fois par mois (2 min), ou Pennylane si tu l'as.", btn: ["Voir comment", "go('compta')"] },
-    { ok: S.fichiers.length > 0 || S.edl.length > 0, ico: "📁", t: "Tes documents", pourquoi: "Bail signé, DPE, assurance, factures : tout est rangé par logement, sur ton téléphone et celui de tes associés. Fini de chercher dans les mails.", comment: "Fiche d'un logement › Documents › Ajouter un fichier (PDF ou photo).", btn: ["Ouvrir mes logements", "go('biens')"] },
+    { k: "infos", ok: !!(S.sci.nom && S.sci.gerant && S.sci.siege), ico: "🏛", t: estPerso() ? "Tes infos de propriétaire" : "Les infos de ta société", pourquoi: "Ton nom, ton adresse et le signataire apparaissent sur chaque quittance, bail et courrier. Sans eux, les documents sont incomplets.", comment: `Réglages › « ${estPerso() ? "Tes infos" : "La SCI"} ». 1 minute.`, btn: ["Remplir", "reglage('sci')"] },
+    { k: "logements", ok: S.biens.length > 0, ico: "🏢", t: "Tes logements", pourquoi: "Chaque logement a sa fiche : documents, DPE, taxe foncière, rentabilité, états des lieux.", comment: SB ? "Le plus rapide : partage le dossier Drive de tes locations, l'IA te fait le bilan et crée tes logements (tu corriges avant). Tu as un tableur Excel ou une autre appli ? Biens › 📊 Depuis un tableur. Sinon : Biens › + Ajouter." : "Un par logement : adresse, surface, meublé ou vide.", btn: ["+ Ajouter un logement", "editBien()"] },
+    { k: "locataires", ok: S.baux.length > 0, ico: "👤", t: "Tes locataires", pourquoi: "L'appli calcule chaque mois ce qui est dû, te dit qui est en retard, prépare quittances et relances, et te rappelle la révision du loyer (IRL) au bon moment.", comment: "Nom, e-mail, date d'entrée, loyer. L'e-mail sert à envoyer les documents.", btn: ["Ajouter un locataire", "editBail()"] },
+    { k: "banque", ok: relOk, ico: "🏦", t: "Ta banque", pourquoi: "Les loyers reçus se cochent tout seuls et la compta se remplit avec tes dépenses : plus de pointage à la main.", comment: "Ton relevé une fois par mois (2 min), ou Pennylane si tu l'as.", btn: ["Voir comment", "go('compta')"] },
+    { k: "documents", ok: S.fichiers.length > 0 || S.edl.length > 0, ico: "📁", t: "Tes documents", pourquoi: "Bail signé, DPE, assurance, factures : tout est rangé par logement, sur ton téléphone. Fini de chercher dans les mails.", comment: "Fiche d'un logement › Documents › Ajouter un fichier (PDF ou photo).", btn: ["Ouvrir mes logements", "go('biens')"] },
   ];
   if (SB) L.push(
-    { ok: !!(GMAIL && GMAIL.mode === "google"), ico: "✉️", t: "Envoyer depuis ton adresse", pourquoi: "Quittances et relances partent de ta vraie adresse e-mail et tu les retrouves dans tes « Messages envoyés ». Rien ne part sans ton accord.", comment: "Réglages › « Envoi des e-mails » › Continuer avec Google. 1 minute.", btn: ["Brancher Gmail", "reglage('gmail')"], option: true },
-    { ok: !!(MEMBRES && (MEMBRES.membres.length > 1 || MEMBRES.invitations.length)), ico: "🤝", t: "Inviter tes associés", pourquoi: "Chacun voit les mêmes chiffres en direct, sur son téléphone. Plus de tableur à s'envoyer.", comment: "Réglages › « Membres de l'espace » › leur e-mail.", btn: ["Inviter", "reglage('membres')"], option: true },
-    { ok: installOk, ico: "📲", t: "Mettre l'appli sur ton téléphone", pourquoi: "Une icône sur l'écran d'accueil : tu l'ouvres en un geste, comme une vraie appli.", comment: "Réglages › « Installer l'appli » : le tuto pas à pas.", btn: ["Voir le tuto", "reglage('install')"], option: true });
+    { k: "gmail", ok: !!(GMAIL && GMAIL.mode === "google"), ico: "✉️", t: "Envoyer depuis ton adresse", pourquoi: "Quittances et relances partent de ta vraie adresse e-mail et tu les retrouves dans tes « Messages envoyés ». Rien ne part sans ton accord.", comment: "Réglages › « Envoi des e-mails » › Continuer avec Google. 1 minute.", btn: ["Brancher Gmail", "reglage('gmail')"], option: true },
+    { k: "membres", ok: !!(MEMBRES && (MEMBRES.membres.length > 1 || MEMBRES.invitations.length)), ico: "🤝", t: estPerso() ? "Inviter ton comptable ou un proche" : "Inviter tes associés", pourquoi: "Chacun voit les mêmes chiffres en direct, sur son téléphone. Plus de tableur à s'envoyer.", comment: "Réglages › « Membres de l'espace » › leur e-mail.", btn: ["Inviter", "reglage('membres')"], option: true },
+    { k: "install", ok: installOk, ico: "📲", t: "Mettre l'appli sur ton téléphone", pourquoi: "Une icône sur l'écran d'accueil : tu l'ouvres en un geste, comme une vraie appli.", comment: "Réglages › « Installer l'appli » : le tuto pas à pas.", btn: ["Voir le tuto", "reglage('install')"], option: true });
   // Une étape réussie une fois reste cochée (même si l'info n'est pas encore rechargée)
   let neuf = false; S.faits = S.faits || {};
   L.forEach(e => { const k = "guide-" + e.t; if (e.ok && !S.faits[k]) { S.faits[k] = iso(TODAY); neuf = true; } if (S.faits[k]) e.ok = true; });
   if (neuf && MODE === "partage") setTimeout(save, 0);
   return L;
 }
-function blocGuide(complet) {
-  const E = etapesGuide(), faites = E.filter(e => e.ok).length, prochaine = E.find(e => !e.ok);
-  const li = (e, i) => { const detail = complet || e === prochaine;
-    return `<li class="etape ${e.ok ? "ok" : ""} ${e === prochaine ? "next" : ""}"><span class="num" aria-hidden="true">${e.ok ? "✓" : i + 1}</span><div class="tx"><div class="et-h"><b>${e.ico} ${e.t}</b>${e.option && !e.ok ? `<span class="pill info">conseillé</span>` : ""}${!detail && !e.ok ? `<button class="small ghost" onclick="${e.btn[1]}">${e.btn[0]}</button>` : ""}</div>
-    ${detail ? `<p><span class="lbl">Pourquoi :</span> ${e.pourquoi}</p><p class="note"><span class="lbl">Comment :</span> ${e.comment}</p>${e.ok ? "" : `<button class="small primary" style="margin-top:8px" onclick="${e.btn[1]}">${e.btn[0]}</button>`}` : ""}</div></li>`; };
-  return `<section class="card guide"><div class="sec-head"><h2>🚀 Bien démarrer <span class="count">${faites}/${E.length}</span></h2>${complet ? "" : `<a class="more" href="#aide">Comment ça marche ?</a>`}</div>
-    <div class="barre"><i style="width:${Math.round(faites / E.length * 100)}%"></i></div>
-    <ol class="etapes">${E.map(li).join("")}</ol>
-    ${complet ? "" : `<div class="row"><button class="small ghost" onclick="S.faits.guideMasque=iso(TODAY);save();render()">Masquer ce guide</button></div>`}</section>`;
-}
 /* Guide de démarrage en une ligne sur l'accueil : la prochaine étape seulement */
 function guideCompact() {
-  const E = etapesGuide(), faites = E.filter(e => e.ok).length, e = E.find(x => !x.ok); if (!e) return "";
-  return `<section class="card guide-c"><div class="gc-h"><b>🚀 Bien démarrer</b><span class="count">${faites}/${E.length}</span><button class="icon-btn gc-x" onclick="S.faits.guideMasque=iso(TODAY);save();render();toast('Guide masqué. Il reste dans Réglages › Comment ça marche ?')" aria-label="Masquer le guide">✕</button></div>
-    <div class="barre"><i style="width:${Math.round(faites / E.length * 100)}%"></i></div>
+  const E = etapesGuide().filter(x => !x.ok && !passeDem(x.k)), faites = etapesGuide().filter(x => x.ok).length, N = etapesGuide().length, e = E.find(x => !x.option) || E[0]; if (!e) return "";
+  return `<section class="card guide-c"><div class="gc-h"><b>🚀 Bien démarrer</b><span class="count">${faites}/${N}</span><button class="icon-btn gc-x" onclick="S.faits.guideMasque=iso(TODAY);save();render();toast('Guide masqué. Tu le retrouves dans Réglages › Aide.')" aria-label="Masquer le guide">✕</button></div>
+    <div class="barre"><i style="width:${Math.round(faites / N * 100)}%"></i></div>
     <p class="gc-t">${e.ico} <b>${e.t}</b> · <span class="note">${e.pourquoi}</span></p>
-    <div class="row"><button class="small primary" onclick="${e.btn[1]}">${e.btn[0]}</button><a class="btn small ghost" href="#aide">Voir toutes les étapes</a></div></section>`;
+    <div class="row"><button class="small primary" onclick="${e.btn[1]}">${e.btn[0]}</button><a class="btn small ghost" href="#demarrage">Voir toutes les étapes</a></div></section>`;
 }
-/* ================= Démarrage en 5 minutes (#demarrage) =================
-   Un seul parcours : Drive branché → l'IA trouve les logements → les locataires depuis leurs baux → les fiches remplies avec les papiers.
-   Chaque étape réutilise l'outil existant ; on peut passer une étape. Rien ne change sans validation. */
+/* ================= Bien démarrer (#demarrage) : LE guide (un seul) =================
+   Les mêmes étapes que la carte de l'accueil (etapesGuide) : une étape faite à la main compte, dans l'ordre qu'on veut.
+   Google Drive est une option (carte "Le plus rapide") : l'IA trouve les logements, crée les locataires depuis leurs baux, remplit les fiches.
+   Rien ne change sans validation. */
 const surDemarrage = () => location.hash === "#demarrage";
-function etapesDemarrage() {
-  const passe = k => !!(S.faits && S.faits["dem-" + k]);
-  const drive = racinesPartagees().length > 0 || (DRIVEG.etat === "oui" && !rienChoisi());
-  const r = (S.sci.ia || {}).res, P = r ? propositionsIA() : [];
-  const loc = r ? (r.locataires_actuels || []).filter(x => !S.baux.some(b => normTxt(b.nom) === normTxt(x.nom))) : [];
-  const ap = biensACompleterPapiers(), docsRanges = S.fichiers.some(f => f.bienId);
-  return [
-    { k: "drive", ico: "📁", t: "Branche ton Google Drive", s: "L'appli lit les dossiers de tes locations, en lecture seule.", vrai: drive && DOCS.etat === "pret" && DOCS.fichiers.length > 0 },
-    drive || !passe("drive") ? { k: "bilan", ico: "🏠", t: "L'IA trouve tes logements", s: "D'après les noms de tes dossiers. Tu corriges avant de valider.", vrai: !!r && S.biens.length > 0 && !P.some(p => p.type === "creer" || p.type === "lien") }
-      : { k: "bilan", ico: "🏠", t: "Tes logements", s: "Tape l'adresse : la surface et le DPE se remplissent tout seuls.", vrai: S.biens.length > 0 },
-    { k: "locataires", ico: "👤", t: "Tes locataires", s: "Créés depuis leur bail : l'IA remplit nom, dates, loyer, dépôt.", vrai: S.baux.length > 0 && !loc.length, loc },
-    { k: "fiches", ico: "✨", t: "Les fiches remplies avec tes papiers", s: "DPE, surface, e-mails, assurance, taxe foncière : lus dans tes documents.", vrai: S.biens.length > 0 && !ap.length && docsRanges, rien: S.biens.length > 0 && !docsRanges, ap },
-  ].map(e => ({ ...e, passee: !e.vrai && !e.rien && passe(e.k), fait: !!(e.vrai || e.rien || passe(e.k)) }))
-   .map((e, i, L) => ({ ...e, fait: e.fait && L.slice(0, i).every(x => x.fait) })); // dans l'ordre : une étape n'est cochée que si les précédentes le sont
-}
+const passeDem = k => !!(S.faits && S.faits["dem-" + k]);
 function reprendreEtape(k) { if (S.faits) delete S.faits["dem-" + k]; save(); render(); }
 function passerEtape(k) { S.faits = S.faits || {}; S.faits["dem-" + k] = iso(TODAY); save(); render(); scrollTo(0, 0); }
+/* La carte Drive (facultative) : ce que l'IA peut faire avec les papiers, une chose à la fois */
+function carteDriveDemarrage() {
+  if (!SB || !estProprio()) return "";
+  const drive = racinesPartagees().length > 0 || (DRIVEG.etat === "oui" && !rienChoisi());
+  if (!drive) return passeDem("drive") ? "" : `<section class="card dem-drive"><h2>📁 Le plus rapide : ton Google Drive <span class="pill info">facultatif</span></h2>
+    <p class="note">Tes baux et papiers sont dans un dossier Drive ? L'IA crée tes logements et tes locataires à partir d'eux. Tu vérifies avant.</p>
+    <div class="row"><button class="primary" onclick="ajouterDossierPartage()">📁 Partager mon dossier</button><button class="ghost small" onclick="passerEtape('drive')">Je n'utilise pas Drive</button></div></section>`;
+  if (DOCS.etat === "chargement") return `<section class="card dem-drive"><h2>📁 Ton Google Drive</h2><p class="note"><span class="spin" aria-hidden="true"></span> Je lis ton Drive… ${DOCS.n ? DOCS.n + " documents" : ""}</p></section>`;
+  const r = (S.sci.ia || {}).res, P = r ? propositionsIA() : [];
+  const loc = r ? (r.locataires_actuels || []).filter(x => !S.baux.some(b => normTxt(b.nom) === normTxt(x.nom))) : [];
+  const ap = biensACompleterPapiers();
+  let corps = "";
+  if (!r || P.some(p => p.type === "creer" || p.type === "lien")) corps = sectionIA() || `<p class="note">Je prépare ton Drive…</p>`;
+  else if (loc.length && !passeDem("locataires")) {
+    const bienDe = x => x.bien_id && bien(x.bien_id) ? x.bien_id : ((S.biens.find(bi => x.bien_a_creer && normTxt(bi.nom) === normTxt(x.bien_a_creer)) || {}).id || "");
+    const li = loc.map(x => { const bid = bienDe(x), fb = bid && bailDansDrive(x.nom); return `<li class="deux"><span class="tx">👤 <b>${esc(x.nom)}</b>${bid ? " · " + esc(bien(bid).nom) : ""}<small>${fb ? "Son bail est dans ton Drive : l'IA le lit." : esc(x.raison || "")}</small></span>${bid ? `<span class="acts-li">${fb ? `<button type="button" class="small primary" onclick="creerDepuisBailDrive('${fb.id}','${bid}')">🤖 Créer depuis son bail</button>` : `<button type="button" class="small" onclick="editBail(null,'${bid}')">Ajouter</button>`}</span>` : ""}</li>`; });
+    corps = `<p class="note">L'IA a trouvé ${plur(loc.length, "locataire")} dans tes papiers :</p><ul class="todo">${li.join("")}</ul><div class="row"><button class="ghost small" onclick="passerEtape('locataires')">${S.baux.length ? "C'est bon, j'ai tout" : "Plus tard"}</button></div>`;
+  } else if (ap.length && !passeDem("fiches")) corps = `<p class="note">${plur(ap.length, "fiche")} ${ap.length > 1 ? "peuvent" : "peut"} se remplir avec les papiers déjà rangés (DPE, surface, assurance…). Tu coches avant d'enregistrer.</p>
+      <div class="row"><button class="primary" onclick="completerAvecPapiers()">🤖 Compléter les fiches</button><button class="ghost small" onclick="passerEtape('fiches')">Plus tard</button></div>`;
+  else return `<section class="card dem-drive ok"><p>✅ <b>Ton Drive est lu</b> : ${plur(S.fichiers.filter(f => f.bienId).length, "document")} rangé${S.fichiers.filter(f => f.bienId).length > 1 ? "s" : ""} dans tes logements.</p></section>`;
+  return `<section class="card dem-drive"><h2>📁 Depuis ton Google Drive</h2><div class="dem-c">${corps}</div></section>`;
+}
 function pageDemarrage() {
-  if (!SB || !estProprio()) return `<a class="back" href="#locataires">← Accueil</a><div class="empty">Le démarrage guidé est réservé au propriétaire de l'espace.</div>`;
-  if (DOCS.etat === "vide" && (racinesPartagees().length || DRIVEG.etat === "oui")) setTimeout(() => lectureDriveFond("demarrage"), 0);
-  if (DOCS.etat === "chargement") setTimeout(() => { if (surDemarrage()) render(); }, 2500);
-  if (PARTAGE.etat === "inconnu") setTimeout(chargerPartage, 0);
-  const E = etapesDemarrage(), cur = E.find(e => !e.fait), faites = E.filter(e => e.fait).length;
-  const corps = e => {
-    if (e.k === "drive") {
-      if (DOCS.etat === "chargement") return `<p class="note"><span class="spin" aria-hidden="true"></span> Je lis ton Drive… ${DOCS.n ? DOCS.n + " documents" : ""}</p>`;
-      return `<p class="note">Partage le dossier de tes locations avec l'appli, <b>comme avec un associé</b> : elle le lit en lecture seule, sous-dossiers compris, et rien d'autre de ton Drive.</p>
-        <div class="row"><button class="primary" onclick="ajouterDossierPartage()">📁 Partager mon dossier</button><button class="ghost small" onclick="passerEtape('drive')">Je n'utilise pas Drive</button></div>`;
-    }
-    if (e.k === "bilan") {
-      if (!(racinesPartagees().length || DRIVEG.etat === "oui")) return `<p class="note">Sans Drive, ajoute tes logements à la main : l'adresse suffit, la surface et le DPE se remplissent seuls.</p><div class="row"><button class="primary" onclick="editBien()">+ Ajouter un logement</button>${S.biens.length ? `<button class="ghost small" onclick="passerEtape('bilan')">C'est bon, j'ai tout</button>` : ""}</div>`;
-      return sectionIA() || `<p class="note">Je prépare ton Drive…</p>`;
-    }
-    if (e.k === "locataires") {
-      const r = (S.sci.ia || {}).res, bienDe = x => x.bien_id && bien(x.bien_id) ? x.bien_id : ((S.biens.find(bi => x.bien_a_creer && normTxt(bi.nom) === normTxt(x.bien_a_creer)) || {}).id || "");
-      const li = e.loc.map(x => { const bid = bienDe(x), fb = bid && bailDansDrive(x.nom); return `<li class="deux"><span class="tx">👤 <b>${esc(x.nom)}</b>${bid ? " · " + esc(bien(bid).nom) : ""}<small>${fb ? "Son bail est dans ton Drive : l'IA le lit." : esc(x.raison || "")}</small></span>${bid ? `<span class="acts-li">${fb ? `<button type="button" class="small primary" onclick="creerDepuisBailDrive('${fb.id}','${bid}')">🤖 Créer depuis son bail</button>` : `<button type="button" class="small" onclick="editBail(null,'${bid}')">Ajouter</button>`}</span>` : ""}</li>`; });
-      return `${li.length ? `<ul class="todo">${li.join("")}</ul>` : `<p class="note">${r ? "L'IA n'a pas trouvé d'autre locataire." : ""} Ajoute-les avec leur bail (PDF ou photo) : l'IA remplit tout.</p>`}
-        <div class="row"><button class="${li.length ? "small" : "primary"}" onclick="editBail()">+ Ajouter un locataire</button><button class="ghost small" onclick="passerEtape('locataires')">${S.baux.length ? "C'est bon, j'ai tout" : "Plus tard"}</button></div>`;
-    }
-    if (e.k === "fiches") return `<p class="note">${plur(e.ap.length, "fiche")} ${e.ap.length > 1 ? "peuvent" : "peut"} se remplir avec les papiers déjà rangés. Tu vois tout et tu coches avant d'enregistrer.</p>
-        <div class="row"><button class="primary" onclick="completerAvecPapiers()">🤖 Compléter les fiches</button><button class="ghost small" onclick="passerEtape('fiches')">Plus tard</button></div>`;
-    return "";
-  };
-  // fait = ✓ ; passée = ↪ (on peut la reprendre) ; rien à faire pour l'instant = –
-  const etape = (e, i) => `<li class="dem-e ${e.passee || e.rien ? "passee" : e.fait ? "ok" : e === cur ? "cur" : ""}"><span class="num" aria-hidden="true">${e.passee ? "↪" : e.rien && e.fait ? "–" : e.fait ? "✓" : i + 1}</span><div class="tx"><b>${e.ico} ${e.t}</b><small>${e.passee ? "Passée pour l'instant." : e.rien && e.fait ? "Pas encore de papier dans tes logements : les fiches se rempliront quand tu en ajouteras." : e.s}</small>${e.passee ? `<button class="small ghost" onclick="reprendreEtape('${e.k}')">Reprendre</button>` : ""}${e === cur ? `<div class="dem-c">${corps(e)}</div>` : ""}</div></li>`;
-  const passees = E.filter(e => e.passee);
-  const nbComplets = S.biens.filter(bi => !aCompleterBien(bi).L.length).length, nbDocs = S.fichiers.filter(f => f.bienId).length;
-  return `<a class="back" href="#locataires">← Accueil</a><div class="head"><div><h1>🚀 Démarrage en 5 minutes</h1><p>L'appli fait le travail, toi tu vérifies. ${faites}/${E.length} étapes faites.</p></div></div>
+  if (LECTURE) return `<a class="back" href="#locataires">← Accueil</a><div class="empty">Le guide de démarrage est réservé à ceux qui peuvent modifier l'espace.</div>`;
+  if (SB && estProprio()) {
+    if (DOCS.etat === "vide" && (racinesPartagees().length || DRIVEG.etat === "oui")) setTimeout(() => lectureDriveFond("demarrage"), 0);
+    if (DOCS.etat === "chargement") setTimeout(() => { if (surDemarrage()) render(); }, 2500);
+    if (PARTAGE.etat === "inconnu") setTimeout(chargerPartage, 0);
+  }
+  const E = etapesGuide().map(e => ({ ...e, passee: !e.ok && passeDem(e.k) })), faites = E.filter(e => e.ok).length;
+  const cur = E.find(e => !e.ok && !e.passee && !e.option) || E.find(e => !e.ok && !e.passee);
+  const essentiel = E.filter(e => !e.option).every(e => e.ok || e.passee), passees = E.filter(e => e.passee);
+  // le bouton de chaque étape : ajouter directement (sans détour par une autre page)
+  const action = e => e.k === "logements" ? ["+ Ajouter un logement", "editBien()"] : e.btn;
+  const etape = (e, i) => { const a = action(e);
+    return `<li class="dem-e ${e.passee ? "passee" : e.ok ? "ok" : e === cur ? "cur" : ""}"><span class="num" aria-hidden="true">${e.passee ? "↪" : e.ok ? "✓" : i + 1}</span><div class="tx"><b>${e.ico} ${e.t}</b>${e.option && !e.ok ? ` <span class="pill info">conseillé</span>` : ""}
+      <small>${e.passee ? "Passée pour l'instant." : e.ok ? "Fait." : e.pourquoi}</small>
+      ${e.passee ? `<button class="small ghost" onclick="reprendreEtape('${e.k}')">Reprendre</button>` : e.ok ? "" : e === cur ? `<div class="dem-c"><div class="row"><button class="primary" onclick="${a[1]}">${a[0]}</button><button class="ghost small" onclick="passerEtape('${e.k}')">Plus tard</button></div><details class="pli-mini"><summary>Comment ?</summary><p class="note">${e.comment}</p></details></div>` : `<button class="small" onclick="${a[1]}">${a[0]}</button>`}</div></li>`; };
+  const nbDocs = S.fichiers.filter(f => f.bienId).length, nbLoc = S.baux.filter(b => isActive(b) || P(b.dateEntree) > TODAY).length;
+  return `<a class="back" href="#locataires">← Accueil</a><div class="head"><div><h1>🚀 Bien démarrer</h1><p>${faites}/${E.length} étapes faites. Dans l'ordre que tu veux.</p></div></div>
     <div class="barre"><i style="width:${Math.round(faites / E.length * 100)}%"></i></div>
-    ${cur ? "" : `<section class="card bienvenue">${grosMsg("ok", passees.length ? "✅ C'est en place" : "🎉 C'est prêt !", "Ton espace est en place. L'appli suit maintenant tes loyers, te prévient de ce qu'il faut faire et range les nouveaux papiers." + (passees.length ? ` Étape${passees.length > 1 ? "s" : ""} passée${passees.length > 1 ? "s" : ""} : ${passees.map(e => e.t[0].toLowerCase() + e.t.slice(1)).join(", ")}. Tu peux ${passees.length > 1 ? "les" : "la"} reprendre ci-dessous quand tu veux.` : ""))}
-      <div class="dem-recap"><div><b>${S.biens.length}</b><span>logement${S.biens.length > 1 ? "s" : ""}</span></div>${(() => { const n = S.baux.filter(b => isActive(b) || P(b.dateEntree) > TODAY).length; return `<div><b>${n}</b><span>locataire${n > 1 ? "s" : ""}</span></div>`; })()}<div><b>${nbDocs}</b><span>document${nbDocs > 1 ? "s" : ""} rangé${nbDocs > 1 ? "s" : ""}</span></div><div><b>${nbComplets}/${S.biens.length}</b><span>fiches complètes</span></div></div>
-      <div class="row"><a class="btn primary" href="#locataires">Voir mon accueil</a>${nbComplets < S.biens.length ? `<a class="btn" href="#biens">Ce qui manque encore</a>` : ""}</div></section>`}
-    <ol class="dem">${E.map(etape).join("")}</ol>`;
+    ${essentiel ? `<section class="card bienvenue">${grosMsg("ok", passees.length ? "✅ C'est en place" : "🎉 C'est prêt !", "L'appli suit maintenant tes loyers, te prévient de ce qu'il faut faire et range les nouveaux papiers." + (passees.length ? ` Étape${passees.length > 1 ? "s" : ""} passée${passees.length > 1 ? "s" : ""} : ${passees.map(e => e.t[0].toLowerCase() + e.t.slice(1)).join(", ")}. Tu peux ${passees.length > 1 ? "les" : "la"} reprendre ci-dessous.` : ""))}
+      <div class="dem-recap"><div><b>${S.biens.length}</b><span>logement${S.biens.length > 1 ? "s" : ""}</span></div><div><b>${nbLoc}</b><span>locataire${nbLoc > 1 ? "s" : ""}</span></div><div><b>${nbDocs}</b><span>document${nbDocs > 1 ? "s" : ""} rangé${nbDocs > 1 ? "s" : ""}</span></div></div>
+      <div class="row"><a class="btn primary" href="#locataires">Voir mon accueil</a></div></section>` : ""}
+    ${carteDriveDemarrage()}
+    <ol class="dem">${E.map(etape).join("")}</ol>
+    ${SB && estProprio() && passeDem("drive") && !racinesPartagees().length ? `<p class="note center"><a href="#" onclick="event.preventDefault();reprendreEtape('drive')">📁 Utiliser mon Google Drive finalement</a></p>` : ""}`;
 }
 /* "Tout ce que l'appli sait faire" : une vitrine courte, une ligne par fonction, un toucher mène au bon endroit */
 const VITRINE = [
@@ -3494,23 +3497,25 @@ const VITRINE = [
     ["🚀", "Tout installé depuis ton Drive", "Logements, locataires, papiers rangés et fiches remplies, en 5 minutes.", "go('demarrage')", 1],
     ["📸", "Une photo d'un papier suffit", "Taxe foncière, facture, assurance : l'IA lit et range.", "go('ajouter-doc')", 1],
     ["🛠", "Suivi des travaux", "Demande du locataire → artisan prévenu → facture.", "go('biens')"]]],
-  ["📊", "Ta compta et tes associés", [
-    ["📊", "Résultat par logement", "Et la part de chaque associé, en direct.", "go('compta')"],
+  ["📊", "Ta compta", [
+    ["📊", "Résultat par logement", "En direct, avec la part de chaque associé si tu as une SCI.", "go('compta')"],
     ["🧾", "Export pour le comptable", "Un fichier propre en fin d'année.", "go('compta')"],
-    ["🤝", "Associés et comptable invités", "Chacun voit les mêmes chiffres sur son téléphone.", "reglage('membres')", 1],
+    ["🤝", "Ton comptable ou tes associés invités", "Chacun voit les mêmes chiffres sur son téléphone.", "reglage('membres')", 1],
     ["📅", "Toutes tes dates dans ton agenda", "Loyers, révisions, assurances, taxe foncière.", "reglage('agenda')", 1]]],
 ];
 function vitrine() {
   return VITRINE.map(([ico, titre, L]) => { const f = L.filter(x => !x[4] || SB); return `<section class="vitrine"><h2 class="sec">${ico} ${titre}</h2><div class="vit-grille">${f.map(([i, t, d, go]) => `<button type="button" class="vit" onclick="${go}"><span class="vit-i" aria-hidden="true">${i}</span><b>${t}</b><small>${d}</small></button>`).join("")}</div></section>`; }).join("");
 }
+function ouvrirLexique() { if (location.hash !== "#aide") go("aide"); setTimeout(() => { const d = document.getElementById("lexiqueAide"); if (d) { d.open = true; d.scrollIntoView({ behavior: "smooth", block: "start" }); } }, 250); }
 function pageAide() {
   if (SB && NV.etat === "inconnu") setTimeout(chargerNouveautes, 300);
-  const E = etapesGuide(), reste = E.some(e => !e.ok);
+  const E = etapesGuide(), reste = E.some(e => !e.ok), faites = E.filter(e => e.ok).length;
   return `<div><a class="back" href="#locataires">← Accueil</a><div class="head"><div><h1>✨ Ce que l'appli fait pour toi</h1><p>Touche une ligne pour y aller. Toi, tu valides : rien ne part sans ton accord.</p></div></div></div>${boutonQuestion()}
     ${SB && NV.liste.length ? `<a class="aide-lien" href="#nouveautes">🆕 <span><b>Dernières nouveautés de l'appli</b><small>${nvNonVues().length ? `${nvNonVues().length} pas encore vue${nvNonVues().length > 1 ? "s" : ""} · ` : ""}la plus récente : ${esc(NV.liste[0].titre)}</small></span>${ic("chevR", "chev")}</a>` : ""}
-    ${reste ? blocGuide(false).replace(/<div class="row"><button class="small ghost" onclick="S\.faits\.guideMasque[^<]*<\/button><\/div>/, "").replace('<a class="more" href="#aide">Comment ça marche ?</a>', "") : ""}
+    <a class="aide-lien" href="#" onclick="event.preventDefault();ouvrirLexique()">📖 <span><b>Les mots compliqués, expliqués</b><small>IRL, dépôt de garantie, PNO, régularisation…</small></span>${ic("chevR", "chev")}</a>
+    ${reste ? `<a class="aide-lien" href="#demarrage">🚀 <span><b>Bien démarrer</b><small>${faites}/${E.length} étapes faites · la suite : ${esc(E.find(e => !e.ok).t)}</small></span>${ic("chevR", "chev")}</a>` : ""}
     ${vitrine()}
-    <details class="card pli"><summary><h2>📖 Les mots compliqués, expliqués</h2>${ic("chevR", "s")}</summary>${sectionLexique().replace('<h2>📖 Petit lexique</h2>', "")}</details>
+    <details class="card pli" id="lexiqueAide"><summary><h2>📖 Les mots compliqués, expliqués</h2>${ic("chevR", "s")}</summary>${sectionLexique().replace('<h2>📖 Petit lexique</h2>', "")}</details>
     <section class="card aide"><h2>🔒 Ce qui ne se fait jamais sans toi</h2><p>Aucun e-mail ne part tout seul (sauf si tu actives l'envoi automatique) : chaque envoi s'ouvre en aperçu et tu confirmes. Les dépenses trouvées dans la banque attendent ta validation. Rien n'est jamais supprimé tout seul.</p></section>
     ${SB ? `<div class="row" style="margin:6px 0 18px"><button onclick="ouvrirSignalement()">💬 Une question, un souci, une idée ?</button></div>` : ""}`;
 }
@@ -3565,7 +3570,7 @@ async function ouvrirSignalement(type) {
   if (!SB) { toast("Le bouton « ? » marche dans l'appli installée (version en ligne)."); return; }
   const bt = document.getElementById("aideBtn"); if (bt) bt.classList.add("charge");
   CAPTURE = await capturerEcran(); if (bt) bt.classList.remove("charge");
-  modal("Un souci ? Une idée ?", `<a class="full aide-lien" href="#aide" onclick="closeOverlay()">✨ <span><b>Ce que l'appli sait faire</b><small>Toutes les fonctions, une ligne chacune</small></span>${ic("chevR", "chev")}</a><div class="full types-sig" role="radiogroup" aria-label="Type de message">
+  modal("Un souci ? Une idée ?", `<a class="full aide-lien" href="#aide" onclick="closeOverlay()">✨ <span><b>Ce que l'appli sait faire</b><small>Toutes les fonctions, une ligne chacune</small></span>${ic("chevR", "chev")}</a><a class="full aide-lien" href="#" onclick="event.preventDefault();closeOverlay();ouvrirLexique()">📖 <span><b>Les mots compliqués, expliqués</b><small>IRL, dépôt de garantie, PNO…</small></span>${ic("chevR", "chev")}</a><div class="full types-sig" role="radiogroup" aria-label="Type de message">
       <label><input type="radio" name="type" value="bug" ${type === "bug" ? "checked" : ""}><span>🐞 Ça ne marche pas</span></label>
       <label><input type="radio" name="type" value="idee" ${type === "idee" ? "checked" : ""}><span>💡 Une idée</span></label>
       <label><input type="radio" name="type" value="question" ${type === "question" ? "checked" : ""}><span>❓ Une question</span></label></div>
@@ -3603,9 +3608,9 @@ function choisirForme(f) { S.sci.forme = f; save(); render(); toast(f === "perso
 function pageBienvenue() {
   return `<div class="greet"><h1>Bienvenue 👋</h1><p>On commence par tes logements. Ensuite l'appli suit tes loyers, prépare quittances et relances, et range tes papiers.</p></div>
   ${LECTURE || S.sci.forme || (SB && !estProprio()) ? "" : `<section class="card forme-q"><h2>D'abord : tu loues comment ?</h2><p class="note">Ça change quelques mots sur tes quittances et tes baux. Tu pourras le changer dans Réglages.</p>
-    <div class="row forme-choix"><button class="primary" onclick="choisirForme('sci')">🏢 Avec une SCI</button><button onclick="choisirForme('perso')">🙋 En mon nom</button></div></section>`}
+    <div class="row forme-choix"><button onclick="choisirForme('sci')">🏢 Avec une SCI</button><button onclick="choisirForme('perso')">🙋 En mon nom</button></div></section>`}
   ${LECTURE ? "" : `<section class="card bienvenue"><h2>🏢 ${S.sci.forme ? "Ensuite, crée" : "Crée"} tes logements</h2><p class="note">Choisis le plus simple pour toi. Tu pourras tout corriger ensuite, et rien n'est envoyé à personne sans ton accord.</p>${choixCreerBiens()}</section>`}
-  <p class="note center">Ensuite, l'appli te guide pas à pas : locataires, loyers, papiers. <a href="#aide">Comment ça marche ?</a></p>
+  <p class="note center">Ensuite, l'appli te guide pas à pas : locataires, loyers, papiers. <a href="#demarrage">Voir les étapes</a></p>
   ${SB ? "" : `<div class="banner" style="background:var(--surface);box-shadow:var(--sh-1)"><span>✨ Envie de voir à quoi ça ressemble d'abord ?</span><button class="small" onclick="chargerDemo()">Charger un exemple</button></div>`}`;
 }
 function ancienneBienvenue() {
@@ -3682,7 +3687,7 @@ function pageAccueil(T) {
   <section><div class="sec-head"><h2 class="sec">À faire ${items.length ? `<span class="count">${items.length}</span>` : ""}</h2>${items.length > 3 ? `<a class="more" href="#afaire">Tout voir ${ic("chevR", "s")}</a>` : ""}</div>
     ${vis.length ? `<ul class="todo">${vis.map(i => `<li class="${i.prio}${i.btn2 || (i.btn && i.btn[0].length > 8) ? " deux" : ""}"><span class="ico" aria-hidden="true">${i.ico}</span><span class="tx">${i.t}${i.s ? `<small>${i.s}</small>` : ""}</span>${i.btn || i.btn2 ? `<span class="acts-li">${i.btn ? `<button class="small ${i.prio === "urgent" ? "primary" : ""}" onclick="${i.btn[1]}">${i.btn[0]}</button>` : ""}${i.btn2 ? `<button class="small ghost" onclick="${i.btn2[1]}">${i.btn2[0]}</button>` : ""}</span>` : ""}</li>`).join("")}</ul>` : `<div class="empty party">🎉 Rien à faire, tout est en ordre.</div>`}
   </section>
-  ${!S.faits.guideMasque && etapesGuide().some(e => !e.ok) ? guideCompact() : ""}
+  ${!S.faits.guideMasque ? guideCompact() : ""}
   <section><div class="sec-head"><h2 class="sec">Locataires <span class="count">${actifs.length}</span></h2><button class="small" onclick="editBail()">➕ Ajouter</button></div>
     <div class="tiles">${actifs.map(b => [b, ({ retard: 0, partiel: 1, etale: 2, avenir: 3, paye: 4 })[(echeance(b, CUR) || {}).statut] ?? 5]).sort((x, y) => x[1] - y[1]).map(x => carteLocataire(x[0])).join("")}
     ${vides.map(bi => `<article class="tile info"><div class="tile-head"><span class="avatar vide" aria-hidden="true">🔑</span><span class="who"><b>${esc(bi.nom)}</b><small>Logement vide</small></span></div><div class="tile-state"><i class="dot"></i>Disponible</div><div class="row"><button class="primary" onclick="editBail(null,'${bi.id}')">➕ Mettre un locataire</button></div></article>`).join("")}</div>
@@ -3727,7 +3732,7 @@ function corpsTaches(g) {
 }
 function pageAFaire(T) {
   const groups = [["urgent", "Urgent"], ["soon", "À faire bientôt"], ["info", "À surveiller"]];
-  return `<div class="head"><div><h1>À faire</h1><p>Tout ce qui demande une action, pour les locataires et pour la SCI.</p></div><div class="row"><button onclick="editRappel()">+ Rappel</button></div></div>
+  return `<div class="head"><div><h1>À faire</h1><p>Tout ce qui demande une action, pour les locataires${estPerso() ? " et pour toi" : " et pour la SCI"}.</p></div><div class="row"><button onclick="editRappel()">+ Rappel</button></div></div>
   ${(() => { const ap = biensACompleterPapiers(); return ap.length ? `<div class="banner q-banner"><span>🤖 <span class="bn-t"><b>${ap.length > 1 ? `${ap.length} fiches de logement` : "1 fiche de logement"} à compléter</b> avec tes papiers déjà rangés (DPE, baux, attestations).</span></span><button class="small primary" onclick="completerAvecPapiers()">Compléter</button></div>` : ""; })()}
   ${(() => { const n = T.filter(t => t.key.startsWith("q-")).length, grp = ["urgent", "soon", "info"].some(k => T.filter(t => t.prio === k && t.key.split("-")[0] === "q").length >= 3); return n > 1 && !grp && peutEnvoyer() ? `<div class="banner q-banner"><span>📄 <span class="bn-t"><b>${n} quittances à envoyer</b>, en un seul geste.</span></span><button class="small primary" onclick="envoyerToutesQuittances()">Envoyer les ${n} quittances</button></div>` : ""; })()}
   <section class="tasks">${T.length ? groups.map(([k, l]) => { const g = T.filter(t => t.prio === k); const vis = view.afaireTout || g.length <= 60 ? g : g.slice(0, 40); if (!g.length) return ""; const corps = corpsTaches(vis) + (vis.length < g.length ? `<button class="ghost small" onclick="view.afaireTout=true;render()">Voir les ${g.length - vis.length} autres</button>` : "");
@@ -3923,7 +3928,7 @@ async function choisirFichierDrive(ctx) {
   const bienId = ctx.bienId;
   modal(`${liste.length} fichier${liste.length > 1 ? "s" : ""} choisi${liste.length > 1 ? "s" : ""}`, `<ul class="todo full pick-drive">${liste.map(x => `<li><span class="tx">${/pdf/.test(x.mimeType) ? "📄" : /image/.test(x.mimeType) ? "🖼️" : "📎"} ${esc(x.name)}</span></li>`).join("")}</ul>
     ${sel("Catégorie", "cat", ctx.cat || "Bail", CATS_DOC.map(c => [c, c]))}${sel("Concerne", "bailId", ctx.bailId || "", concerne(bienId))}
-    <p class="full note">Ils sont copiés dans l'appli : tes associés pourront les ouvrir sans accès à ton Drive.</p>`,
+    <p class="full note">Ils sont copiés dans l'appli : ils s'ouvrent même sans accès à ton Drive.</p>`,
     d => { importerDepuisDrive(liste, { bienId, cat: d.cat, bailId: d.bailId }); }, { ok: "Ajouter" });
 }
 async function importerDepuisDrive(liste, ctx) {
@@ -4029,7 +4034,7 @@ function listeDocuments(bienId, bailId) {
   const G = docsGroupes(bienId, bailId), n = G.reduce((t, g) => t + g.l.length, 0);
   return `<section class="card"><div class="sec-head"><h2>📁 Documents${n ? ` <span class="count">${n}</span>` : ""}</h2>${n ? `<a class="more" href="${lienDocs(bienId, -1, bailId)}">Tout voir</a>` : ""}</div>
     ${n ? `<div class="cats-doc">${G.map(g => `<a class="cat-doc" href="${lienDocs(bienId, g.i, bailId)}"><span aria-hidden="true">${ICONES_CAT[g.c] || "📎"}</span><b>${esc(g.c.replace(/ \(.*\)$/, ""))}</b><small>${g.l.length}</small></a>`).join("")}</div>`
-      : `<p class="note">Aucun document pour l'instant : bail signé, DPE, assurance, factures… Ajoute-les ici, tes associés les verront aussi.</p>`}
+      : `<p class="note">Aucun document pour l'instant : bail signé, DPE, assurance, factures… Ajoute-les ici.</p>`}
     <div class="row" style="margin-top:12px"><button class="small primary" onclick="ajouterDocument('${bienId}'${bailId ? `,'${bailId}'` : ""})">+ Ajouter un fichier</button><button class="small" onclick="ajouterLienDoc('${bienId}'${bailId ? `,'${bailId}'` : ""})">+ Ajouter un lien</button></div></section>`;
 }
 /* Page dédiée : les documents d'un type (ou tous) */
@@ -4557,7 +4562,7 @@ function sectionCAF(b) {
   const recuInconnu = echeancesBail(b).filter(x => x.caf && x.caf.inconnu && x.caf.paye > 0).pop();
   const lignes = [];
   if (tut) lignes.push(`<li><span class="tx"><b>Payé par ${esc(b.payeur.organisme || "la tutelle")}</b><small>${[b.payeur.contact, b.payeur.email].filter(Boolean).map(esc).join(" · ") || "ajoute son e-mail"} · quittances et courriers partent à cette adresse</small></span></li>`);
-  if (c && c.direct) lignes.push(`<li><span class="tx"><b>CAF : ${A && A.montant !== null ? eur(A.montant) + " par mois" : "montant à confirmer"}</b><small>versée à la SCI depuis le loyer ${deM(c.debut)} (payé début ${moisCAF(c.debut)})${c.allocataire ? " · allocataire " + esc(c.allocataire) : ""}${S.sci.cafTiers ? " · tiers SCI " + esc(S.sci.cafTiers) : ""}</small></span></li>`);
+  if (c && c.direct) lignes.push(`<li><span class="tx"><b>CAF : ${A && A.montant !== null ? eur(A.montant) + " par mois" : "montant à confirmer"}</b><small>versée ${estPerso() ? "à toi" : "à la SCI"} depuis le loyer ${deM(c.debut)} (payé début ${moisCAF(c.debut)})${c.allocataire ? " · allocataire " + esc(c.allocataire) : ""}${S.sci.cafTiers ? (estPerso() ? " · n° tiers " : " · tiers SCI ") + esc(S.sci.cafTiers) : ""}</small></span></li>`);
   [Ep, e].filter(x => x && x.caf).forEach(x => lignes.push(`<li><span class="tx"><span style="text-transform:capitalize">${fm(x.m)}</span><small>${x.duLoc > 0.009 ? `part ${tut ? "tutelle" : "locataire"} ${eur(x.duLoc)} : ${x.statut === "paye" ? "payée" : x.statut === "retard" ? "en retard" : "à payer"} · ` : ""}${texteCAF(x)}</small></span>${pillCAF(x)}</li>`));
   (c && c.auPayeur || []).filter(m => m >= addM(CUR, -6)).forEach(m => lignes.push(`<li><span class="tx"><span style="text-transform:capitalize">${fm(m)}</span><small>aide versée à ${esc(payeurNom(b))} : tout le loyer est dû par ${esc(payeurNom(b))}</small></span><button class="small ghost" onclick="moisAuPayeur('${b.id}','${m}')">Annuler</button></li>`));
   return `<section class="card caf" id="caf"><h2>🏛 Aide au logement${tut ? " et tutelle" : ""}${cq("caf")}</h2>
@@ -4573,7 +4578,7 @@ function editCAF(bailId) {
   modal(`Aide CAF et payeur — ${esc(b.nom)}`, `
     ${sel("Qui paie le loyer (sa part) ?", "payeurType", p.type || "locataire", [["locataire", "Le locataire lui-même"], ["tutelle", "Une tutelle ou curatelle (UDAF, ATI…)"]], "full", 'onchange="bascCAF(this.form)"')}
     <div class="full f tut-c" ${p.type === "tutelle" ? "" : "hidden"}>${fld("Organisme", "organisme", p.organisme || "", "text", "full", 'placeholder="UDAF de la Manche"')}${fld("E-mail de la tutelle", "temail", p.email || "", "email")}${fld("Interlocuteur", "contact", p.contact || "", "text")}<p class="full note">Les quittances, avis et relances partiront à cette adresse.</p></div>
-    <label class="fl chk full"><input type="checkbox" name="direct" ${c.direct ? "checked" : ""} onchange="bascCAF(this.form)"> La CAF verse l'aide au logement directement à la SCI</label>
+    <label class="fl chk full"><input type="checkbox" name="direct" ${c.direct ? "checked" : ""} onchange="bascCAF(this.form)"> La CAF verse l'aide au logement directement ${estPerso() ? "à toi" : "à la SCI"}</label>
     <div class="full f caf-c" ${c.direct ? "" : "hidden"}>
       ${fld("Numéro d'allocataire", "allocataire", c.allocataire || "", "text")}${fld("À partir du loyer de", "debut", c.debut || CUR, "month")}
       ${premier ? fld("Montant de l'aide par mois (€)", "montant", "", "number", "", 'placeholder="vide = à confirmer"') : `<p class="full note">Montant : touche "Nouveau montant" sur la fiche pour le changer à partir d'un mois.</p>`}
@@ -4612,8 +4617,8 @@ function confirmerMontantCAF(bailId, m, montant) {
 /* Mois de transition : la CAF a versé l'aide au locataire (ou à sa tutelle) au lieu de la SCI */
 function moisAuPayeur(bailId, mois) {
   const b = bail(bailId); if (!b || !b.caf) return;
-  if (mois) { avecAnnuler(() => { b.caf.auPayeur = (b.caf.auPayeur || []).filter(x => x !== mois); save(); render(); toast(`${fm(mois)} : la CAF verse à nouveau sa part à la SCI`); }); return; }
-  modal(`Aide versée ${estTutelle(b) ? "à la tutelle" : "au locataire"}`, `<p class="full note">Pour ce mois, la CAF n'a rien versé à la SCI : tout le loyer est dû par ${esc(payeurNom(b))}.</p>${fld("Mois", "mois", CUR, "month", "", "required")}`,
+  if (mois) { avecAnnuler(() => { b.caf.auPayeur = (b.caf.auPayeur || []).filter(x => x !== mois); save(); render(); toast(`${fm(mois)} : la CAF verse à nouveau sa part ${estPerso() ? "à toi" : "à la SCI"}`); }); return; }
+  modal(`Aide versée ${estTutelle(b) ? "à la tutelle" : "au locataire"}`, `<p class="full note">Pour ce mois, la CAF n'a rien versé ${estPerso() ? "" : "à la SCI "}: tout le loyer est dû par ${esc(payeurNom(b))}.</p>${fld("Mois", "mois", CUR, "month", "", "required")}`,
     d => { const b = bail(bailId); if (!/^\d{4}-\d{2}$/.test(d.mois || "")) return false; b.caf.auPayeur = [...new Set([...(b.caf.auPayeur || []), d.mois])].sort(); toast(`✓ ${fm(d.mois)} : tout est dû par ${payeurNom(b)}`); });
 }
 /* La CAF a payé : on enregistre sa part (montant demandé s'il n'est pas encore connu) */
@@ -4910,7 +4915,7 @@ function sectionBoite() {
   return aRanger + `<section class="card boite"><div class="sec-head"><h2>📨 Ta boîte à documents</h2></div>
     <p class="note">Transfère-y factures et avis : ils arrivent ici.</p>
     <div class="boite-adr"><b>${esc(adr)}</b><button class="small" onclick="copierTexte('${esc(adr)}')">Copier</button></div>
-    <details class="boite-aide"><summary>Comment ça marche ?</summary><p class="note">Transfère tes factures et avis à cette adresse, <b>depuis ${esc(moi)}</b> (ou l'adresse d'un associé). Les e-mails des autres sont refusés${(BOITE.expediteurs || []).length ? `, sauf : ${BOITE.expediteurs.map(esc).join(", ")}` : ""}. <a href="#" onclick="event.preventDefault();expediteursBoite()">Autoriser une autre adresse (syndic, comptable…)</a></p></details>
+    <details class="boite-aide"><summary>Comment ça marche ?</summary><p class="note">Transfère tes factures et avis à cette adresse, <b>depuis ${esc(moi)}</b> (ou celle d'un membre de l'espace). Les e-mails des autres sont refusés${(BOITE.expediteurs || []).length ? `, sauf : ${BOITE.expediteurs.map(esc).join(", ")}` : ""}. <a href="#" onclick="event.preventDefault();expediteursBoite()">Autoriser une autre adresse (syndic, comptable…)</a></p></details>
     </section>`;
 }
 /* Papiers reçus (boîte e-mail, partage depuis le téléphone) : lus sans IA dès l'arrivée ;
@@ -4976,7 +4981,7 @@ async function creerBoite() {
   }
 }
 function expediteursBoite() {
-  modal("Qui peut déposer des documents ?", `<p class="full note">Toi et tes associés, depuis l'adresse de votre compte, c'est automatique. Ajoute ici d'autres adresses (une par ligne) : ton syndic, ton comptable, un artisan…</p>
+  modal("Qui peut déposer des documents ?", `<p class="full note">Toi et les membres de l'espace, depuis l'adresse de leur compte, c'est automatique. Ajoute ici d'autres adresses (une par ligne) : ton syndic, ton comptable, un artisan…</p>
     <label class="fl full">Autres adresses autorisées<textarea name="ex" id="boite_ex" placeholder="syndic@exemple.fr">${esc((BOITE.expediteurs || []).join("\n"))}</textarea></label>`,
     async d => { const L = String(d.ex || "").split(/[\s,;]+/).map(x => x.trim().toLowerCase()).filter(x => /^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(x));
       const r = await SB.from("boites").update({ expediteurs: L }).eq("espace_id", ESPACE); if (r.error) { toast("Impossible : " + r.error.message); return; } BOITE.expediteurs = L; render(); toast("✓ Enregistré"); return true; }, { ok: "Enregistrer", lecture: true });
@@ -5208,7 +5213,7 @@ async function brancherClaude() {
       <p class="note small">Claude pourra créer des logements et des locataires, ajouter tes documents (en lien vers ton Drive), des dépenses et des rappels. Il te montre son plan et attend ton accord. <b>Il ne peut jamais rien supprimer ni rien envoyer</b>, et tout ce qu'il fait s'affiche sur ton accueil.</p>
       <div id="mcp_msg" ${ecr ? "" : "hidden"}><p class="note small"><b>Ensuite, colle ce message dans Claude</b> (avec ton Google Drive branché dans Claude aussi) :</p><pre class="apercu-mail" id="mcp_prompt">Range mon appli de gestion locative avec moi : regarde ce qui existe déjà, cherche mes baux, états des lieux, DPE, assurances, taxes foncières et factures dans mon Google Drive, montre-moi d'abord ton plan (logements et locataires à créer, documents à ajouter dans chaque logement), attends mon OK, puis fais-le et fais-moi un bilan.</pre><button type="button" class="small" onclick="copierTexte(document.getElementById('mcp_prompt').textContent)">Copier le message</button></div>
     </div>
-    <p class="full note small">⚠️ Ce lien donne accès à tes chiffres : ne le partage pas. Il se met à jour tout seul quand tu modifies l'appli. Il marche aussi avec les autres assistants compatibles MCP.</p>
+    <p class="full note small">⚠️ Ce lien donne accès à tes chiffres : ne le partage pas. Il se met à jour tout seul quand tu modifies l'appli. Il marche aussi avec les autres assistants qui acceptent un connecteur.</p>
     <div class="full"><button type="button" class="small danger" id="mcp_off">Désactiver ce lien</button></div>`, () => true, { ok: "Fermer", lecture: true,
     after: () => { const ce = document.getElementById("mcp_ecr"); ce.onchange = async () => { const r = await SB.rpc("connecteur_ecriture", { e: ESPACE, oui: ce.checked }); if (r.error) { toast(r.error.message); ce.checked = !ce.checked; return; } document.getElementById("mcp_msg").hidden = !ce.checked; toast(ce.checked ? "✓ Claude peut ranger avec toi (jamais supprimer ni envoyer)" : "Claude peut seulement lire"); };
       document.getElementById("mcp_off").onclick = () => confirmer("Désactiver le connecteur ? Claude ne pourra plus lire tes chiffres (tu pourras en recréer un).", async () => { await SB.from("connecteurs").delete().eq("espace_id", ESPACE); delete S.sci.connecteurJeton; save(); render(); toast("✓ Connecteur désactivé"); }); } });
@@ -5231,7 +5236,7 @@ function explicationBanque(ouvert) {
     <ul class="bq-pq-l"><li><span aria-hidden="true">👀</span><span><b>Lecture seule</b> : l'appli voit tes soldes et tes opérations, c'est tout. Elle ne peut <b>faire aucun virement</b> ni toucher à ton argent.</span></li>
       <li><span aria-hidden="true">🔑</span><span><b>Tes codes restent chez ta banque</b> : tu te connectes sur le site de ta banque, l'appli ne les voit jamais.</span></li>
       <li><span aria-hidden="true">🏛</span><span><b>La voie officielle</b> : la règle européenne DSP2, par un prestataire agréé par les autorités financières (Enable Banking). C'est ce qu'utilisent les applis de compta et de budget.</span></li>
-      <li><span aria-hidden="true">🗄</span><span>Tes opérations sont rangées dans <b>ton espace protégé</b> : seuls toi et les associés que tu invites les voient. Elles ne sont ni consultées ni revendues.</span></li>
+      <li><span aria-hidden="true">🗄</span><span>Tes opérations sont rangées dans <b>ton espace protégé</b> : seuls toi et les personnes que tu invites les voient. Elles ne sont ni consultées ni revendues.</span></li>
       <li><span aria-hidden="true">⏱</span><span>Ton accord dure <b>180 jours</b> au plus. Tu peux tout débrancher en un geste, et ta banque peut aussi le couper.</span></li></ul>
     <p class="note small">Plus de détails : <a href="#legal">confidentialité</a>.</p></details>`;
 }
@@ -5326,7 +5331,7 @@ function sectionCloture() {
   return `<section class="card cloture"><div class="clo-h"><span class="clo-ico" aria-hidden="true">🔒</span><div><h2>Mois clôturés</h2>
     <p>${c ? `Clôturé jusqu'à fin <b>${fm(c)}</b> : les loyers et dépenses de ces mois ne peuvent plus changer.` : "Aucun mois clôturé pour l'instant."}</p></div></div>
     <details class="clo-aide"><summary>C'est quoi, à quoi ça sert ?</summary>
-      <p>Quand un mois est vérifié (loyers reçus, dépenses rangées), tu le <b>clôtures</b>. Ensuite plus personne ne peut le modifier par erreur : ni un associé, ni l'appli toute seule (pointage de la banque), ni un vieux téléphone pas à jour.</p>
+      <p>Quand un mois est vérifié (loyers reçus, dépenses rangées), tu le <b>clôtures</b>. Ensuite plus personne ne peut le modifier par erreur : ni un autre membre, ni l'appli toute seule (pointage de la banque), ni un vieux téléphone pas à jour.</p>
       <p>Ça protège tes comptes, comme un comptable qui "arrête" ses mois. Un loyer d'octobre payé en novembre reste possible à noter : il compte en novembre.</p>
       <p>Besoin de corriger ? Le propriétaire rouvre le dernier mois clôturé, corrige, puis le reclôture.</p></details>
     ${!MEMBRES ? "" : pro ? `<div class="row">${peutClore ? `<button class="small primary" onclick="cloturerMois('${suivant}')">🔒 Clôturer ${c ? "aussi " : "jusqu'à "}${esc(fm(suivant))}</button>` : ""}${c && !(dernierExoFige() && c <= `${dernierExoFige()}-12`) ? `<button class="small" onclick="rouvrirMois()">🔓 Rouvrir ${esc(fm(c))}</button>` : ""}</div>`
@@ -5383,7 +5388,7 @@ function pageCompta() {
   ${annee ? graphiqueLoyers() : ""}
   <section><h2 style="margin-bottom:10px">Par logement</h2><ul class="lr-list">${lignes.filter(l => l.loyers || l.charges || l.dep).map(l => `<li class="lr"><div class="lr-main"><span class="tx"><b>${esc(l.nom)}</b><small>loyers ${eur(l.loyers + l.charges)} · dépenses ${eur(l.dep)}</small></span><span class="lr-r"><b class="${l.res < 0 ? "bad-txt" : ""}">${eur(l.res)}</b><small>résultat</small></span></div></li>`).join("")}<li class="lr-total"><span>Total</span><span class="${tot.res < 0 ? "bad-txt" : ""}">${eur(tot.res)}</span></li></ul></section>
 ${estPerso() ? "" : (`  <section class="card"><h2>Part de chaque associé</h2>
-  ${parts ? `<div class="table-wrap" style="border:0"><table><tbody>${S.sci.associes.map(a => `<tr><td>${esc(a.nom)}<div class="sub">${a.parts} parts · ${Math.round(a.parts / parts * 1000) / 10} %</div></td><td class="num"><b>${eur(tot.res * a.parts / parts)}</b></td></tr>`).join("")}</tbody></table></div><p class="note">${S.sci.regime === "IR" ? "SCI à l'impôt sur le revenu : chaque associé déclare sa part du résultat (revenus fonciers). Le calcul fiscal exact (2072) peut différer : amortissements, travaux d'amélioration, etc." : "SCI à l'IS : l'impôt est payé par la SCI. Les associés ne sont imposés que sur les dividendes distribués."}</p>` : `<p class="note">Renseignez les associés et leurs parts dans <a href="#reglages">Réglages</a>.</p>`}
+  ${parts ? `<div class="table-wrap" style="border:0"><table><tbody>${S.sci.associes.map(a => `<tr><td>${esc(a.nom)}<div class="sub">${a.parts} parts · ${Math.round(a.parts / parts * 1000) / 10} %</div></td><td class="num"><b>${eur(tot.res * a.parts / parts)}</b></td></tr>`).join("")}</tbody></table></div><p class="note">${S.sci.regime === "IR" ? "SCI à l'impôt sur le revenu : chaque associé déclare sa part du résultat (revenus fonciers). Le calcul fiscal exact (2072) peut différer : amortissements, travaux d'amélioration, etc." : "SCI à l'IS : l'impôt est payé par la SCI. Les associés ne sont imposés que sur les dividendes distribués."}</p>` : `<p class="note">Ajoute les associés et leurs parts pour voir la part de chacun.</p><div class="row"><button class="small primary" onclick="reglage('sci')">Ajouter les associés</button></div>`}
   </section>`)}
   ${questionIci({ page: "compta", annee: y, sujet: "ta compta " + y, ex: [tot.res < 0 ? "Pourquoi mon résultat est négatif ?" : estIS() ? "Combien d'impôt vais-je payer ?" : estPerso() ? "Combien vais-je déclarer aux impôts ?" : "Que doit déclarer chaque associé ?", tot.res < 0 ? (estIS() ? "Combien d'impôt vais-je payer ?" : "Est-ce grave d'être en négatif ?") : "Quelles dépenses puis-je déduire ?"] })}`,
     banque: () => annee ? `${sectionBanque()}${sectionTreso()}` : `<div class="empty">La banque et la trésorerie montrent l'année en cours. Reviens sur ${TODAY.getFullYear()} avec la flèche ›.</div>`,
@@ -6100,21 +6105,23 @@ function rubrique(id, ico, titre, resume, contenu, cls = "") {
 }
 function pageReglages() {
   const s = S.sci, dernierIrl = irlCles().slice(-1)[0], nbRap = S.rappels.filter(r => !r.fait).length;
-  const sci = rubrique("sci", "🏛️", estPerso() ? "Tes infos" : "La SCI", `${esc(s.nom || "À remplir")} · adresse, IBAN, associés, Drive`, `  <form class="f" id="fSci" onsubmit="event.preventDefault();saveSci(this)">
-    ${sel("Tu loues", "forme", s.forme || "sci", [["sci", "Avec une SCI"], ["perso", "En nom propre (particulier)"]], "full")}
-    ${fld("Nom de la SCI (ou ton nom)", "nom", s.nom)}${fld("N° SIREN", "siren", s.siren)}
-    ${fld("Adresse du siège (ou ton adresse)", "siege", s.siege, "text", "full")}
-    ${fld("Gérant ou propriétaire (signe les documents)", "gerant", s.gerant)}${fld("Ville de signature (\"Fait à…\")", "ville", s.ville)}
-    ${fld("Téléphone", "telephone", s.telephone)}${fld("E-mail de la SCI (reçoit une copie de chaque envoi)", "email", s.email, "email")}
+  // En nom propre : les champs de société (SIREN, régime, SCI familiale, associés) sont cachés (gardés tels quels), libellés au "tu"
+  const lib = (sciTxt, persoTxt) => `<span class="pour-sci">${sciTxt}</span><span class="pour-perso">${persoTxt}</span>`;
+  const sci = rubrique("sci", "🏛️", estPerso() ? "Tes infos" : "La SCI", `${esc(s.nom || "À remplir")} · ${estPerso() ? "nom, adresse, IBAN, Drive" : "adresse, IBAN, associés, Drive"}`, `  <form class="f ${estPerso() ? "perso" : ""}" id="fSci" onsubmit="event.preventDefault();saveSci(this)">
+    ${sel("Tu loues", "forme", s.forme || "sci", [["sci", "Avec une SCI"], ["perso", "En nom propre (particulier)"]], "full", `onchange="this.form.classList.toggle('perso',this.value==='perso')"`)}
+    ${fld(lib("Nom de la SCI", "Nom de l'espace (ex : Mes locations)"), "nom", s.nom)}${fld("N° SIREN", "siren", s.siren, "text", "sci-seul")}
+    ${fld(lib("Adresse du siège", "Ton adresse"), "siege", s.siege, "text", "full")}
+    ${fld(lib("Gérant (signe les documents)", "Ton nom (signe les documents)"), "gerant", s.gerant)}${fld("Ville de signature (\"Fait à…\")", "ville", s.ville)}
+    ${fld("Téléphone", "telephone", s.telephone)}${fld(lib("E-mail de la SCI (reçoit une copie de chaque envoi)", "Ton e-mail (reçoit une copie de chaque envoi)"), "email", s.email, "email")}
     ${fld("IBAN pour les loyers", "iban", s.iban, "text", "full")}
     <p class="note full">✉️ Quittances : prêtes dès que le loyer est reçu. Rien ne part sans que tu aies vu l'aperçu et confirmé l'envoi.</p>
-    ${sel("Régime fiscal", "regime", s.regime, [["IR", "Impôt sur le revenu (IR)"], ["IS", "Impôt sur les sociétés (IS)"]])}
-    ${sel("SCI familiale ?", "familiale", s.familiale ? "1" : "0", [["0", "Non, entre amis (bail 6 ans)"], ["1", "Oui, en famille (bail 3 ans)"]])}
+    ${sel("Régime fiscal", "regime", s.regime, [["IR", "Impôt sur le revenu (IR)"], ["IS", "Impôt sur les sociétés (IS)"]], "sci-seul")}
+    ${sel("SCI familiale ?", "familiale", s.familiale ? "1" : "0", [["0", "Non, entre amis (bail 6 ans)"], ["1", "Oui, en famille (bail 3 ans)"]], "sci-seul")}
     <fieldset><legend>Bail</legend>
       <label class="fl full" style="grid-column:1/-1">Clauses particulières ajoutées à tous les baux
       <textarea name="clausesBail" rows="3" placeholder="Ex : le locataire assure l'entretien régulier des parties communes avec les autres locataires.">${esc(s.clausesBail || "")}</textarea></label>
     </fieldset>
-    <fieldset><legend>Associés</legend>
+    <fieldset class="sci-seul"><legend>Associés</legend>
       <label class="fl full" style="grid-column:1/-1">Un associé par ligne : Nom ; nombre de parts ; e-mail
       <textarea name="associes" rows="3">${esc(s.associes.map(a => [a.nom, a.parts, a.email].filter(x => x !== undefined && x !== "").join(" ; ")).join("\n"))}</textarea></label>
     </fieldset>
@@ -6130,7 +6137,7 @@ function pageReglages() {
     <div class="full row"><button class="primary">Enregistrer</button></div>
   </form>`);
   const compte = SB ? [sci,
-    rubrique("membres", "👥", "Membres", "Qui voit l'espace · inviter un associé ou le comptable", sansCarte(sectionMembres())),
+    rubrique("membres", "👥", "Membres", estPerso() ? "Qui voit l'espace · inviter un proche ou le comptable" : "Qui voit l'espace · inviter un associé ou le comptable", sansCarte(sectionMembres())),
     estProprio() ? rubrique("drive", LOGO_DRIVE, "Google Drive", resumeDrive(), sectionDriveReglages())
       : rubrique("drive", LOGO_DRIVE, "Google Drive", `Géré par ${esc(nomProprio())}`, `<p class="note">Le Drive de l'espace est connecté et rangé par le propriétaire de l'espace (<b>${esc(nomProprio())}</b>), pour que les documents restent au bon endroit. Tu n'as rien à connecter.</p>`),
     rubrique("banque", "🏦", "Banque", [BANQUE.directe ? "Banque en direct" + (BANQUE.directe.erreur ? " ⚠️" : !(BANQUE.directe.comptes || []).length ? (bqOuverte() ? " ⚠️ aucun compte reçu" : " : pas encore ouverte, relevé") : "") : "", BANQUE.pennylane ? "Pennylane" + (BANQUE.pennylane.erreur ? " ⚠️" : "") : ""].filter(Boolean).join(" + ") + (BANQUE.directe && BANQUE.pennylane ? (() => { const c = comparaisonBanques(); return c ? (c.ecarts ? ` · ⚠️ ${c.ecarts} décalage${c.ecarts > 1 ? "s" : ""}` : " · ✅ concordent") : ""; })() : "") || "Pas branchée · ta banque, Pennylane ou relevé", sectionBanqueReglages()),
@@ -6153,7 +6160,7 @@ function pageReglages() {
 `),
     rubrique("sauv", "💾", "Sauvegarde et import", `Copie de sécurité · dernière : ${S.lastExport ? fds(S.lastExport.slice(0, 10)) : "jamais"}`, `
     <div class="row" style="margin-bottom:8px"><button onclick="importTableur()">📊 Importer mes logements depuis Excel</button></div>
-    ${SB ? `<p class="note">Tes données sont enregistrées en ligne et protégées. Tu peux aussi télécharger une copie de sécurité.</p>` : MODE === "partage" ? `<p class="note"><b>Les données sont enregistrées en ligne.</b> Pour que tes associés voient et modifient la même chose : bouton <b>Partager</b> en haut de cette page, puis invite-les avec leur e-mail en tant qu'<b>Éditeur</b>. Chacun envoie les quittances depuis son propre Gmail.</p>` : `<p class="note">Les données sont enregistrées dans ce navigateur, sur cet appareil. Pour ne rien perdre : télécharge une sauvegarde régulièrement et rouvre-la sur un autre appareil avec "Ouvrir une sauvegarde".</p>`}
+    ${SB ? `<p class="note">Tes données sont enregistrées en ligne et protégées. Tu peux aussi télécharger une copie de sécurité.</p>` : MODE === "partage" ? `<p class="note"><b>Les données sont enregistrées en ligne.</b> Pour que d'autres personnes voient et modifient la même chose : bouton <b>Partager</b> en haut de cette page, puis invite-les avec leur e-mail en tant qu'<b>Éditeur</b>. Chacun envoie les quittances depuis son propre Gmail.</p>` : `<p class="note">Les données sont enregistrées dans ce navigateur, sur cet appareil. Pour ne rien perdre : télécharge une sauvegarde régulièrement et rouvre-la sur un autre appareil avec "Ouvrir une sauvegarde".</p>`}
     <div class="row"><button class="primary" onclick="exportJSON()">Télécharger une sauvegarde</button><button onclick="document.getElementById('importFile').click()">Ouvrir une sauvegarde</button></div>
     <p class="note">Dernière sauvegarde téléchargée : ${S.lastExport ? fd(S.lastExport.slice(0, 10)) : "jamais"}</p>
     ${sectionCopieHebdo()}
@@ -6641,7 +6648,7 @@ function depotRendu(id) { const b = bail(id); modal("Dépôt de garantie rendu",
 async function encaisser(bailId, m) {
   const b = bail(bailId), e = echeance(b, m); if (!e || e.reste <= 0) return;
   confettis();
-  avecAnnuler(() => { S.paiements.push({ id: uid(), bailId, mois: m, montant: e.reste, date: iso(TODAY), mode: "virement" }); save(); render();
+  avecAnnuler(() => { S.paiements.push({ id: uid(), bailId, mois: m, montant: e.reste, date: iso(TODAY), mode: "virement" }); premierSucces(); save(); render();
     toast(`${eur(e.reste)} reçus · quittance prête`); });
 }
 function saisirPaiement(bailId, m) {
@@ -6650,7 +6657,7 @@ function saisirPaiement(bailId, m) {
     ${fld("Montant reçu (€)", "montant", e.reste, "number", "", "required")}${fld("Reçu le", "date", iso(TODAY), "date", "", "required")}
     ${sel("Moyen", "mode", "virement", [["virement", "Virement"], ["prelevement", "Prélèvement"], ["cheque", "Chèque"], ["especes", "Espèces"], ["caf", "CAF / APL versée au bailleur"]])}
     ${planActif || m > CUR ? "" : blocEtaler()}`,
-    d => { if (!(+d.montant > 0)) { toast("Le montant doit être supérieur à 0."); return false; } S.paiements.push({ id: uid(), bailId, mois: m, montant: r2(+d.montant), date: d.date, mode: d.mode });
+    d => { if (!(+d.montant > 0)) { toast("Le montant doit être supérieur à 0."); return false; } S.paiements.push({ id: uid(), bailId, mois: m, montant: r2(+d.montant), date: d.date, mode: d.mode }); premierSucces();
       const bb = bail(bailId);
       if (d.etaler && poserPlan(bb, +d.mens, d.debut)) toast(`${eur(d.montant)} enregistrés · reste étalé : ${eur(bb.plan.mensualite)} par mois pendant ${Math.ceil(bb.plan.dette / bb.plan.mensualite - 1e-9)} mois`);
       else toast(`${eur(d.montant)} enregistrés`); },
@@ -7677,7 +7684,7 @@ async function ouvrirPortail(bailId) {
   if (!b.portail) {
     modal("🔗 Espace locataire", `<div class="full">${grosMsg("attention", `Donne à ${esc(nomCourt(b.nom))} son propre espace`, "Un lien privé, sans compte ni mot de passe : il l'ouvre sur son téléphone quand il veut.")}</div>
       <div class="full"><b>Ce qu'il verra</b><ul class="note"><li>s'il est à jour ou ce qu'il reste à payer, et le prochain loyer ;</li><li>ses quittances des 12 derniers mois, en PDF ;</li><li>son bail et ses états des lieux rangés dans l'appli ;</li><li>en haut, les papiers que tu attends de lui (attestation d'assurance…), avec un bouton pour te les envoyer ;</li><li>un bouton pour te signaler un problème (fuite, panne…) avec une photo : tu es prévenu tout de suite.</li></ul>
-      <b>Ce qu'il ne verra jamais</b><p class="note">Les autres locataires, la compta, la banque, tes associés, tes autres documents.</p></div>`,
+      <b>Ce qu'il ne verra jamais</b><p class="note">Les autres locataires, la compta, la banque, tes autres documents.</p></div>`,
       () => { creerPortail(bailId); return true; }, { ok: "Créer son lien", lecture: true });
     return;
   }
@@ -7903,7 +7910,8 @@ function appliquerLectureDoc(d, ctx, credits) {
     const f = document.getElementById("mform"); if (f) ["date", "montant", "categorie", "libelle"].forEach(k => f.elements[k] && f.elements[k].value && f.elements[k].classList.add("auto"));
     return;
   }
-  modal("🤖 Lecture par l'IA", `<div class="full">${grosMsg(d.type === "bail" ? "attention" : "ok", d.type === "bail" ? "C'est un bail" : "Rien à remplir pour ce document", esc(d.resume) + (d.type === "bail" ? " Pour créer le locataire, ouvre Biens › + Ajouter un locataire › 🤖 Remplir depuis le bail." : "") + esc(rem) + esc(reste))}</div>`, () => true, { ok: "Fermer", lecture: true });
+  if (d.type === "bail") { modal("🤖 Lecture par l'IA", `<div class="full">${grosMsg("attention", "C'est un bail", esc(d.resume) + esc(rem) + esc(reste))}</div>`, () => { setTimeout(() => editBail(null, bid || undefined), 50); return true; }, { ok: "👤 Créer le locataire", lecture: true }); return; }
+  modal("🤖 Lecture par l'IA", `<div class="full">${grosMsg("ok", "Rien à remplir pour ce document", esc(d.resume) + esc(rem) + esc(reste))}</div>`, () => true, { ok: "Fermer", lecture: true });
 }
 /* ================= Compléter les fiches avec les papiers déjà rangés =================
    Pour chaque logement : ce qui manque (surface et DPE, e-mail, téléphone et dépôt du locataire, fin de son assurance, taxe foncière),
@@ -8367,7 +8375,7 @@ const texteDrive = (complet) => complet ? `<div class="drive-explique">
   <p><b>✅ Ce que la connexion permet</b></p>
   <ul><li>Ouvrir le <b>sélecteur de Google</b> : tu coches toi-même les <b>dossiers</b> de tes locations (plusieurs d'un coup) ou des fichiers. L'appli ne lit <b>que ceux-là</b>, jamais le reste de ton Drive. Tu peux en ajouter ou en retirer quand tu veux. Google ne donne pas le contenu d'un dossier : il faut toucher les fichiers dedans.</li>
   <li><b>Ranger tout seul</b> dans l'appli ceux dont elle est sûre (type et logement reconnus), et te <b>proposer</b> les autres et ce qu'il manque à compléter. Tu peux tout annuler d'un geste.</li>
-  <li>Copier un document choisi dans l'appli, pour que tes associés l'ouvrent sans accès à ton Drive.</li></ul>
+  <li>Copier un document choisi dans l'appli, pour qu'il s'ouvre même sans accès à ton Drive.</li></ul>
   <p><b>🚫 Ce qu'elle ne permet pas</b></p>
   <ul><li><b>Voir le reste de ton Drive</b> : ni tes autres dossiers, ni tes autres fichiers.</li>
   <li><b>Rien modifier, rien partager</b> : elle ne renomme, ne déplace, ne supprime et ne partage rien dans ton Drive.</li></ul>
@@ -8606,9 +8614,10 @@ function sectionDriveReglages() {
     <div class="row" style="margin-top:10px"><button class="small primary" onclick="go('docs')">Voir mes documents</button><button class="small" onclick="go('docs');setTimeout(ajouterDossierPartage,300)">+ Partager un autre dossier</button></div>
     <details class="pq"><summary>Choisir aussi des fichiers un par un (facultatif)</summary><p class="note">Seulement pour un fichier rangé hors de ces dossiers.</p><div class="row">${ok ? `<button class="small ghost" onclick="debrancherDrive()">Débrancher les fichiers un par un</button>` : `<button class="small ghost" onclick="connecterDrive('choix')">Choisir des fichiers un par un</button>`}</div></details>`;
   return `${ok ? `<p class="note">✅ Connecté${DRIVEG.adresse ? ` avec <b>${esc(DRIVEG.adresse)}</b>` : ""}. </p>${DRIVEG.mode === "complet" ? `<p class="drive-avant">Accès en lecture à <b>tout</b> ton Drive (essai). Plus utile avec le partage de dossiers (Docs › + Ajouter un dossier) : touche <b>Débrancher</b> pour le retirer.</p>` : ""}${blocConnecte()}${DRIVEG.large ? `<p class="drive-avant">⚠️ Ton Drive est branché avec un accès large (lecture de tout le Drive). Touche <b>Débrancher</b> puis <b>Connecter</b> pour ne donner accès qu'à ce que tu choisis.</p>` : ""}` : DRIVEG.perdu ? `<p class="note">⚠️ La connexion à ton Drive s'est arrêtée (accès retiré ou expiré). Reconnecte-la.</p>` : ""}
-    <p class="note">📁 Pour que l'appli lise des <b>dossiers entiers</b>, partage-les avec elle depuis ton Drive : <a href="#docs">Docs › + Ajouter un dossier</a>. La connexion ci-dessous sert seulement à choisir des fichiers un par un.</p>
-    <details class="pq"><summary>Ce que la connexion permet et ne permet pas</summary>${texteDrive(ok && DRIVEG.mode === "complet")}</details>
-    <div class="row" style="margin-top:10px">${ok ? `<button class="small" onclick="go('docs')">Voir ce qu'il a trouvé</button><button class="small ghost" onclick="debrancherDrive()">Débrancher</button>` : `<button class="small primary" onclick="connecterDrive()">Connecter mon Google Drive</button>`}</div>`;
+    <p class="note">📁 Partage le dossier de tes locations avec l'appli : elle le lit en lecture seule, sous-dossiers compris.</p>
+    <div class="row" style="margin-top:10px"><button class="primary" onclick="partagerDossierDepuisReglages()">📁 Partager mon dossier</button>${ok ? `<button class="small" onclick="go('docs')">Voir ce qu'il a trouvé</button>` : ""}</div>
+    <details class="pq"><summary>Plus : choisir des fichiers un par un</summary><p class="note">Seulement pour quelques fichiers rangés ailleurs.</p>${texteDrive(ok && DRIVEG.mode === "complet")}
+      <div class="row" style="margin-top:10px">${ok ? `<button class="small ghost" onclick="debrancherDrive()">Débrancher</button>` : `<button class="small" onclick="connecterDrive()">Choisir des fichiers un par un</button>`}</div></details>`;
 }
 /* Message avec plusieurs boutons (ex : Voir · Annuler) */
 function toastActions(msg, actions) {
@@ -8636,7 +8645,7 @@ function pageDocs() {
   if (!MCP && SB && !estProprio()) return `<div class="head"><div><h1>Documents</h1><p>Les documents de l'espace sont rangés dans chaque logement.</p></div></div>
     <section class="card"><h2>📁 Le Drive de l'espace</h2><p class="note">Le Drive est géré par le propriétaire de l'espace (<b>${esc(nomProprio())}</b>) : lui seul le connecte et range les documents, pour que tout reste au bon endroit. Tu retrouves tout dans chaque logement et chaque locataire. Il te manque un document ? Demande-lui de le ranger, ou ajoute-le toi-même depuis la fiche du logement.</p>
     <div class="row" style="margin-top:10px"><a class="btn primary" href="#biens">Voir les logements</a>${ouvrirDrive}</div></section>`;
-  if (!MCP && !SB) return `<div class="head"><div><h1>Documents</h1><p>Tous les documents du Drive de la SCI.</p></div></div><div class="empty">Les documents du Drive s'affichent dans la version en ligne de l'appli (claude.ai), avec Google Drive connecté.</div>`;
+  if (!MCP && !SB) return `<div class="head"><div><h1>Documents</h1><p>Tous les documents de ton Drive.</p></div></div><div class="empty">Les documents du Drive s'affichent dans la version en ligne de l'appli (claude.ai), avec Google Drive connecté.</div>`;
   if (DOCS.etat === "vide") { DOCS.etat = "attente"; setTimeout(indexerDrive, 0); }
   if (!MCP) return pageDocsDrive();
   const racines = [...new Set(DOCS.fichiers.map(f => f.chemin[0]).filter(Boolean))].sort(); RACINES = ["", ...racines];
@@ -8776,23 +8785,26 @@ async function blobDrive(x) {
   if (!r.ok) throw new Error("Google Drive refuse ce fichier (" + r.status + ")");
   return r.blob();
 }
+function partagerDossierDepuisReglages() {
+  if (PARTAGE.etat === "pret") return ajouterDossierPartage();
+  toast("Un instant…"); (PARTAGE.etat === "inconnu" ? chargerPartage() : Promise.resolve()).then(() => ajouterDossierPartage(), () => ajouterDossierPartage());
+}
 function ajouterDossierPartage() {
   if (!estProprio()) { toast(msgProprio("ajouter les dossiers de l'espace")); return; }
   if (PARTAGE.etat !== "pret") { toast(PARTAGE.etat === "inconnu" ? "Un instant…" : "Le partage de dossiers n'est pas encore installé."); if (PARTAGE.etat === "inconnu") chargerPartage(); return; }
   const a = PARTAGE.adresse;
-  modal("Ajouter un dossier", `<div class="full partage-aide">
-    <p>Partage ton dossier avec l'appli, <b>comme avec un associé</b> : elle le lit en <b>lecture seule</b>, avec ses sous-dossiers, et rien d'autre de ton Drive.</p>
-    <p class="adresse-appli"><code id="adr-appli">${esc(a)}</code><button type="button" class="small primary" onclick="copierTexte(document.getElementById('adr-appli').textContent)">Copier</button></p>
-    <ol>
-      <li>Touche <b>Copier</b> ci-dessus.</li>
-      <li>Ouvre ton Drive et trouve le dossier (par exemple "02 - GTP Invest").</li>
-      <li><b>📱 Téléphone</b> : touche <b>⋮</b> à côté du dossier › <b>Partager</b>.<br><b>💻 Ordinateur</b> : clic droit sur le dossier › <b>Partager</b> › <b>Partager</b>.</li>
-      <li>Colle l'adresse, laisse <b>Lecteur</b>, décoche <b>Envoyer une notification</b> si la case est là, puis <b>Envoyer</b>.</li>
-      <li>Reviens ici et touche <b>C'est fait</b>.</li>
+  modal("Partager ton dossier", `<div class="full partage-aide">
+    <p>L'appli lit ton dossier en <b>lecture seule</b>, sous-dossiers compris. Rien d'autre de ton Drive.</p>
+    <code id="adr-appli" class="adresse-seule">${esc(a)}</code>
+    <button type="button" class="primary big plein" onclick="copierTexte(document.getElementById('adr-appli').textContent)">📋 Copier l'adresse</button>
+    <ol class="etapes-courtes">
+      <li>Touche <b>Copier l'adresse</b>.</li>
+      <li>Dans Google Drive, sur ton dossier (ex : "Mes locations") : <b>⋮</b> › <b>Partager</b>.<br><span class="note">Sur ordinateur : clic droit › Partager.</span></li>
+      <li>Colle l'adresse, laisse <b>Lecteur</b>, touche <b>Envoyer</b>.</li>
+      <li>Reviens ici, touche <b>C'est fait</b>.</li>
     </ol>
     <p><a class="btn" href="https://drive.google.com/drive/my-drive" target="_blank" rel="noopener">Ouvrir mon Drive ↗</a></p>
-    ${comptesGoogle()}
-    <p class="note">Pour arrêter : dans ton Drive, <b>Partager</b> › retire l'adresse de l'appli.</p></div>`,
+    <details class="pli-mini"><summary>Plus</summary>${comptesGoogle()}<p class="note">Si Google propose "Envoyer une notification", tu peux la décocher. Pour arrêter : dans ton Drive, <b>Partager</b> › retire l'adresse de l'appli.</p></details></div>`,
     () => { closeOverlay(); verifierPartage(); return false; }, { ok: "C'est fait", lecture: true });
 }
 async function verifierPartage() {
@@ -9011,7 +9023,7 @@ function sectionIA() {
   if (!r) return `<section class="card ia-card"><h2>🤖 Demander le bilan à l'IA</h2>
     <p class="note">Elle regarde les noms de tes dossiers et te fait un bilan : combien de logements à créer (avec nom, adresse, type), quel dossier va avec quel logement, tes locataires actuels et anciens. <b>Tu corriges et tu valides</b> avant que quoi que ce soit change.</p>
     ${erreur}${bloque ? msgBlocage(c) : c && !c.illimite ? grosMsg("attention", `⚠️ ${plur(c.par_mois, "analyse")} par mois`, `${resteIA(c)} Partage d'abord tous tes dossiers, puis lance une seule analyse.`) : ""}
-    ${bouton("primary big", "🤖 Qu'est-ce que tu me suggères ?")}<p class="note" style="margin-top:8px">🔒 Ces crédits sont à toi : tes associés ne peuvent pas les utiliser.</p></section>`;
+    ${bouton("primary big", "🤖 Qu'est-ce que tu me suggères ?")}<p class="note" style="margin-top:8px">🔒 Ces crédits sont à toi : les autres membres ne peuvent pas les utiliser.</p></section>`;
   const bienDe = x => x.bien_id && bien(x.bien_id) ? x.bien_id : ((S.biens.find(bi => x.bien_a_creer && normTxt(bi.nom) === normTxt(x.bien_a_creer)) || {}).id || "");
   const P = propositionsIA(), info = [...(r.locataires_actuels || []).filter(x => !S.baux.some(b => normTxt(b.nom) === normTxt(x.nom))).map(x => { const bid = bienDe(x), fb = bid && bailDansDrive(x.nom); return `<li class="deux"><span class="tx">👤 Locataire actuel probable : <b>${esc(x.nom)}</b>${bid ? " · " + esc(bien(bid).nom) : x.bien_a_creer ? " · " + esc(x.bien_a_creer) + " (logement à créer d'abord)" : ""}<small>${esc(x.raison || "")}</small></span>${bid ? `<span class="acts-li">${fb ? `<button type="button" class="small primary" onclick="creerDepuisBailDrive('${fb.id}','${bid}')">🤖 Créer depuis son bail</button>` : `<button type="button" class="small" onclick="editBail(null,'${bid}')">Ajouter</button>`}</span>` : ""}</li>`; }),
     ...(r.biens_sans_dossier || []).filter(x => bien(x.bien_id)).map(x => `<li><span class="tx">❓ <b>${esc(bien(x.bien_id).nom)}</b> : aucun dossier trouvé<small>${esc(x.remarque || "")}</small></span></li>`)];
@@ -9137,7 +9149,7 @@ function importerDossier() {
   if (LECTURE) { toast("En lecture seule, tu ne peux pas importer."); return; }
   if (!S.biens.length) { toast("Ajoute d'abord tes logements : l'appli range chaque document dans le bon."); return; }
   modal("Importer depuis ton appareil", `<div class="full imp-aide">
-    <p><b>📦 Un dossier entier, sous-dossiers compris</b> : sur ordinateur, sur <a href="https://drive.google.com" target="_blank" rel="noopener">drive.google.com</a>, fais un <b>clic droit</b> sur le dossier (par exemple "02 - GTP Invest") › <b>Télécharger</b>. Google te donne un fichier <b>.zip</b> : choisis-le ici. Tu peux aussi choisir plusieurs fichiers de ton appareil.</p>
+    <p><b>📦 Un dossier entier, sous-dossiers compris</b> : sur ordinateur, sur <a href="https://drive.google.com" target="_blank" rel="noopener">drive.google.com</a>, fais un <b>clic droit</b> sur le dossier (par exemple "Mes locations") › <b>Télécharger</b>. Google te donne un fichier <b>.zip</b> : choisis-le ici. Tu peux aussi choisir plusieurs fichiers de ton appareil.</p>
     <label class="fl">Un .zip ou des fichiers<input type="file" name="fichiers" multiple accept="${ACCEPT_IMPORT}" onchange="if(this.files.length){lireImport([...this.files])}"></label>
     <p class="note">L'appli devine le logement et le type de chaque document et te montre la liste <b>avant</b> de copier quoi que ce soit.</p></div>`,
     (d, f) => { const fs = [...f.querySelector("input[name=fichiers]").files]; if (!fs.length) { toast("Choisis un .zip ou des fichiers."); return false; } lireImport(fs); return false; }, { ok: "Lire", lecture: true });
@@ -9242,7 +9254,7 @@ function pageDocsDrive() {
     const L = vue === "tout" ? chercherDocsDans(q, "") : chercherDocsDans(q, "").filter(f => !estRange(f));
     return `<a class="back" href="#docs" onclick="event.preventDefault();view.docVue='';view.docQ='';render()">← Documents</a>
     <div class="head"><div><h1>${vue === "tout" ? "🗂 Tous les documents" : "📥 Pas encore rangés"}</h1><p>${vue === "tout" ? `${DOCS.fichiers.length} documents de ton Drive` : "Les documents de ton Drive qui ne sont dans aucun logement."}</p></div></div>
-    ${vue === "nonranges" ? `<div class="card nr-aide"><p><b>Pas d'inquiétude :</b> souvent ce sont des papiers de la SCI elle-même (statuts, Kbis, banque, compta, assemblées). Ils restent dans ton Drive et se retrouvent avec la recherche.</p>${SB && estProprio() ? `<p class="note">Pour ranger le reste d'un coup, l'IA regarde les noms et les dossiers et te propose un logement pour chacun.</p><div class="row"><button class="small primary" onclick="view.docVue='';lancerIA()">🤖 Ranger avec l'IA</button></div>` : ""}<p class="note small">Ou touche un document pour le ranger à la main.</p></div>` : ""}
+    ${vue === "nonranges" ? `<div class="card nr-aide"><p><b>Pas d'inquiétude :</b> souvent ce sont des papiers ${estPerso() ? "généraux (banque, impôts, compta)" : "de la SCI elle-même (statuts, Kbis, banque, compta, assemblées)"}. Ils restent dans ton Drive et se retrouvent avec la recherche.</p>${SB && estProprio() ? `<p class="note">Pour ranger le reste d'un coup, l'IA regarde les noms et les dossiers et te propose un logement pour chacun.</p><div class="row"><button class="small primary" onclick="view.docVue='';lancerIA()">🤖 Ranger avec l'IA</button></div>` : ""}<p class="note small">Ou touche un document pour le ranger à la main.</p></div>` : ""}
     ${recherche("Chercher…")}<div id="docres">${listeDocs(L, lim)}</div>`;
   }
   const parBien = S.biens.map(bi => ({ bi, n: S.fichiers.filter(f => f.bienId === bi.id).length + edlsDuBien(bi.id).length }));
@@ -9263,7 +9275,7 @@ function pageDocsDrive() {
   ${recents.length && !charge ? `<section><h2 class="sec">Derniers ajoutés</h2><ul class="todo docs">${recents.map(ligneDoc).join("")}</ul></section>` : ""}
   <section class="card"><div class="sec-head"><h2>📁 Mes dossiers Drive</h2></div>
     ${tous.length || seuls.length ? `<ul class="lr-list">${tous.map(d => ligneDos(d, nbDans(d.id))).join("")}${seuls.length ? ligneDos({ id: "_seuls", nom: "Fichiers choisis un par un", ico: "📄" }, seuls.length) : ""}</ul>`
-      : `<p class="note">Partage les dossiers de tes locations avec l'appli, <b>comme avec un associé</b> : elle les lit en <b>lecture seule</b>, sous-dossiers compris, et range chaque document dans le bon logement. Rien d'autre de ton Drive.</p>`}
+      : `<p class="note">Partage les dossiers de tes locations avec l'appli, <b>comme avec un proche</b> : elle les lit en <b>lecture seule</b>, sous-dossiers compris, et range chaque document dans le bon logement. Rien d'autre de ton Drive.</p>`}
     <div class="row" style="margin-top:12px">${ajouter()}${menuPlus([[`📄 Des fichiers un par un`, DRIVEG.etat === "oui" ? "choisirFichiersDrive()" : "connecterDrive('choix')"], ["📦 Importer un .zip", "importerDossier()"], ["🔌 Mes documents sont ailleurs (Dropbox…)", "ouvrirDemandeIntegration('Dropbox')"]])}</div>
     ${vieux ? `<p class="note" style="margin-top:10px">💡 Les dossiers marqués "ancienne méthode" ne montrent que les fichiers touchés un par un : ouvre-les et partage-les avec l'appli pour tout lire.</p>` : ""}
     ${complet ? `<div class="drive-avant" style="margin-top:12px">Tu as aussi autorisé la lecture de <b>tout</b> ton Drive (essai du 17/11). Avec le partage de dossiers, ce n'est plus utile. <button class="small" onclick="debrancherDrive()">Retirer cet accès</button></div>` : ""}
@@ -9614,7 +9626,7 @@ function docQuittance(bailId, m) {
     email: { objet: `Quittance de loyer – ${fm(m)}`, corps: `Bonjour,\n\nVous trouverez ci-joint votre ${total ? "quittance de loyer" : "reçu"} pour ${fm(m)} (${eur(montant)}).\n\nBonne journée,\n${S.sci.gerant || ""}\n${S.sci.nom || ""}` },
     onSent: total ? () => { S.quittances[b.id + "|" + m] = iso(TODAY); } : null, sentLabel: "Déjà envoyée autrement", haut: true } };
 }
-function quittance(bailId, m) { const e = bail(bailId) && echeance(bail(bailId), m); if (e && !e.paye && !solde(e)) return avis(bailId, m); const d = docQuittance(bailId, m); if (!d) return toast("Pas de loyer suivi pour ce mois-là."); showDoc(d.html, d.o); }
+function quittance(bailId, m) { const e = bail(bailId) && echeance(bail(bailId), m); if (e && !e.paye && !solde(e)) return avis(bailId, m); const d = docQuittance(bailId, m); if (!d) return toast("Pas de loyer suivi pour ce mois-là."); premierSucces(); showDoc(d.html, d.o); }
 const ENVOIS = new Set();
 /* Rien ne part sans validation : on ouvre l'aperçu, l'envoi se fait depuis l'aperçu */
 async function envoyerQuittance(bailId, m, silencieux) { if (!silencieux) quittance(bailId, m); return false; }

@@ -18,22 +18,22 @@ let KO = 0; const ok = (n, v) => { console.log((v ? '  ✓ ' : '  ✗ ') + n); i
     ok('bienvenue : "Depuis ton Google Drive" mène au démarrage', await p.evaluate(() => /go\('demarrage'\)/.test(document.querySelector('.bienvenue .suite.reco').getAttribute('onclick'))));
     await p.click('.bienvenue .suite.reco'); await p.waitForTimeout(600);
     await p.screenshot({ path: OUT + '/1-drive.png' });
-    ok('étape 1 : "Partager mon dossier" (0/4)', await p.evaluate(() => location.hash === '#demarrage' && /0\/4 étapes/.test(document.body.innerText) && !!document.querySelector('.dem-e.cur button.primary') && /Partager mon dossier/.test(document.querySelector('.dem-e.cur').innerText)));
+    ok('guide : carte Drive facultative "Partager mon dossier", pas d\'étape Drive imposée', await p.evaluate(() => location.hash === '#demarrage' && /Bien démarrer/.test(document.body.innerText) && !!document.querySelector('.dem-drive button.primary') && /Partager mon dossier/.test(document.querySelector('.dem-drive').innerText) && /facultatif/.test(document.querySelector('.dem-drive').innerText) && !/Branche ton Google Drive/.test(document.body.innerText)));
     // Drive partagé (simulé)
     await p.evaluate(() => { PARTAGE = { etat: 'pret', adresse: 'lecture@exemple.iam', racines: [{ dossier: 'D1', nom: 'Locations' }] };
       DOCS = { etat: 'pret', n: 2, fichiers: [{ id: 'fb1', titre: 'Bail Dupont signé.pdf', type: 'application/pdf', partage: true, parent: 'D2', modif: '2026-01-02' }, { id: 'fd1', titre: 'DPE Rennes.pdf', type: 'application/pdf', partage: true, parent: 'D2', modif: '2025-03-12' }],
         dossiers: { D1: { titre: 'Locations', chemin: ['Locations'] }, D2: { titre: 'Appart Rennes', chemin: ['Locations', 'Appart Rennes'], ancetres: ['D1'] } } }; IA.credits = { illimite: false, par_mois: 5, par_jour: 2, mois_restant: 5, jour_restant: 2, docs_restants: 10 }; render(); });
     await p.waitForTimeout(400);
-    ok('étape 2 : bilan de l\'IA proposé (1/4)', await p.evaluate(() => /1\/4 étapes/.test(document.body.innerText) && /Qu'est-ce que tu me suggères/.test(document.querySelector('.dem-e.cur').innerText)));
+    ok('Drive partagé : bilan de l\'IA proposé', await p.evaluate(() => /Qu'est-ce que tu me suggères/.test(document.querySelector('.dem-drive').innerText)));
     await p.screenshot({ path: OUT + '/2-bilan.png' });
     // réponse de l'IA (simulée)
     await p.evaluate(() => { S.sci.ia = { date: new Date().toISOString(), res: { resume: 'Un appartement à Rennes, loué à Jean Dupont.', biens_a_creer: [{ nom: 'Appart Rennes', adresse: '41 rue de Beauchamps, 35000 Rennes', type: 'Appartement', dossiers: ['D2'], raison: 'Dossier dédié' }], liens: [], locataires_actuels: [{ nom: 'Jean Dupont', bien_a_creer: 'Appart Rennes', raison: 'Bail signé dans le dossier' }], anciens_locataires: [], biens_sans_dossier: [] } }; IA.fait = true; render(); });
     await p.waitForTimeout(300);
-    ok('étape 2 : logement à créer, modifiable', await p.evaluate(() => /Logements à créer \(1\)/.test(document.querySelector('.dem-e.cur').innerText) && document.querySelector('.dem-e.cur input[name=n0]').value === 'Appart Rennes'));
-    await p.click('.dem-e.cur button:has-text("Appliquer ce qui est coché")'); await p.waitForTimeout(1500);
+    ok('étape 2 : logement à créer, modifiable', await p.evaluate(() => /Logements à créer \(1\)/.test(document.querySelector('.dem-drive').innerText) && document.querySelector('.dem-drive input[name=n0]').value === 'Appart Rennes'));
+    await p.click('.dem-drive button:has-text("Appliquer ce qui est coché")'); await p.waitForTimeout(1500);
     await p.screenshot({ path: OUT + '/3-locataires.png' });
     ok('logement créé avec son adresse, toujours sur le démarrage', await p.evaluate(() => S.biens.length === 1 && S.biens[0].cp === '35000' && location.hash === '#demarrage'));
-    ok('étape 3 : Jean Dupont, "Créer depuis son bail" (bail trouvé dans le Drive)', await p.evaluate(() => /2\/4 étapes/.test(document.body.innerText) && /Jean Dupont/.test(document.querySelector('.dem-e.cur').innerText) && /Créer depuis son bail/.test(document.querySelector('.dem-e.cur').innerText)));
+    ok('Drive : Jean Dupont, "Créer depuis son bail" (bail trouvé dans le Drive) ; "Tes logements" coché', await p.evaluate(() => /Jean Dupont/.test(document.querySelector('.dem-drive').innerText) && /Créer depuis son bail/.test(document.querySelector('.dem-drive').innerText) && [...document.querySelectorAll('.dem-e.ok')].some(x => /Tes logements/.test(x.innerText))));
     // ajout à la main : on reste sur le démarrage
     await p.evaluate(() => editBail(null, S.biens[0].id)); await p.waitForTimeout(300);
     await p.fill('#mform input[name=nom]', 'Jean Dupont'); await p.fill('#mform input[name=loyerHC]', '500'); await p.fill('#mform input[name=dateEntree]', '2026-01-01');
@@ -42,11 +42,11 @@ let KO = 0; const ok = (n, v) => { console.log((v ? '  ✓ ' : '  ✗ ') + n); i
     console.log('   (hash après ajout :', await p.evaluate(() => location.hash + ' baux=' + S.baux.length + ' overlay=' + !document.getElementById('overlay').hidden + ' toast=' + ((document.getElementById('toast') || {}).textContent || '')), ')');
     ok('locataire créé, on reste sur le démarrage', await p.evaluate(() => S.baux.length === 1 && location.hash === '#demarrage'));
     await p.screenshot({ path: OUT + '/4-fin.png', fullPage: true });
-    ok('fin : "C\'est prêt" + récap (1 logement, 1 locataire)', await p.evaluate(() => /C'est prêt/.test(document.body.innerText) && /4\/4 étapes/.test(document.body.innerText) && /1\s*logement/.test(document.querySelector('.dem-recap').innerText) && /1\s*locataire/.test(document.querySelector('.dem-recap').innerText)));
+    ok('fin : logements et locataires cochés dans le guide, la carte Drive passe aux fiches', await p.evaluate(() => [...document.querySelectorAll('.dem-e.ok')].filter(x => /Tes logements|Tes locataires/.test(x.innerText)).length === 2 && !/Jean Dupont/.test((document.querySelector('.dem-drive') || {}).innerText || '')));
     // passer une étape
     await p.evaluate(() => { S.faits['dem-fiches'] = ''; S.baux = []; render(); }); await p.waitForTimeout(200);
-    await p.click('.dem-e.cur button:has-text("Plus tard")'); await p.waitForTimeout(300);
-    ok('"Plus tard" passe l\'étape', await p.evaluate(() => !!S.faits['dem-locataires'] && !document.querySelector('.dem-e.cur') || /fiches/.test((document.querySelector('.dem-e.cur') || {}).innerText || 'fiches')));
+    await p.click('.dem-drive button:has-text("Plus tard")'); await p.waitForTimeout(300);
+    ok('"Plus tard" passe l\'étape', await p.evaluate(() => !!S.faits['dem-locataires'] && !/Jean Dupont/.test((document.querySelector('.dem-drive') || {}).innerText || '')));
     ok('aucune lecture IA consommée', appelsIA === 0);
     ok('pas de défilement horizontal', await p.evaluate(() => document.documentElement.scrollWidth <= innerWidth));
   } finally { await p.evaluate(async () => { await SB.from('espaces').delete().eq('id', ESPACE); }); }

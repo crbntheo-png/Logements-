@@ -26,7 +26,7 @@ let ok = 0, ko = 0; const t = (c, m) => { c ? ok++ : ko++; console.log((c ? 'OK 
     DRIVEG = { etat: 'non' }; DOCS = { etat: 'vide', fichiers: [], dossiers: {} }; go('docs'); render(); });
   await p.waitForTimeout(1500); await p.evaluate(() => render()); await p.waitForTimeout(300);
   await p.screenshot({ path: __dirname + '/b47-vide.png', fullPage: true });
-  t(await p.isVisible('text=comme avec un associé'), 'sans Drive connecté : explique le partage de dossiers');
+  t(await p.isVisible('text=comme avec un proche'), 'sans Drive connecté : explique le partage de dossiers');
   t(!(await p.isVisible('text=Lire mes dossiers en entier')) && !(await p.isVisible('text=Connecte ton Google Drive')), 'plus d’accès à tout le Drive proposé, plus d’écran Google obligatoire');
   await p.click('button:has-text("+ Ajouter un dossier")'); await p.waitForTimeout(300);
   await p.screenshot({ path: __dirname + '/b47-partager.png' });

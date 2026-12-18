@@ -97,7 +97,7 @@ const id = c => (c + 'x'.repeat(28)).slice(0, 28);
     const l = await p.evaluate(async id => (await SB.from('partage_dossiers').select('espace_id').eq('dossier_id', id).maybeSingle()).data, IDS.L);
     ok(`dossier déjà utilisé ici : gardé dans cet espace sans question (${v.f.includes('Quittance.pdf') ? 'lu' : 'pas lu'})`, l && l.espace_id === E1 && v.f.includes('Quittance.pdf') && !v.carte);
     // Réglages et "Ajouter un dossier" : comptes Google reconnus + "Un autre compte Google"
-    const modale = await p.evaluate(() => { ajouterDossierPartage(); const t = document.getElementById('overlay').innerText; closeOverlay(); return t; });
+    const modale = await p.evaluate(() => { ajouterDossierPartage(); const t = document.getElementById('overlay').textContent; closeOverlay(); return t; });
     ok('"Ajouter un dossier" : comptes reconnus et "+ Un autre compte Google"', /test-a@gestion-test\.fr/.test(modale) && /Un autre compte Google/.test(modale));
     const aucun = await p.evaluate(async () => { window.__racines = []; PARTAGE.racines = []; await verifierPartage(); return document.getElementById('toast').innerText; });
     ok(`rien de partagé : bouton "Il est sur un autre compte Google" (${aucun.replace(/\n/g, ' ')})`, /autre compte Google/.test(aucun));
