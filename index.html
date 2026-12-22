@@ -10289,7 +10289,7 @@ function cumulBaseAu(L, fin) {
   const A = +L.cumulAu || 0, c = L.cumul === "" || L.cumul == null ? null : Math.min(v, Math.max(0, +L.cumul || 0));
   if (!A || c === null) return theo(fin);
   const finA = new Date(A + 1, 0, 1);
-  return fin <= finA ? Math.min(theo(fin), c) : Math.min(v, c + v / n * j360(finA, fin) / 360);
+  return fin < finA ? Math.min(theo(fin), c) : Math.min(v, c + v / n * j360(finA, fin) / 360);
 }
 /* ===== Vente d'un bien : sortie de l'actif (SCI à l'IS) =====
    bi.vente = { date, prix, frais, prets } ; un lot vendu sort sa quote-part des lignes de l'immeuble. La dotation court jusqu'au jour de la vente
@@ -10387,7 +10387,7 @@ function htmlVente(bi, v, c) {
     <p class="note">L'argent reste dans la SCI : le verser aux associés (dividendes) sera taxé en plus (prélèvement de 30 % en général).</p>`;
   if (c.exoPrix) return `<div>${grosMsg("ok", "Pas d'impôt sur la plus-value", `Prix de ${eur(c.prix)} : pas plus de 15 000 € (CGI art. 150 U).`)}</div>`;
   return `<table class="decl"><tbody>${L("Prix de vente − frais de vente", eur(c.cession))}${L(`− Prix d'achat (${eur(c.achat)}) + frais d'achat (${c.faF ? "forfait 7,5 %" : "réels"} : ${eur(c.fa)}) + travaux (${c.trF ? "forfait 15 %" : "réels"} : ${eur(c.tr)})${c.amort ? ` − amortissements déduits en meublé (${eur(c.amort)})` : ""}`, eur(c.acq))}${L("Plus-value brute", eur(c.brute), 1)}
-    ${L(`Détenu ${c.n} an${c.n > 1 ? "s" : ""} : abattement impôt ${Math.round(c.ab.ir * 1000) / 10} %, prélèvements sociaux ${Math.round(c.ab.ps * 1000) / 10} %`, "")}${L(`Impôt 19 % sur ${eur(c.pvIR)}`, eur(c.ir))}${L(`Prélèvements sociaux 17,2 % sur ${eur(c.pvPS)}`, eur(c.ps))}${c.sur ? L(`Taxe sur les plus-values de plus de 50 000 €`, eur(c.sur)) : ""}${L("Impôt total", eur(c.impot), 1)}${c.crd ? L("− Prêt remboursé par le notaire", eur(c.crd)) : ""}${L("Ce que tu touches", eur(c.net), 1)}</tbody></table>
+    ${L(`Détenu ${c.n} an${c.n > 1 ? "s" : ""} : abattement impôt ${String(Math.round(c.ab.ir * 1000) / 10).replace(".", ",")} %, prélèvements sociaux ${String(Math.round(c.ab.ps * 1000) / 10).replace(".", ",")} %`, "")}${L(`Impôt 19 % sur ${eur(c.pvIR)}`, eur(c.ir))}${L(`Prélèvements sociaux 17,2 % sur ${eur(c.pvPS)}`, eur(c.ps))}${c.sur ? L(`Taxe sur les plus-values de plus de 50 000 €`, eur(c.sur)) : ""}${L("Impôt total", eur(c.impot), 1)}${c.crd ? L("− Prêt remboursé par le notaire", eur(c.crd)) : ""}${L("Ce que tu touches", eur(c.net), 1)}</tbody></table>
     <p class="note">Le notaire calcule, déclare (formulaire 2048-IMM) et paie cet impôt sur le prix, le jour de la vente.${estPerso() ? " Tu reportes ensuite le montant qu'il te donne sur ta déclaration de revenus." : " Chaque associé le reporte ensuite sur sa déclaration de revenus, pour sa part."}</p>`;
 }
 function vendreBien(bienId) {
@@ -11653,7 +11653,7 @@ function docConvocation(y) {
     onSent: () => { const x = agInfos(y); if (x) { x.convoqueLe = iso(TODAY); S.sci.ag = Object.assign({}, S.sci.ag, { [y]: x }); } }, sentLabel: "Envoyé en recommandé" });
 }
 /* Le registre des décisions : assemblées préparées, PV rangés (le registre légal reste coté et paraphé, ou électronique avec signature avancée) */
-function pvRangeAnnee(yy) { return S.fichiers.find(f => /proc[eè]s.verbal|\bPV\b|assembl[ée]e/i.test(f.nom || "") && String(f.date || "") >= `${yy}-01-01` && String(f.date || "") < `${yy + 1}-01-01`) || null; }
+function pvRangeAnnee(yy) { return S.fichiers.find(f => /assembl[ée]e g[ée]n[ée]rale|\bAGO?\b|approbation des comptes/i.test(f.nom || "") && !/assainissement|copro|syndic|r[ée]ception|[ée]tat des lieux/i.test(f.nom || "") && String(f.date || "") >= `${yy}-01-01` && String(f.date || "") < `${yy + 1}-01-01`) || null; }
 function registreDecisions() {
   const ans = new Set([...Object.keys(S.sci.ag || {}).map(Number), ...Object.keys(S.faits || {}).filter(k => /^fisc-ag-\d{4}$/.test(k)).map(k => +k.slice(-4) - 1)]);
   const L = [...ans].filter(Boolean).sort((p, q) => q - p);
