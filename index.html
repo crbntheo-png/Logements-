@@ -910,6 +910,22 @@ input.code { font-size: 1.6rem; letter-spacing: .4em; text-align: center; font-w
 .sig-capture{display:flex;flex-wrap:wrap;gap:8px;align-items:center;font-size:.9rem}.sig-capture img{width:100%;max-height:220px;object-fit:contain;border-radius:10px;border:1px solid var(--line);background:var(--surface-2)}
 .props-drive h3{margin:16px 0 6px;font-size:1rem}.props-drive .todo li{flex-wrap:wrap}.props-drive .todo li>.row{width:100%;justify-content:flex-end}.props-drive h4{margin:12px 0 2px;font-size:.82rem;text-transform:uppercase;letter-spacing:.04em;color:var(--muted)}
 .btn-drive{width:100%;justify-content:center;padding:14px}.pick-drive{max-height:46vh;overflow:auto}.pick-dos{all:unset;cursor:pointer;display:flex;justify-content:space-between;align-items:center;width:100%;padding:4px 0;font-weight:600}.pick-dos:focus-visible{outline:2px solid var(--accent);border-radius:8px}
+/* Déclarer en ligne pas à pas, comparaison avec le comptable */
+.efi-f { border: 1px solid var(--line); border-radius: 12px; padding: 8px 12px; margin: 4px 0; }
+.efi-f > summary { cursor: pointer; padding: 4px 0; min-height: 32px; }
+.efi-n { float: right; color: var(--muted); font-size: .85rem; }
+.efi-l { display: grid; grid-template-columns: minmax(0, 1fr) auto; align-items: center; gap: 4px 10px; padding: 8px 0; border-top: 1px solid var(--line); }
+.efi-c { display: flex; gap: 8px; align-items: flex-start; min-width: 0; grid-row: span 2; overflow-wrap: anywhere; }
+.efi-l > button { justify-self: end; }
+.efi-c input { width: 20px; height: 20px; flex: none; margin-top: 2px; }
+.efi-c small { display: block; color: var(--muted); }
+.efi-case { display: inline-block; min-width: 36px; }
+.efi-v { font-weight: 700; white-space: nowrap; text-align: right; }
+.efi-v.efi-t { white-space: normal; max-width: 45vw; overflow-wrap: anywhere; font-weight: 600; }
+.cmp-l { padding: 10px 12px; border-radius: 12px; margin: 6px 0; border: 1px solid var(--line); overflow-wrap: anywhere; }
+.cmp-l.cmp-ko { background: var(--bad-soft); border-color: transparent; }
+.cmp-n { font-size: .9rem; margin-top: 2px; }
+.cmp-l .note { margin: 6px 0; }
 </style>
 </head>
 <body>
@@ -2816,7 +2832,7 @@ function taches() {
     ...(cfeConcernee() ? [["cfe", "CFE " + y + " (cotisation foncière des entreprises)", new Date(y, 11, 15), new Date(y, 10, 15), "L'avis est sur l'espace professionnel impots.gouv. Location meublée : concernée (exonérée si les recettes ne dépassent pas 5 000 €). Location nue de logements : pas concernée."]] : [])
   ];
   if (GMAIL && GMAIL.mode !== "google") add({ key: "gmail-google", prio: "soon", date: TODAY, t: "Rebrancher ton Gmail avec Google", d: "Ton Gmail est branché avec un mot de passe d'application, qui ouvre toute ta boîte mail. La connexion Google ne permet que l'envoi : plus sûr, 1 minute.", acts: [["Rebrancher", "reglage('gmail')", "primary"]] });
-  fisc.forEach(([k, t, lim, from, d]) => { const key = "fisc-" + k + "-" + y; if (k === "tf" && S.biens.length && S.biens.every(bi => taxeDe(bi.id, y) || (bi.sansBesoin || []).includes("taxe") || (immeubleDe(bi) && (immeubleDe(bi).sansBesoin || []).includes("taxe")))) return; if (TODAY >= from && TODAY <= addDays(lim, 30) && !fait(key)) add({ key, prio: TODAY > lim ? "urgent" : daysBetween(TODAY, lim) <= 15 ? "soon" : "info", date: lim, done: true, t, d: `Avant le ${fd(lim)}. ${d}`, acts: k === "tf" ? [["Saisir", "taxeFonciere()", "primary"]] : k === "ag" ? [["📝 Préparer le procès-verbal", `pvAG(${y - 1})`, "primary"], ["📅 Date de mes statuts", "dateAGStatuts()"]] : k === "cfe" ? [["Espace professionnel ↗", "window.open('https://cfspro.impots.gouv.fr','_blank','noopener')", "primary"], ["Pas concernée", "cfePasConcernee()"]] : k === "2072" && estIS() ? [["📄 Préparer la liasse", ouvertureIS() ? `liasseIS(${y - 1})` : "ouvertureComptes()", "primary"]] : k === "2044" ? [["Voir mes montants", `view.comptaOnglet='comptable';view.comptaAnnee=${y - 1};go('compta');setTimeout(()=>{const e=document.getElementById('decl2044');if(e)e.scrollIntoView({block:'start'})},300)`, "primary"]] : [] }); });
+  fisc.forEach(([k, t, lim, from, d]) => { const key = "fisc-" + k + "-" + y; if (k === "tf" && S.biens.length && S.biens.every(bi => taxeDe(bi.id, y) || (bi.sansBesoin || []).includes("taxe") || (immeubleDe(bi) && (immeubleDe(bi).sansBesoin || []).includes("taxe")))) return; if (TODAY >= from && TODAY <= addDays(lim, 30) && !fait(key)) add({ key, prio: TODAY > lim ? "urgent" : daysBetween(TODAY, lim) <= 15 ? "soon" : "info", date: lim, done: true, t, d: `Avant le ${fd(lim)}. ${d}`, acts: k === "tf" ? [["Saisir", "taxeFonciere()", "primary"]] : k === "ag" ? (agInfos(y - 1) || {}).date ? [["📝 Préparer le procès-verbal", `pvAG(${y - 1})`, "primary"], ["📅 Date de mes statuts", "dateAGStatuts()"]] : [["✉️ Convoquer les associés", `preparerAG(${y - 1})`, "primary"], ["📝 Préparer le procès-verbal", `pvAG(${y - 1})`], ["📅 Date de mes statuts", "dateAGStatuts()"]] : k === "cfe" ? [["Espace professionnel ↗", "window.open('https://cfspro.impots.gouv.fr','_blank','noopener')", "primary"], ["Pas concernée", "cfePasConcernee()"]] : k === "2072" && estIS() ? [["📄 Préparer la liasse", ouvertureIS() ? `liasseIS(${y - 1})` : "ouvertureComptes()", "primary"], ...(ouvertureIS() ? [["🖥️ Déclarer pas à pas", `declarerEnLigne(${y - 1})`]] : [])] : k === "2044" ? [["Voir mes montants", `view.comptaOnglet='comptable';view.comptaAnnee=${y - 1};go('compta');setTimeout(()=>{const e=document.getElementById('decl2044');if(e)e.scrollIntoView({block:'start'})},300)`, "primary"]] : [] }); });
   // 10. SCI à l'IS : acomptes (15/03, 15/06, 15/09, 15/12) si l'impôt de l'an dernier dépasse 3 000 €, solde avant le 15 mai
   if (estIS() && ouvertureIS()) { try {
     const y = TODAY.getFullYear(), o = ouvertureIS(), isDe = a => +o.an === a ? +o.is || 0 : a > +o.an ? impotIS(a).is : null, prec = isDe(y - 1);
@@ -5461,7 +5477,7 @@ ${estPerso() ? "" : (`  <section class="card"><h2>Part de chaque associé</h2>
     comptable: () => `<p class="note c-note">Pour préparer ta déclaration ou la donner à ton comptable. Rien d'obligatoire au quotidien.</p>
   ${aideDeclaration(y, lignes, tot)}${declaration2044(y)}${sectionComptesIS(y)}${sectionAmort(y)}
   ${sectionClassement(y)}${carteFactures(y)}${sectionEntrees(y)}${sectionCloture()}
-  ${estPerso() || y >= TODAY.getFullYear() ? "" : `<section class="card"><h2>📝 Assemblée générale : comptes ${y}</h2><p class="note">Obligatoire avant le 30 juin ${y + 1} : les associés approuvent les comptes. L'appli prépare le procès-verbal.</p><div class="row"><button class="primary" onclick="pvAG(${y})">📝 Préparer le procès-verbal</button></div></section>`}
+  ${carteAG(y)}
   ${sectionPrets(y)}${sectionAvances()}`
   };
   return `<div class="head"><div><h1>Compta ${y}</h1><p>Ce qui est entré (loyers encaissés) et sorti (dépenses), bien par bien.</p></div>
@@ -9887,12 +9903,12 @@ function pvAG(y) {
   if (estPerso()) { toast("L'assemblée générale concerne les sociétés (SCI)."); return; }
   y = +y || TODAY.getFullYear() - 1; const s = S.sci, A = (s.associes || []).filter(a => a.nom);
   if (!A.length) { toastActions("Ajoute d'abord les associés de la SCI (noms et parts).", [["Ajouter", "reglage('sci')"]]); return; }
-  const res = estIS() && ouvertureIS() && y > +ouvertureIS().an ? impotIS(y).net : resultatAnnee(y), is = s.regime === "IS", jour = TODAY.getFullYear() === y + 1 && TODAY.getMonth() < 6 ? iso(TODAY) : `${y + 1}-06-15`;
+  const res = estIS() && ouvertureIS() && y > +ouvertureIS().an ? impotIS(y).net : resultatAnnee(y), is = s.regime === "IS", g = agInfos(y) || {}, jour = g.date || (TODAY.getFullYear() === y + 1 && TODAY.getMonth() < 6 ? iso(TODAY) : `${y + 1}-06-15`);
   modal(`📝 Assemblée générale : comptes ${y}`, `<p class="full note">L'appli prépare le procès-verbal. Vérifie, puis signe-le et garde-le dans le registre de la SCI.</p>
-    ${fld("Date de l'assemblée", "date", jour, "date", "", "required")}${fld("Heure", "heure", "18:00", "time")}
-    ${fld("Lieu", "lieu", "au siège social", "text", "full")}
+    ${fld("Date de l'assemblée", "date", jour, "date", "", "required")}${fld("Heure", "heure", g.heure || "18:00", "time")}
+    ${fld("Lieu", "lieu", g.lieu || "au siège social", "text", "full")}
     ${fld(`Résultat ${y} (€, négatif si perte)`, "resultat", res, "number", "", 'step="0.01" required')}
-    ${is ? sel("Que faire du résultat ?", "affectation", res < 0 ? "report" : "report", [["report", "Le garder dans la SCI (report à nouveau)"], ["reserve", "Le mettre en réserve"], ["dividendes", "Le distribuer aux associés (dividendes)"]]) : ""}
+    ${is ? sel("Que faire du résultat ?", "affectation", g.affectation || "report", [["report", "Le garder dans la SCI (report à nouveau)"], ["reserve", "Le mettre en réserve"], ["dividendes", "Le distribuer aux associés (dividendes)"]]) : ""}
     ${fld("Capital social (€, facultatif)", "capital", s.capital || "", "number")}
     <fieldset class="full"><legend>Associés présents</legend>${A.map((a, i) => `<label class="fl chk"><input type="checkbox" name="p${i}" checked> ${esc(a.nom)} · ${a.parts} parts</label>`).join("")}</fieldset>
     <details class="full pq"><summary>Pourquoi ?</summary><p class="note small">Chaque année, dans les 6 mois après le 31 décembre, les associés doivent approuver les comptes, décider quoi faire du résultat et donner "quitus" au gérant (approuver sa gestion). Le procès-verbal se garde dans le registre des décisions de la SCI. Le résultat proposé est celui de l'appli (loyers encaissés moins dépenses) : ${is ? "à l'impôt sur les sociétés, prends plutôt celui des comptes établis par ton comptable." : "si ton comptable a établi les comptes, prends le sien."}</p></details>`,
@@ -10139,19 +10155,12 @@ function declaration2044(y) {
     ${D.M.length ? `<h3>Location meublée (LMNP)</h3>${D.recM ? `<table class="decl"><tbody>${case_("5ND", "Loyers meublés encaissés, charges comprises (2042-C-PRO, micro-BIC)", D.recM, "L'abattement de 50 % est fait tout seul : tu es imposé sur " + eur(D.microBIC))}</tbody></table>
       ${blocLMNP(y)}` : `<p class="note">Aucun loyer meublé encaissé en ${y}.</p>`}` : ""}
     ${D.aVerifier.length ? `<details class="pli-mini"><summary>⚠️ ${plur(D.aVerifier.length, "dépense")} à vérifier (pas comptée)</summary><ul class="note">${D.aVerifier.map(d => `<li>${esc(d.libelle || d.categorie)} · ${eur(+d.montant)} · ${esc(d.categorie || "")}</li>`).join("")}</ul><p class="note">Frais bancaires, énergie, dépenses sans logement… : déductibles seulement dans certains cas. Change sa catégorie ou son logement dans Dépenses si besoin.</p></details>` : ""}
-    <div class="row"><button class="small" onclick="navigator.clipboard.writeText(${esc(JSON.stringify(texte))}).then(() => toast('✓ Montants copiés'), () => toast('Copie impossible ici'))">📋 Copier les montants</button><a class="btn small" href="https://www.impots.gouv.fr/accueil" target="_blank" rel="noopener">Ouvrir impots.gouv ↗</a></div>
+    <div class="row">${y < TODAY.getFullYear() ? `<button class="small primary" onclick="declarerEnLigne(${y})">🖥️ Déclarer en ligne, pas à pas</button>` : ""}<button class="small" onclick="navigator.clipboard.writeText(${esc(JSON.stringify(texte))}).then(() => toast('✓ Montants copiés'), () => toast('Copie impossible ici'))">📋 Copier les montants</button><a class="btn small" href="https://www.impots.gouv.fr/accueil" target="_blank" rel="noopener">Ouvrir impots.gouv ↗</a></div>
     <details class="pli-mini"><summary>Pourquoi ces chiffres ?</summary><p class="note">Loyers <b>encaissés</b> pendant l'année, sans les charges. Micro-foncier : possible jusqu'à 15 000 € de loyers, abattement de 30 %. Régime réel : on déduit les vrais frais (assurance, travaux, taxe foncière sans les ordures ménagères, copropriété non récupérable, intérêts d'emprunt) + 20 € par logement ; le choisir t'engage pour 3 ans. Le remboursement du capital de l'emprunt et le prix d'achat ne se déduisent jamais. Un déficit (hors intérêts) baisse ton revenu global jusqu'à 10 700 € par an. Meublé (micro-BIC) : abattement de 50 %.</p></details></section>`;
 }
 function aideDeclaration(y, lignes, tot) {
   if (estPerso()) return "";
-  const couv = depensesCouvertes(), deps = S.depenses.filter(d => (d.date || "").startsWith(String(y)) && !HORS_RESULTAT.has(d.categorie) && !couv.has(d.id)), g = {};
-  deps.forEach(d => { let m = +d.montant || 0;
-    if (d.recuperable) { const k = "Charges récupérables payées (déjà comptées en recettes)"; g[k] = r2((g[k] || 0) + m); return; }
-    if (d.categorie === "Taxe foncière" && d.taxeId) { const t = (S.taxes || []).find(x => x.id === d.taxeId); if (t && +t.teom) { m = Math.max(0, m - +t.teom); const k = "Ordures ménagères (récupérables sur les locataires)"; g[k] = r2((g[k] || 0) + +t.teom); } }
-    const k = CAT_2072[d.categorie] || "À vérifier"; g[k] = r2((g[k] || 0) + m); });
-  const itPrets = r2((S.prets || []).reduce((s, p) => s + interetsPretAnnee(p, y), 0));
-  if (itPrets) { const k = CAT_2072["Intérêts d'emprunt"]; g[k] = r2((g[k] || 0) + itPrets); }
-  const nbLoc = S.biens.length, forfait = 20 * nbLoc, regime = S.sci.regime === "IS";
+  const { g, itPrets, nbLoc, forfait } = postes2072(y), regime = S.sci.regime === "IS";
   return `<details class="pli card"><summary><h2>🏛 Pour ta déclaration ${y}${cq("2072")}</h2>${ic("chevR", "s")}</summary>
     ${regime ? `<p class="note">SCI à l'impôt sur les sociétés : la carte "Comptes ${y}" ci-dessous calcule le bilan, l'impôt et chaque case de la liasse (2065 + 2033). Ton comptable peut aussi utiliser le fichier FEC.</p>` :
     `<p class="note">Les chiffres de l'année, rangés comme sur la déclaration 2072-S (en mai). À recopier sur impots.gouv, espace professionnel. Fais-les vérifier si tu as un doute.</p>
@@ -10162,7 +10171,8 @@ function aideDeclaration(y, lignes, tot) {
       ${Object.entries(g).sort().map(([k, v]) => `<tr><td>${esc(k)}</td><td class="num">${eur(v)}</td></tr>`).join("")}
     </tbody></table></div>
     ${itPrets ? `<p class="note">Intérêts d'emprunt : ${eur(itPrets)} d'après tes tableaux de prêt (Compta › Emprunts), plus l'assurance emprunteur payée.</p>` : ""}
-    <p class="note">Chaque associé reporte ensuite sa part (colonne "Part de chaque associé" ci-dessous) sur sa déclaration 2044. Le remboursement du capital d'emprunt et l'achat du bien ne sont jamais déductibles.</p>`}
+    <p class="note">Chaque associé reporte ensuite sa part (colonne "Part de chaque associé" ci-dessous) sur sa déclaration 2044. Le remboursement du capital d'emprunt et l'achat du bien ne sont jamais déductibles.</p>
+    ${y < TODAY.getFullYear() ? `<div class="row"><button class="small primary" onclick="declarerEnLigne(${y})">🖥️ Déclarer en ligne, pas à pas</button></div>` : ""}`}
   </details>`;
 }
 /* ================= Amortissements (SCI à l'impôt sur les sociétés) =================
@@ -10632,7 +10642,8 @@ function sectionComptesIS(y) {
     ${(() => { const c = crlAnnee(y); if (!c || !(c.locaux || []).length) return ""; const t = c.locaux.filter(l => !l.pourquoi).length;
       return `<div class="lr-list"><div class="lr"><div class="lr-main" onclick="docCRL(${y})" role="button" tabindex="0"><span class="ico-cat" aria-hidden="true">🏘️</span><span class="tx"><b>Contribution sur les loyers : ${eur(c.total)}</b><small>${t ? `2,5 % de ${eur(c.base)} de loyers (${plur(t, "logement")} de plus de 15 ans)` : "aucun logement concerné"}${c.inconnus ? ` · ⚠️ ${plur(c.inconnus, "année")} de construction à confirmer` : ""}${c.incomplets ? ` · ⚠️ ${plur(c.incomplets, "logement")} : année incomplète dans l'appli` : ""}${c.acompte ? ` · acompte ${eur(c.acompte)} le 15/12` : ""}</small></span>${ic("chevR", "chev")}</div></div></div>`; })()}
     ${M.length ? `<ul class="todo plat">${M.map(([t, f]) => `<li><span class="tx">⚠️ ${t}</span><button class="small" onclick="${f}">Faire</button></li>`).join("")}</ul>` : ""}
-    <div class="row">${o ? `<button class="primary" onclick="liasseIS(${y})">📄 Liasse 2065 + 2033</button>` : `<button class="primary" onclick="ouvertureComptes()">📋 Repartir du bilan du comptable</button>`}<button onclick="docCompteResultat(${y})">Compte de résultat</button>${o ? `<button onclick="docBilan(${y})">Bilan</button>` : ""}${menuPlus([o ? ["📋 Bilan de départ (comptable)", "ouvertureComptes()"] : null, o && y > +o.an && !fg ? ["🧾 Fin d'année (payé d'avance, à payer)", `regulFinAnnee(${y})`] : null, fg ? ["📦 Archive de l'exercice (à garder 10 ans)", `archiveExercice(${y})`] : null, ["🏦 Solde de la banque au 31/12", `dispoFin(${y})`], ["💶 Dividendes votés", `dividendesAnnee(${y})`], ["⚙️ Taux réduit de 15 %", "tauxReduitIS()"], ["🏠 Frais d'achat des biens", "fraisAcqChoix()"]])}</div>
+    ${o && y > +o.an && !encours ? `<div class="row"><button class="primary" onclick="declarerEnLigne(${y})">🖥️ Déclarer en ligne, pas à pas</button><button onclick="comparerComptable(${y})">🔎 Comparer avec le comptable</button></div>` : ""}
+    <div class="row">${o ? `<button class="${o && y > +o.an && !encours ? "" : "primary"}" onclick="liasseIS(${y})">📄 Liasse 2065 + 2033</button>` : `<button class="primary" onclick="ouvertureComptes()">📋 Repartir du bilan du comptable</button>`}<button onclick="docCompteResultat(${y})">Compte de résultat</button>${o ? `<button onclick="docBilan(${y})">Bilan</button>` : ""}${menuPlus([o ? ["📋 Bilan de départ (comptable)", "ouvertureComptes()"] : null, o && y > +o.an && !fg ? ["🧾 Fin d'année (payé d'avance, à payer)", `regulFinAnnee(${y})`] : null, fg ? ["📦 Archive de l'exercice (à garder 10 ans)", `archiveExercice(${y})`] : null, ["🏦 Solde de la banque au 31/12", `dispoFin(${y})`], ["💶 Dividendes votés", `dividendesAnnee(${y})`], ["⚙️ Taux réduit de 15 %", "tauxReduitIS()"], ["🏠 Frais d'achat des biens", "fraisAcqChoix()"]])}</div>
     <details class="pli-mini"><summary>Pourquoi ?</summary><p class="note">Une SCI à l'impôt sur les sociétés dépose chaque année en mai la déclaration 2065 et ses annexes 2033 (bilan, compte de résultat, immobilisations). Elle peut le faire elle-même, gratuitement, sur son espace professionnel impots.gouv (saisie en ligne), tant qu'elle est au régime simplifié (recettes jusqu'à 286 000 € par an en 2026). L'appli calcule chaque case. Le bilan sert de contrôle : s'il ne s'équilibre pas, une opération manque. Une fois les comptes approuvés, "Clôturer l'exercice" les fige pour de bon, comme chez un comptable.</p></details></section>`;
 }
 function ouvertureComptes(lu) {
@@ -10682,8 +10693,8 @@ const LIBELLES_BILAN = [[/^capital( social| individuel)?\b/, "120"], [/report a 
   [/^autres dettes/, "175"], [/comptes? courants? d.?associes|associes.{0,15}comptes? courants?/, "173"], [/produits constates d.?avance/, "174"], [/charges constatees d.?avance/, "092"], [/^disponibilites/, "084"], [/^autres creances|^autres\b/, "072"], [/^clients/, "068"], [/immobilisations corporelles/, "028"]];
 const montantBilan = t => { t = String(t).trim(); if (!/^[-(]?\d{1,3}(?:[\s  .]\d{3})*(?:,\d{1,2})?\)?$|^[-(]?\d+(?:[.,]\d{1,2})?\)?$/.test(t)) return null; const neg = /^[-(]/.test(t), v = nombreTxt(t.replace(/[()-]/g, "")); return isFinite(v) ? (neg ? -v : v) : null; };
 /* lignes : tableau de lignes, chaque ligne = les morceaux de texte de gauche à droite. Rend { cases: { "120": 1000, … }, an } */
-function lireBilanLignes(lignes, codesSeuls) {
-  const cases = {}, codes = new Set(CODES_BILAN), fixes = new Set(); let an = 0;
+function lireBilanLignes(lignes, codesSeuls, extra) {
+  const cases = {}, codes = new Set([...CODES_BILAN, ...(extra || [])]), fixes = new Set(); let an = 0;
   lignes.forEach(L => {
     const T = L.flatMap(x => { const m = /^(\d{3})\s+(.+)$/.exec(String(x).trim()); return m && codes.has(m[1]) && montantBilan(m[2]) !== null && !/^\d{3}\s\d{3}(,\d{1,2})?$/.test(String(x).trim()) ? [m[1], m[2]] : [String(x).trim()]; }).filter(Boolean);
     const brut = T.join(" "), m = /clos le\s*:?\s*(\d{2})[\/.](\d{2})[\/.](\d{4})/i.exec(brut) || /au\s+(31)[\/.](12)[\/.](\d{4})/i.exec(brut); if (m && !an) an = +m[3];
@@ -11007,6 +11018,320 @@ function liasseIS(y) {
     ${page2065(y, imp, cr)}
     <p class="small">Préparé par l'appli à partir de tes données. Vérifie chaque montant avant de déclarer ; en cas de doute, fais relire par un professionnel. Cases non listées : 0.</p>`;
   showDoc(html, { titre: "Liasse " + y, fichier: `Liasse-2065-2033-${y}` });
+}
+/* ================= Déclarer en ligne, pas à pas (saisie en ligne gratuite sur impots.gouv, "EFI") =================
+   L'envoi direct d'un fichier (EDI) n'est ouvert qu'aux partenaires EDI agréés (payant) : l'appli guide la saisie en ligne case par case.
+   Ordre et écrans d'après la fiche officielle "Régime simplifié d'imposition - Déclarer le résultat (BIC et IS)" (impots.gouv, fiches FOCUS) :
+   Espace professionnel › Déclarer et payer › Résultat › Déclarer ; onglets 2065, 2065-BIS, 2033-A à 2033-G ; zones grisées calculées par le site ;
+   "il peut être intéressant de commencer sa saisie par les annexes" ; Sauvegarder = brouillon gardé 2 mois, pas un dépôt ; Continuer › Récapitulation ›
+   Valider › Signer et envoyer › certificat de dépôt. Notice 2033-NOT-SD 2026 : montants sans centimes, arrondis à l'euro le plus proche (0,50 compte
+   pour 1), case "néant" pour un formulaire sans rien. Les cases sont lues dans la liasse de l'appli (une seule source : liasseIS). */
+const ORDRE_EFI = ["2033-A", "2033-B", "2033-C", "2033-D", "2033-E", "2033-F", "2033-G", "2065-BIS", "2065", "2572"];
+const NOM_EFI = { "2033-A": "Bilan simplifié", "2033-B": "Compte de résultat simplifié", "2033-C": "Immobilisations et amortissements", "2033-D": "Provisions et déficits", "2033-E": "Valeur ajoutée", "2033-F": "Composition du capital", "2033-G": "Filiales et participations", "2065-BIS": "Annexe de la 2065", "2065": "Déclaration de résultat (formulaire principal)", "2572": "Payer le solde (relevé 2572, avant le 15 mai)", "2044": "Revenus fonciers (annexe 2044)", "2042": "Déclaration de revenus (2042)", "2042-C-PRO": "Location meublée (2042-C-PRO)", "2072-S": "Déclaration de la SCI (2072-S)" };
+const TOTAUX_EFI = new Set(["110", "142", "176", "180", "232", "264", "270", "310", "352", "354", "370", "372", "984", "870", "905", "906", "490", "492", "494", "496", "570", "572", "574", "576", "240", "261"]);
+const arrondiFiscal = v => Math.sign(v) * Math.round(Math.abs(v)); /* 0,50 compte pour 1, aussi pour un montant négatif */
+const nbEurTxt = t => { const s = String(t == null ? "" : t).replace(/[\s\u00a0\u202f€]/g, "").replace(/[−–]/g, "-"); return /^-?\d+(?:,\d+)?$/.test(s) ? +s.replace(",", ".") : null; };
+/* Toutes les cases de la liasse IS de l'appli, dans l'ordre du site : { f (formulaire), c (case), l (libellé), v (montant arrondi) ou t (texte), total } */
+function casesLiasse(y) {
+  if (!estIS() || !ouvertureIS() || !bilanIS(y)) return null;
+  const out = htmlDocument(() => liasseIS(y)); if (!out) return null;
+  const box = document.createElement("div"); box.innerHTML = out.html;
+  let f = "", L = [];
+  const pousse = (c, l, v, t) => { l = String(l || "").replace(/\s+/g, " ").trim(); c = String(c || "").trim(); const it = { f, c, l, k: /^\d{3}$/.test(c) ? `${f}:${c}` : `${f}:${c}:${l.slice(0, 30)}` };
+    if (v !== null && v !== undefined) { it.v = arrondiFiscal(v); it.total = TOTAUX_EFI.has(it.c); } else it.t = String(t || "").replace(/\s+/g, " ").trim();
+    if (!L.some(x => x.k === it.k)) L.push(it); };
+  box.querySelectorAll("h2, h3, tr").forEach(el => {
+    if (el.tagName === "H2" || el.tagName === "H3") { const s = el.textContent.trim(), m = /^(2033-[A-G]|2065 bis|2065)\b/i.exec(s);
+      if (m) f = m[1].toUpperCase().replace(" BIS", "-BIS"); else if (/^Imp[ôo]t et contribution/i.test(s)) f = "2572"; else if (el.tagName === "H2") f = ""; return; }
+    if (!f || el.querySelector("th")) return;
+    const td = [...el.cells];
+    if (f === "2033-C") { const sub = el.querySelector(".sub"), codes = sub ? (sub.textContent.match(/\d{3}/g) || []) : []; if (codes.length !== 4 || td.length < 4) return;
+      const lib = td[0].textContent.replace(sub.textContent, ""), v = td.slice(1, 4).map(x => nbEurTxt(x.textContent)), nature = /amortissement/i.test(el.closest("table").querySelector("th").textContent) ? "Amortissements : " : "";
+      [[codes[0], "début", v[0]], [codes[1], /amortissement/i.test(nature) ? "dotations" : "augmentations", v[1]], [codes[3], "fin", v[2]]].forEach(([c, q, x]) => { if (x !== null) pousse(c, `${nature}${lib} (${q})`, x); }); return; }
+    if (f === "2572") { if (td.length === 2 && !/^R[ée]sultat fiscal/i.test(td[0].textContent.trim())) { const v = nbEurTxt(td[1].textContent); if (v !== null) pousse("", td[0].textContent, v); } return; }
+    if (!td[0].classList.contains("num") || td.length < 3) return;
+    const c = td[0].textContent.trim(); if (!c) return;
+    const v = nbEurTxt(td[2].textContent); pousse(c, td[1].textContent, v, v === null ? td[2].textContent : null);
+  });
+  return L.sort((a, b) => ORDRE_EFI.indexOf(a.f) - ORDRE_EFI.indexOf(b.f));
+}
+/* SCI à l'IR : les postes de la 2072-S (mêmes regroupements que "Pour ta déclaration") */
+function postes2072(y) {
+  const couv = depensesCouvertes(), deps = S.depenses.filter(d => (d.date || "").startsWith(String(y)) && !HORS_RESULTAT.has(d.categorie) && !couv.has(d.id)), g = {};
+  deps.forEach(d => { let m = +d.montant || 0;
+    if (d.recuperable) { const k = "Charges récupérables payées (déjà comptées en recettes)"; g[k] = r2((g[k] || 0) + m); return; }
+    if (d.categorie === "Taxe foncière" && d.taxeId) { const t = (S.taxes || []).find(x => x.id === d.taxeId); if (t && +t.teom) { m = Math.max(0, m - +t.teom); const k = "Ordures ménagères (récupérables sur les locataires)"; g[k] = r2((g[k] || 0) + +t.teom); } }
+    const k = CAT_2072[d.categorie] || "À vérifier"; g[k] = r2((g[k] || 0) + m); });
+  const itPrets = r2((S.prets || []).reduce((s, p) => s + interetsPretAnnee(p, y), 0));
+  if (itPrets) { const k = CAT_2072["Intérêts d'emprunt"]; g[k] = r2((g[k] || 0) + itPrets); }
+  return { g, itPrets, nbLoc: S.biens.length, forfait: 20 * S.biens.length };
+}
+/* Les cases à saisir selon la forme : liasse IS, 2072 (SCI à l'IR) ou 2044 / 2042 (en mon nom) */
+function casesDeclaration(y) {
+  if (estIS()) return casesLiasse(y);
+  if (estPerso()) { const D = calcul2044(y); if (!D.F.length && !D.M.length) return []; const L = [], it = (f, c, l, v) => L.push({ f, c: String(c), l, v: arrondiFiscal(+v || 0), k: `${f}:${c}`, total: f === "2044" && TOTAUX_EFI.has(String(c)) });
+    if (D.F.length && D.L215 > 0) { if (D.conseil === "reel") { it("2044", 211, "Loyers bruts encaissés (sans les charges)", D.L[211]); [221, 222, 223, 224, 227, 229].filter(k => D.L[k]).forEach(k => it("2044", k, k === 222 ? "Frais de gestion forfaitaires" : L2044[k], D.L[k])); it("2044", 240, "Total des frais et charges", D.L240); if (D.L250) it("2044", 250, L2044[250], D.L250); it("2044", 261, D.L261 >= 0 ? "Revenu foncier" : "Déficit foncier", D.L261);
+        if (D.c4BA) it("2042", "4BA", "Revenus fonciers imposables", D.c4BA); if (D.c4BC) it("2042", "4BC", "Déficit imputable sur le revenu global", D.c4BC); if (D.c4BB) it("2042", "4BB", "Déficit reportable sur les revenus fonciers", D.c4BB); }
+      else it("2042", "4BE", "Loyers bruts encaissés (micro-foncier)", D.L215); }
+    if (D.M.length && D.recM) it("2042-C-PRO", "5ND", "Loyers meublés encaissés (micro-BIC)", D.recM);
+    return L; }
+  const P2 = postes2072(y), rec = recettes(y), loy = r2(Object.values(rec).reduce((s, r) => s + (r.loyers || 0), 0)), ch = r2(Object.values(rec).reduce((s, r) => s + (r.charges || 0), 0)), L = [];
+  const it = (l, v) => L.push({ f: "2072-S", c: "", l, v: arrondiFiscal(+v || 0), k: `2072-S:${l.slice(0, 30)}` });
+  it("Loyers bruts encaissés", loy); it("Charges payées par les locataires (recette et dépense)", ch); it(`Frais d'administration (forfait 20 € × ${P2.nbLoc})`, P2.forfait);
+  Object.entries(P2.g).sort().forEach(([k, v]) => it(k, v));
+  return L;
+}
+const efiCoches = y => (S.sci.efi || {})[y] || {};
+function efiCoche(y, k, oui) {
+  const o = Object.assign({}, efiCoches(y)); if (oui) o[k] = 1; else delete o[k];
+  S.sci.efi = Object.assign({}, S.sci.efi, { [y]: o }); save(); efiMaj(y);
+}
+function efiCopier(y, k, v, bt) { copierTexte(String(v)); const c = bt && bt.closest(".efi-l") && bt.closest(".efi-l").querySelector("input"); if (c && !c.checked) { c.checked = true; efiCoche(y, k, true); } }
+function efiMaj(y) {
+  const ov = document.getElementById("overlay"); if (!ov) return; const C = efiCoches(y);
+  ov.querySelectorAll(".efi-f").forEach(s => { const L = [...s.querySelectorAll(".efi-l input")], n = L.filter(i => C[i.dataset.k]).length, b = s.querySelector(".efi-n"); if (b) b.textContent = L.length ? `${n}/${L.length}${n === L.length ? " ✓" : ""}` : ""; });
+  const T = [...ov.querySelectorAll(".efi-l input")], n = T.filter(i => C[i.dataset.k]).length, p = document.getElementById("efiProg"); if (p) p.textContent = `${n} case${n > 1 ? "s" : ""} faite${n > 1 ? "s" : ""} sur ${T.length}`;
+}
+function declarerEnLigne(y) {
+  y = +y || TODAY.getFullYear() - 1;
+  if (estIS() && !ouvertureIS()) { ouvertureComptes(); return; }
+  const L = casesDeclaration(y); if (!L) { ouvertureComptes(); return; }
+  if (!L.length) { toastActions(`Rien à déclarer pour ${y} d'après l'appli.`, [["Voir les loyers", "go('loyers')"]]); return; }
+  const C = efiCoches(y), is = estIS(), perso = estPerso(), M = is ? manquesComptes(y) : [];
+  const lien = perso ? ["https://cfspart.impots.gouv.fr/", "Ouvrir mon espace particulier ↗"] : ["https://cfspro.impots.gouv.fr/", "Ouvrir mon espace professionnel ↗"];
+  const chemin = is ? "Puis <b>Déclarer et payer › Résultat › Déclarer</b>. Commence par les annexes : le site calcule les totaux et reporte les montants sur la 2065." : perso ? "Puis <b>Déclarer mes revenus</b> ; ajoute l'annexe 2044 si l'appli en donne les cases." : "Puis <b>Déclarer et payer › Revenus SCI non soumises IS</b> (déclaration 2072-S).";
+  const ligne = it => `<div class="efi-l"><label class="efi-c"><input type="checkbox" data-k="${esc(it.k)}" ${C[it.k] ? "checked" : ""} onchange="efiCoche(${y},this.dataset.k,this.checked)"><span>${it.c ? `<b class="efi-case">${esc(it.c)}</b> ` : ""}${esc(it.l)}${it.total ? `<small>Total : souvent calculé par le site. S'il est vide, tape-le.</small>` : ""}</span></label><span class="efi-v${it.v === undefined ? " efi-t" : ""}">${it.v !== undefined ? eur(it.v).replace(/,00/, "") : esc(it.t)}</span><button type="button" class="small" data-k="${esc(it.k)}" data-v="${esc(it.v !== undefined ? String(it.v) : it.t || "")}" onclick="efiCopier(${y},this.dataset.k,this.dataset.v,this)">📋 Copier</button></div>`;
+  const forms = is ? ORDRE_EFI.filter(f => f !== "2572" || L.some(x => x.f === f)) : [...new Set(L.map(x => x.f))];
+  const sections = forms.map(f => { const I = L.filter(x => x.f === f), plein = I.filter(x => x.t !== undefined ? !/^(néant|—|0 ; 0)$/i.test(x.t) : x.v !== 0), zeros = I.filter(x => x.v === 0);
+    const corps = plein.length ? plein.map(ligne).join("") : `<p class="note">Rien à taper. Si le site demande ce formulaire, coche <b>Néant</b> en haut.</p>`;
+    return `<details class="efi-f full" ${f === forms[0] ? "open" : ""}><summary><b>${esc(f)}</b> · ${esc(NOM_EFI[f] || "")} <span class="efi-n"></span></summary>${f === "2572" ? `<p class="note">Ce n'est pas un onglet de la déclaration : le solde se paie à part, sur ${perso ? "" : "l'espace professionnel, <b>Déclarer et payer › Impôt sur les sociétés</b>"}, avant le 15 mai.</p>` : ""}${corps}${zeros.length ? `<p class="note small">${plur(zeros.length, "case")} à 0 (${zeros.map(z => esc(z.c || z.l)).join(", ")}) : laisse${zeros.length > 1 ? "-les" : "-la"} vide${zeros.length > 1 ? "s" : ""}.</p>` : ""}</details>`; }).join("");
+  const fin = !perso && TODAY.getFullYear() === y + 1 && !fait("fisc-2072-" + (y + 1)) ? `<div class="full row"><button type="button" class="primary" onclick="declarationDeposee(${y})">✓ C'est déposé</button></div>` : "";
+  modal(`🖥️ Déclarer ${y} en ligne`, `${M.length ? `<div class="full">${grosMsg("attention", "⚠️ À compléter avant de déclarer", esc(M.map(m => m[0]).join(" ; ")))}</div>` : ""}
+    <div class="full row"><a class="btn primary" href="${lien[0]}" target="_blank" rel="noopener">${lien[1]}</a></div>
+    <p class="full note">${chemin} Chaque case : <b>📋 Copier</b>, colle sur le site, elle se coche ici.</p>
+    <p class="full note" id="efiProg" aria-live="polite"></p>${sections}${fin}
+    <details class="full pq"><summary>⚠️ Les pièges</summary><ul class="note small">
+      <li>Montants sans centimes, arrondis à l'euro le plus proche (0,50 compte pour 1) : déjà fait ici. Si un total du site diffère de 1 €, c'est l'arrondi.</li>
+      <li>Case vide = 0. Un formulaire sans aucun montant : coche « Néant » en haut.</li>
+      ${perso ? "" : `<li>« Sauvegarder » garde un brouillon 2 mois, mais ce n'est pas un dépôt. Il faut aller jusqu'au bout : Continuer › Récapitulation › Valider › Signer et envoyer.</li>
+      <li>Garde le certificat de dépôt (PDF) : c'est ta seule preuve. Range-le ici ensuite.</li>`}
+      ${is ? `<li>Le solde d'impôt et de contribution sur les loyers ne se paie pas avec la déclaration : relevé de solde 2572, avant le 15 mai.</li>` : ""}
+      ${!is && !perso ? `<li>Les numéros de lignes de la 2072-S ne sont pas encore dans l'appli : cherche le libellé sur le formulaire.</li>` : ""}
+    </ul></details>
+    <details class="full pq"><summary>Pourquoi pas d'envoi direct par l'appli ?</summary><p class="note small">Seuls les partenaires agréés par les impôts (EDI, payants) peuvent envoyer la déclaration à ta place. La saisie en ligne sur ton espace est gratuite et ouverte aux sociétés au régime simplifié : l'appli te donne chaque case dans l'ordre.</p></details>`,
+    () => true, { ok: "Fermer", lecture: true });
+  efiMaj(y);
+}
+function declarationDeposee(y) {
+  S.faits = Object.assign({}, S.faits, { ["fisc-2072-" + (y + 1)]: iso(TODAY) }); save(); closeOverlay(); render();
+  toastActions(`✓ Déclaration ${y} notée comme déposée. Range le certificat de dépôt.`, [["📎 Ranger le certificat", "ajouterDocument('','','Autre')"]]);
+}
+
+/* ================= Comparer avec la déclaration du comptable (case par case) =================
+   Son PDF (Drive ou choisi à la main) est lu comme le bilan de départ (lignesPdf / lireBilanLignes, numéros de cases) ; chaque case est comparée
+   avec la liasse de l'appli du même exercice : vert si l'écart est de moins de 10 €, rouge sinon, avec la cause probable et le geste pour corriger. */
+const SEUIL_ECART = 10;
+const EXPLI_ECART = [
+  [/^(218|232)$/, "Loyers : un loyer manque ou est en double, ou les loyers dus et payés d'avance au 31/12 diffèrent.", ["Voir les loyers", "go('loyers')"]],
+  [/^242$/, "Autres charges : une facture manque, ou elle est classée ailleurs (honoraires, assurance, frais).", ["Voir les dépenses", "view.comptaOnglet='depenses';view.comptaAnnee=Y;go('compta')"]],
+  [/^244$/, "Impôts et taxes : taxe foncière ou contribution sur les loyers comptées autrement.", ["Voir les dépenses", "view.comptaOnglet='depenses';view.comptaAnnee=Y;go('compta')"]],
+  [/^(254|030|028|040|182|4\d\d|5\d\d)$/, "Biens ou amortissements : valeur, date de mise en service ou durée différente du tableau du comptable.", ["Voir les amortissements", "view.comptaAnnee=Y;ouvrirAmort()"]],
+  [/^(294|156)$/, "Emprunt : tableau de prêt différent, ou une échéance pas séparée en intérêts et capital.", ["Voir les prêts", "view.comptaOnglet='comptable';view.comptaAnnee=Y;go('compta')"]],
+  [/^084$/, "Banque au 31/12 : le solde n'est pas celui du relevé.", ["Corriger le solde", "dispoFin(Y)"]],
+  [/^(068|072|174)$/, "Loyers dus ou payés d'avance au 31/12 comptés autrement.", ["Voir les loyers", "go('loyers')"]],
+  [/^(092|166)$/, "Fin d'année : charges payées d'avance ou à payer pas prises pareil.", ["Voir la fin d'année", "regulFinAnnee(Y)"]],
+  [/^(120|124|126|130|132|134|137|140)$/, "Capitaux propres : le bilan de départ repris ne correspond pas.", ["Voir le bilan de départ", "ouvertureComptes()"]],
+  [/^173$/, "Comptes courants : une avance d'un associé ou un remboursement pas noté.", ["Noter une avance", "avanceAssocie()"]],
+  [/^175$/, "Autres dettes : l'appli y met les dépôts de garantie d'après les baux.", ["Voir les locataires", "go('locataires')"]],
+  [/^172$/, "Dettes fiscales : solde d'impôt ou de contribution sur les loyers.", null],
+  [/^(306)$/, "Impôt : il découle du résultat ; regarde d'abord les écarts de charges et de loyers.", null],
+  [/^(360|982|983|984|860|870)$/, "Déficits : le reste de déficits repris du comptable n'est pas le même.", ["Voir le bilan de départ", "ouvertureComptes()"]],
+  [/^(110|112|136|142|176|180|264|270|310|312|314|352|354|370|372)$/, "Total ou résultat : il découle des lignes au-dessus. Corrige-les d'abord.", null]
+];
+function expliEcart(c, y) { const e = EXPLI_ECART.find(([re]) => re.test(c)); if (!e) return { t: "Regarde cette ligne sur la déclaration du comptable et dans la liasse de l'appli.", g: null }; return { t: e[1], g: e[2] ? [e[2][0], e[2][1].replace(/Y/g, y)] : null }; }
+/* Les cases lues dans le texte du PDF du comptable (numéros de cases de la liasse) */
+const lireLiasseLignes = (lignes, codes) => lireBilanLignes(lignes, true, codes);
+/* Écarts case par case : seulement les cases à 3 chiffres (2033-A à G) ; une case absente du PDF compte 0 */
+function ecartsLiasse(A, lu) {
+  const seen = new Set(), R = [];
+  A.filter(x => /^\d{3}$/.test(x.c) && x.v !== undefined).forEach(x => { if (seen.has(x.c)) return; seen.add(x.c);
+    const cpt = lu[x.c] !== undefined ? arrondiFiscal(lu[x.c]) : null, e = arrondiFiscal(x.v - (cpt || 0));
+    if (cpt === null && x.v === 0) return;
+    R.push({ c: x.c, f: x.f, l: x.l, app: x.v, cpt, ecart: e, ok: Math.abs(e) < SEUIL_ECART }); });
+  Object.keys(lu).filter(c => !seen.has(c) && arrondiFiscal(lu[c]) !== 0).forEach(c => R.push({ c, f: "", l: "Case pas dans la liasse de l'appli", app: 0, cpt: arrondiFiscal(lu[c]), ecart: -arrondiFiscal(lu[c]), ok: Math.abs(lu[c]) < SEUIL_ECART }));
+  return R;
+}
+async function comparerComptable(y, main) {
+  y = +y || TODAY.getFullYear() - 1;
+  if (!estIS()) { toast("La comparaison case par case concerne la liasse des SCI à l'impôt sur les sociétés."); return; }
+  const A = casesLiasse(y); if (!A) { ouvertureComptes(); return; }
+  let bl = null, nom = "";
+  if (!main) {
+    toast("📄 Je cherche la déclaration du comptable dans ton Drive…");
+    try { await driveVuCharge(); } catch (e) {}
+    const c = bilansVus().find(x => x.an === y);
+    if (c) try { const r = await blobFichier(c.f); bl = r.bl; nom = c.f.nom; } catch (e) { bl = null; }
+    if (!bl) { toastActions(`Pas de déclaration ${y} du comptable dans ton Drive : choisis son PDF.`, [["📄 Choisir le PDF", `comparerComptable(${y},1)`]]); return; }
+  } else { const fi = await choisirFichier("application/pdf"); if (!fi) return; bl = fi; nom = fi.name; }
+  toast("📄 Lecture de la déclaration du comptable…");
+  let lu = null; try { lu = lireLiasseLignes(await lignesPdf(bl, 40), A.map(x => x.c).filter(c => /^\d{3}$/.test(c))); } catch (e) { lu = null; }
+  if (!lu || Object.keys(lu.cases).length < 3) { toastActions("Je n'arrive pas à lire les cases de ce PDF (scan ?).", [["📄 Choisir un autre PDF", `comparerComptable(${y},1)`]]); return; }
+  afficherComparaison(y, A, lu, nom);
+}
+function afficherComparaison(y, A, lu, nom) {
+  const R = ecartsLiasse(A, lu.cases), rouges = R.filter(x => !x.ok), autreAn = lu.an && lu.an !== y;
+  const n = v => eur(v).replace(/,00/, "");
+  const ligne = x => { const ex = x.ok ? null : expliEcart(x.c, y);
+    return `<div class="cmp-l ${x.ok ? "cmp-ok" : "cmp-ko"}"><div><b>${x.ok ? "✅" : "❌"} ${esc(x.c)}</b> ${esc(x.l)}</div><div class="cmp-n">Appli <b>${n(x.app)}</b> · Comptable <b>${x.cpt === null ? "pas lu" : n(x.cpt)}</b> · écart <b>${n(x.ecart)}</b></div>${ex ? `<p class="note small">${esc(ex.t)}</p>${ex.g ? `<button type="button" class="small primary" onclick="closeOverlay();${esc(ex.g[1])}">${esc(ex.g[0])}</button>` : ""}` : ""}</div>`; };
+  const verdict = autreAn ? grosMsg("attention", `⚠️ Ce PDF est l'exercice ${lu.an}, pas ${y}`, "Choisis la déclaration du bon exercice.")
+    : !rouges.length ? grosMsg("ok", `✅ Tout concorde : ${plur(R.length, "case")}, moins de ${SEUIL_ECART} € d'écart partout`, `Pour ${y}, l'appli trouve les mêmes chiffres que ton comptable. Tu peux faire ${y + 1} sans lui, en gardant une relecture si tu veux.`)
+    : grosMsg("attention", `${plur(rouges.length, "écart")} à regarder sur ${plur(R.length, "case")}`, "Chaque ligne rouge dit la cause probable et le geste pour corriger. Corrige, puis compare à nouveau.");
+  modal(`🔎 ${y} : l'appli face au comptable`, `<div class="full">${verdict}</div><p class="full note">Lu dans "${esc(nom || "le PDF")}" : ${plur(Object.keys(lu.cases).length, "case")}.</p>
+    <div class="full cmp">${rouges.map(ligne).join("")}${R.length > rouges.length ? `<details class="pli-mini"><summary>✅ ${plur(R.length - rouges.length, "case")} pareille${R.length - rouges.length > 1 ? "s" : ""} (moins de ${SEUIL_ECART} € d'écart)</summary>${R.filter(x => x.ok).map(ligne).join("")}</details>` : ""}</div>
+    <div class="full row"><button type="button" onclick="closeOverlay();comparerComptable(${y},1)">📄 Autre PDF</button><button type="button" onclick="closeOverlay();liasseIS(${y})">📄 Liasse de l'appli</button></div>
+    <details class="full pq"><summary>Pourquoi ?</summary><p class="note small">Avant d'arrêter le comptable, on vérifie sur une année entière que l'appli trouve ses chiffres, case par case. Moins de ${SEUIL_ECART} € d'écart : c'est de l'arrondi. Au-delà, il manque une opération ou elle est classée autrement. Les totaux et le résultat suivent les autres lignes : corrige d'abord les lignes de loyers, de charges et de biens.</p></details>`,
+    () => true, { ok: "Fermer", lecture: true });
+  return R;
+}
+
+/* ================= Assemblée annuelle : rapport du gérant, convocation, registre (SCI) =================
+   C. civ. art. 1856 : au moins une fois par an, rapport écrit d'ensemble sur l'activité de l'année, avec les bénéfices réalisés ou prévisibles et
+   les pertes encourues ou prévues. Décret 78-704 : convocation 15 jours au moins avant, par lettre recommandée, ordre du jour clair (art. 40) ;
+   le rapport, le texte des résolutions et les documents utiles sont adressés à chaque associé 15 jours avant (art. 41) ; pas exigé si tous les
+   associés sont gérants (art. 43) ; PV avec noms, parts, documents soumis, résolutions, votes (art. 44), sur le registre coté et paraphé ou électronique
+   avec signature avancée (art. 45). Le rapport de gestion du code de commerce (L. 232-1) vise les sociétés commerciales, pas la SCI.
+   Les statuts peuvent prévoir un délai plus long : demandé (S.sci.delaiConvoc). Rien n'est envoyé sans aperçu et "Oui, envoyer". */
+const delaiConvoc = () => Math.max(15, Math.round(+S.sci.delaiConvoc || 15));
+const agInfos = y => (S.sci.ag || {})[y] || null;
+const logementsFeuilles = () => S.biens.filter(b => !(b.immeuble && S.biens.some(x => x.immeubleId === b.id)));
+/* Ce que dit l'appli de l'année : occupation, mouvements, loyers, travaux, résultat, impôt, trésorerie, emprunts */
+function activiteAnnee(y) {
+  const fin = m => new Date(y, m, 0), deb = m => new Date(y, m - 1, 1), Y = String(y);
+  const occ = logementsFeuilles().map(bi => { let pos = 0, loue = 0;
+    for (let m = 1; m <= 12; m++) { if (bi.dateAchat && P(bi.dateAchat) > fin(m)) continue; pos++;
+      if (S.baux.some(b => b.bienId === bi.id && b.dateEntree && P(b.dateEntree) <= fin(m) && (!b.dateSortie || P(b.dateSortie) >= deb(m)))) loue++; }
+    return { nom: bi.nom, pos, loue }; }).filter(x => x.pos);
+  const pos = occ.reduce((s, x) => s + x.pos, 0), loue = occ.reduce((s, x) => s + x.loue, 0);
+  const rec = recettes(y), loyers = r2(Object.values(rec).reduce((s, r) => s + (r.loyers || 0), 0)), charges = r2(Object.values(rec).reduce((s, r) => s + (r.charges || 0), 0));
+  const couv = depensesCouvertes(), D = S.depenses.filter(d => String(d.date || "").startsWith(Y) && !couv.has(d.id));
+  const travaux = D.filter(d => /^Travaux/.test(d.categorie || "")), totTrav = r2(travaux.reduce((s, d) => s + +d.montant, 0));
+  const is = estIS() && ouvertureIS() && y > +ouvertureIS().an, cr = is ? compteResultat(y) : null, imp = is ? impotIS(y) : null, bl = is ? bilanIS(y) : null;
+  const resultat = is ? imp.net : resultatAnnee(y), avantImpot = is ? cr.avantIS : resultat, produits = is ? cr.produits : r2(loyers + charges);
+  const finY = new Date(y, 11, 31), tresorerie = bl && bl.dispoSource ? bl.actif.dispo : (() => { const b = soldeBanqueAu(y); return b !== null && b !== undefined ? b : (S.sci.dispoFin || {})[y] ?? null; })();
+  const emprunts = bl ? bl.passif.emprunts : (S.prets || []).length ? r2(S.prets.reduce((s, p) => s + (deblocagePret(p) && P(deblocagePret(p)) <= finY ? crdPret(p, finY) : 0), 0)) : null;
+  const actifs = S.baux.filter(b => b.dateEntree && P(b.dateEntree) <= finY && (!b.dateSortie || P(b.dateSortie) > finY));
+  const attendus = r2(actifs.reduce((s, b) => { const l = loyerAt(b, `${y + 1}-01`); return s + 12 * ((+l.hc || 0) + (+l.ch || 0)); }, 0));
+  const chargesAn = r2(produits - avantImpot), prevision = r2(attendus - chargesAn);
+  const entrees = S.baux.filter(b => String(b.dateEntree || "").startsWith(Y)), sorties = S.baux.filter(b => String(b.dateSortie || "").startsWith(Y));
+  const achats = S.biens.filter(b => String(b.dateAchat || "").startsWith(Y)), nouveauxPrets = (S.prets || []).filter(p => { const d = deblocagePret(p); return d && String(d).startsWith(Y); });
+  const div = r2(D.filter(d => d.categorie === CAT_DIV).reduce((s, d) => s + +d.montant, 0));
+  const faits = [...achats.map(b => `Achat de ${b.nom} le ${fds(b.dateAchat)}.`), ...nouveauxPrets.map(p => `Nouvel emprunt${p.nom ? " " + p.nom : ""} de ${eur(+p.montant || 0)}.`),
+    ...entrees.map(b => `Arrivée de ${nomCourt(b.nom)} (${(bien(b.bienId) || {}).nom || "logement"}) le ${fds(b.dateEntree)}.`), ...sorties.map(b => `Départ de ${nomCourt(b.nom)} (${(bien(b.bienId) || {}).nom || "logement"}) le ${fds(b.dateSortie)}.`),
+    ...travaux.filter(d => +d.montant >= 1000).map(d => `Travaux : ${libelleLisible(d.libelle) || d.categorie} (${eur(+d.montant)}).`), ...(div ? [`Dividendes versés : ${eur(div)}.`] : [])];
+  return { occ, pos, loue, vacance: pos ? Math.round((1 - loue / pos) * 1000) / 10 : 0, loyers, charges, travaux, totTrav, is, cr, imp, bl, resultat, avantImpot, produits, tresorerie, emprunts, cca: bl ? bl.passif.cca : null, attendus, prevision, entrees, sorties, faits, crl: is && cr ? cr.crl : null };
+}
+const ORDRE_DU_JOUR = y => [`Rapport de la gérance sur l'exercice ${y}`, `Approbation des comptes de l'exercice clos le 31 décembre ${y}`, "Affectation du résultat", "Quitus à la gérance", "Pouvoirs pour les formalités"];
+function texteAffectation(y, res, aff) {
+  const s = S.sci, A = (s.associes || []).filter(a => a.nom), tot = A.reduce((t, a) => t + (+a.parts || 0), 0);
+  if (res < 0) return `affecter la perte de ${eur(-res)} au compte « report à nouveau »`;
+  if (s.regime !== "IS") return `constater que le bénéfice de ${eur(res)} revient aux associés à proportion de leurs parts (${A.map(a => `${a.nom} : ${eur(tot ? res * a.parts / tot : 0)}`).join(", ")}), chacun le déclarant dans ses revenus`;
+  if (aff === "dividendes") return `distribuer le bénéfice de ${eur(res)} aux associés à proportion de leurs parts (${A.map(a => `${a.nom} : ${eur(tot ? res * a.parts / tot : 0)}`).join(", ")})`;
+  return `affecter le bénéfice de ${eur(res)} au compte « ${aff === "reserve" ? "réserves" : "report à nouveau"} »`;
+}
+/* Le rapport du gérant (C. civ. art. 1856), en HTML */
+function htmlRapportGestion(y, o) {
+  const s = S.sci, a = activiteAnnee(y), res = o.resultat !== undefined ? +o.resultat : a.resultat, gerant = s.gerant || "le gérant";
+  const lig = (l, v) => `<tr><td>${l}</td><td class="right">${v}</td></tr>`;
+  const faits = String(o.faits || "").split("\n").map(x => x.trim()).filter(Boolean);
+  return `<h1 style="margin-top:0">Rapport de la gérance sur l'exercice ${y}</h1><p class="center">${esc(s.nom || "SCI")}${s.siren ? ` · SIREN ${esc(s.siren)}` : ""}<br>Exercice du 1er janvier au 31 décembre ${y}</p>
+  <p>Mesdames, Messieurs les associés,</p><p>Conformément à la loi (article 1856 du Code civil) et aux statuts, je vous rends compte de la gestion de la société pendant l'exercice ${y} et je soumets à votre approbation les comptes de cet exercice.</p>
+  <h2>1. Activité</h2><table><tbody>${lig("Logements détenus", a.occ.length)}${lig("Taux d'occupation", a.pos ? `${Math.round(a.loue / a.pos * 1000) / 10} % (${a.loue} mois loués sur ${a.pos})` : "—")}${lig("Vacance", a.pos ? `${a.vacance} %` : "—")}${lig("Loyers encaissés (hors charges)", eur(a.loyers))}${lig("Charges payées par les locataires", eur(a.charges))}${lig("Arrivées de locataires", a.entrees.length)}${lig("Départs de locataires", a.sorties.length)}</tbody></table>
+  ${a.occ.some(x => x.loue < x.pos) ? `<p>Mois sans locataire : ${a.occ.filter(x => x.loue < x.pos).map(x => `${esc(x.nom)} (${x.pos - x.loue} mois)`).join(", ")}.</p>` : `<p>Tous les logements ont été loués toute l'année.</p>`}
+  <h2>2. Travaux</h2>${a.travaux.length ? `<table><tbody>${a.travaux.sort((p, q) => q.montant - p.montant).slice(0, 8).map(d => lig(`${esc(libelleLisible(d.libelle) || d.categorie)} (${fds(d.date)})`, eur(+d.montant))).join("")}${lig("<b>Total des travaux</b>", `<b>${eur(a.totTrav)}</b>`)}</tbody></table>` : `<p>Aucun travaux pendant l'exercice.</p>`}
+  <h2>3. Résultat</h2><table><tbody>${lig(a.is ? "Produits (loyers et charges de l'exercice)" : "Recettes encaissées", eur(a.produits))}${lig("Charges", eur(r2(a.produits - a.avantImpot)))}${a.is ? lig("Résultat avant impôt", eur(a.avantImpot)) + lig("Impôt sur les sociétés", eur(a.imp.is)) : ""}${lig(`<b>${res < 0 ? "Perte" : "Bénéfice"} de l'exercice</b>`, `<b>${eur(Math.abs(res))}</b>`)}</tbody></table>
+  ${a.is ? `<p>Impôt sur les sociétés ${y} : ${eur(a.imp.is)}${a.imp.acomptes ? `, dont ${eur(a.imp.acomptes)} d'acomptes` : ""} ; ${a.imp.solde >= 0 ? `solde à payer avant le 15 mai ${y + 1} : ${eur(a.imp.solde)}` : `trop versé à récupérer : ${eur(-a.imp.solde)}`}.${a.crl && a.crl.total ? ` Contribution sur les revenus locatifs : ${eur(a.crl.total)}.` : ""}${a.imp.stockFin ? ` Déficits restant à reporter : ${eur(a.imp.stockFin)}.` : ""}</p>` : S.sci.regime === "IS" ? `<p>⚠️ Résultat indicatif (loyers encaissés moins dépenses) : les comptes à l'impôt sur les sociétés ne sont pas encore calculés par l'appli pour ${y} (bilan du comptable à reprendre). Prends le résultat des comptes approuvés.</p>` : `<p>La société est soumise à l'impôt sur le revenu : chaque associé déclare sa part du résultat.</p>`}
+  <h2>4. Situation financière au 31 décembre ${y}</h2><table><tbody>${lig("Trésorerie (banque)", a.tresorerie !== null && a.tresorerie !== undefined ? eur(a.tresorerie) : "non indiquée")}${lig("Emprunts restant dus", a.emprunts !== null ? eur(a.emprunts) : "—")}${a.cca ? lig("Comptes courants des associés", eur(a.cca)) : ""}</tbody></table>
+  <h2>5. Faits marquants</h2>${faits.length ? `<ul>${faits.map(f => `<li>${esc(f)}</li>`).join("")}</ul>` : "<p>Aucun fait marquant particulier.</p>"}
+  <h2>6. Perspectives</h2><p>D'après les baux en cours au 31 décembre ${y}, les loyers attendus pour ${y + 1} sont d'environ ${eur(a.attendus)}. Si les charges restent celles de ${y}, le résultat prévisible ${y + 1} est d'environ ${eur(a.prevision)}${a.prevision < 0 ? " (perte prévisible)" : ""}. Il s'agit d'une estimation.</p>${o.persp ? `<p>${esc(o.persp)}</p>` : ""}
+  <h2>7. Affectation du résultat proposée</h2><p>Je vous propose de ${texteAffectation(y, res, o.affectation)}.</p>
+  <p>Je vous demande d'approuver les comptes de l'exercice ${y} tels qu'ils vous sont présentés et de me donner quitus de ma gestion.</p>
+  ${faitA()}<div class="sign"><div><b>Le gérant</b><br>${esc(gerant)}<br><span class="small">Signature</span></div><div></div></div>`;
+}
+function htmlConvocation(y, o) {
+  const s = S.sci, d = P(o.date), heure = o.heure ? o.heure.replace(":", " h ") : "";
+  return `${enTeteBailleur()}<h2 class="center" style="margin-top:20px">Convocation à l'assemblée générale ordinaire annuelle</h2>
+  <p>Madame, Monsieur l'associé${(s.associes || []).length > 1 ? "(e)" : ""},</p>
+  <p>J'ai l'honneur de vous convoquer à l'assemblée générale ordinaire annuelle de la société ${esc(s.nom || "")}, qui se tiendra le <b>${fd(d)}${heure ? ` à ${heure}` : ""}</b>, ${esc(o.lieu || "au siège social")}, avec l'ordre du jour suivant :</p>
+  <ol>${ORDRE_DU_JOUR(y).map(x => `<li>${esc(x)}</li>`).join("")}</ol>
+  <p>Vous trouverez ci-après le rapport de la gérance, les comptes de l'exercice ${y} et le texte des résolutions proposées. Ces documents sont aussi à votre disposition au siège social.</p>
+  <p>Si vous ne pouvez pas être présent, vous pouvez vous faire représenter par un autre associé muni d'un pouvoir écrit, si les statuts le permettent.</p>
+  <p>Je vous prie d'agréer, Madame, Monsieur, l'expression de mes salutations distinguées.</p>${faitA()}<div class="sign"><div><b>Le gérant</b><br>${esc(s.gerant || "")}<br><span class="small">Signature</span></div><div></div></div>`;
+}
+function htmlResolutions(y, res, aff) {
+  return `<h1>Texte des résolutions proposées</h1><h2>Première résolution : approbation des comptes</h2><p>L'assemblée générale, après avoir entendu le rapport de la gérance, approuve les comptes de l'exercice clos le 31 décembre ${y} tels qu'ils lui ont été présentés, faisant apparaître ${res < 0 ? "une perte" : "un bénéfice"} de ${eur(Math.abs(res))}.</p>
+  <h2>Deuxième résolution : affectation du résultat</h2><p>L'assemblée générale décide de ${texteAffectation(y, res, aff)}.</p>
+  <h2>Troisième résolution : quitus à la gérance</h2><p>L'assemblée générale donne quitus entier et sans réserve à ${esc(S.sci.gerant || "la gérance")} pour sa gestion au cours de l'exercice clos le 31 décembre ${y}.</p>
+  <h2>Quatrième résolution : pouvoirs</h2><p>L'assemblée générale donne tous pouvoirs au porteur d'une copie ou d'un extrait du procès-verbal pour accomplir les formalités nécessaires.</p>`;
+}
+/* La date d'assemblée la plus proche possible (délai de convocation compris), avant la date des statuts si possible */
+function dateAGProposee(y) {
+  const g = agInfos(y); if (g && g.date && P(g.date) >= TODAY) return g.date;
+  const tot = addDays(TODAY, delaiConvoc() + 1), lim = dateAG(y + 1);
+  return iso(tot > lim ? tot : TODAY.getFullYear() === y + 1 ? tot : lim);
+}
+/* mode "convoc" : convocation + rapport + résolutions (à envoyer 15 jours avant) ; mode "rapport" : le rapport seul */
+function preparerAG(y, mode) {
+  if (estPerso()) { toast("L'assemblée générale concerne les sociétés (SCI)."); return; }
+  y = +y || TODAY.getFullYear() - 1; const s = S.sci, A = (s.associes || []).filter(a => a.nom), convoc = mode !== "rapport";
+  if (!A.length) { toastActions("Ajoute d'abord les associés de la SCI (noms et parts).", [["Ajouter", "reglage('sci')"]]); return; }
+  const g = agInfos(y) || {}, a = activiteAnnee(y), dl = delaiConvoc(), is = s.regime === "IS";
+  modal(convoc ? `✉️ Convoquer les associés : comptes ${y}` : `📄 Rapport du gérant : ${y}`, `<p class="full note">${convoc ? `L'appli prépare la convocation, ton rapport et les résolutions. À envoyer au moins ${dl} jours avant.` : "L'appli écrit le rapport avec les chiffres de l'année. Ajoute ce qu'elle ne sait pas."}</p>
+    ${convoc ? `${fld("Date de l'assemblée", "date", dateAGProposee(y), "date", "", "required")}${fld("Heure", "heure", g.heure || "18:00", "time")}${fld("Lieu", "lieu", g.lieu || "au siège social", "text", "full")}${fld("Délai de convocation de tes statuts (jours)", "delai", dl, "number", "full", 'min="15" step="1"')}` : ""}
+    ${is ? sel("Que faire du résultat ?", "affectation", g.affectation || "report", [["report", "Le garder dans la SCI (report à nouveau)"], ["reserve", "Le mettre en réserve"], ["dividendes", "Le distribuer aux associés (dividendes)"]]) : ""}
+    <label class="fl full">Faits marquants (un par ligne)<textarea name="faits" rows="4">${esc(g.faits !== undefined ? g.faits : a.faits.join("\n"))}</textarea></label>
+    <label class="fl full">Perspectives (facultatif)<textarea name="persp" rows="2" placeholder="Travaux prévus, vente, nouveau bail…">${esc(g.persp || "")}</textarea></label>
+    <details class="full pq"><summary>Pourquoi ?</summary><p class="note small">Chaque année, le gérant rend compte aux associés par un rapport écrit sur l'activité, les bénéfices ou pertes, et ce qui est prévisible (Code civil, art. 1856). Pour l'assemblée, la convocation part au moins 15 jours avant par lettre recommandée, avec l'ordre du jour ; le rapport et le texte des résolutions sont envoyés en même temps (décret du 3 juillet 1978, art. 40 et 41). Tes statuts peuvent prévoir plus long, ou un autre moyen (e-mail). Pas besoin de convocation si tous les associés sont gérants (art. 43).</p></details>`,
+    d => {
+      if (convoc) { const dt = P(d.date), dd = Math.max(15, Math.round(+d.delai || 15)), min = addDays(TODAY, dd);
+        if (!dt || isNaN(dt)) { toast("Date pas valable."); return false; }
+        if (dt < min) { toastActions(`Trop tôt : il faut ${dd} jours entre la convocation et l'assemblée. Au plus tôt le ${fd(min)}.`, []); return false; }
+        if (dd !== 15 || S.sci.delaiConvoc) S.sci.delaiConvoc = dd; }
+      const info = Object.assign({}, g, { faits: d.faits || "", persp: d.persp || "", affectation: d.affectation || g.affectation || "report" }, convoc ? { date: d.date, heure: d.heure || "", lieu: d.lieu || "au siège social", prepareLe: iso(TODAY) } : { rapportLe: iso(TODAY) });
+      S.sci.ag = Object.assign({}, S.sci.ag, { [y]: info });
+      setTimeout(() => convoc ? docConvocation(y) : docRapportGestion(y), 60); });
+}
+function docRapportGestion(y) {
+  const g = agInfos(y) || {}, a = activiteAnnee(y);
+  showDoc(htmlRapportGestion(y, { faits: g.faits !== undefined ? g.faits : a.faits.join("\n"), persp: g.persp, affectation: g.affectation }), { titre: `Rapport du gérant ${y}`, fichier: `Rapport-gerance-${slug(S.sci.nom || "SCI")}-${y}` });
+}
+function docConvocation(y) {
+  const g = agInfos(y); if (!g || !g.date) { preparerAG(y); return; }
+  const a = activiteAnnee(y), res = a.resultat, s = S.sci, dest = (s.associes || []).find(x => x.email && sansAccent(x.nom) !== sansAccent(s.gerant || ""));
+  const comptes = a.is ? `<h1>Comptes de l'exercice ${y}</h1>${tableCases(lignesCR(y))}${(() => { const L = lignesBilan(a.bl); return `<h2>Bilan au 31/12/${y} : actif</h2>${tableCases(L.actif)}<h2>Passif</h2>${tableCases(L.passif)}`; })()}` : "";
+  const html = `${htmlConvocation(y, g)}${htmlRapportGestion(y, g)}${comptes}${htmlResolutions(y, res, g.affectation)}`;
+  const heure = g.heure ? " à " + g.heure.replace(":", " h ") : "";
+  showDoc(html, { titre: `Convocation AG ${y}`, fichier: `Convocation-AG-${slug(s.nom || "SCI")}-${y}`, to: dest ? dest.email : "",
+    email: { objet: `${s.nom || "SCI"} : convocation à l'assemblée générale du ${fds(g.date)}`, corps: `Bonjour,\n\nJe te convoque à l'assemblée générale annuelle de ${s.nom || "la SCI"} le ${fd(P(g.date))}${heure}, ${g.lieu || "au siège social"}, pour approuver les comptes ${y}.\n\nTu trouveras en pièce jointe la convocation, le rapport de la gérance, les comptes et le texte des résolutions.\n\n${s.gerant || ""}` },
+    onSent: () => { const x = agInfos(y); if (x) { x.convoqueLe = iso(TODAY); S.sci.ag = Object.assign({}, S.sci.ag, { [y]: x }); } }, sentLabel: "Envoyé en recommandé" });
+}
+/* Le registre des décisions : assemblées préparées, PV rangés (le registre légal reste coté et paraphé, ou électronique avec signature avancée) */
+function pvRangeAnnee(yy) { return S.fichiers.find(f => /proc[eè]s.verbal|\bPV\b|assembl[ée]e/i.test(f.nom || "") && String(f.date || "") >= `${yy}-01-01` && String(f.date || "") < `${yy + 1}-01-01`) || null; }
+function registreDecisions() {
+  const ans = new Set([...Object.keys(S.sci.ag || {}).map(Number), ...Object.keys(S.faits || {}).filter(k => /^fisc-ag-\d{4}$/.test(k)).map(k => +k.slice(-4) - 1)]);
+  const L = [...ans].filter(Boolean).sort((p, q) => q - p);
+  modal("📚 Registre des décisions", `<p class="full note">Le procès-verbal signé de chaque assemblée va dans le registre de la SCI. Ici : ce que l'appli a préparé et les PV rangés.</p>
+    ${L.length ? `<ul class="todo full">${L.map(y => { const g = agInfos(y) || {}, pv = pvRangeAnnee(y + 1);
+      return `<li><span class="tx">Comptes ${y}<small>${g.date ? `AG du ${fds(g.date)}` : "AG pas encore préparée"}${g.convoqueLe ? ` · convoqués le ${fds(g.convoqueLe)}` : ""}${pv ? " · PV rangé" : " · PV pas rangé"}</small></span>${pv ? `<button type="button" class="small" onclick="closeOverlay();ouvrirDocument('${pv.id}')">Ouvrir</button>` : `<button type="button" class="small primary" onclick="closeOverlay();ajouterDocument('','','Autre')">📎 Ranger le PV signé</button>`}</li>`; }).join("")}</ul>` : `<p class="full note">Aucune assemblée préparée dans l'appli pour l'instant.</p>`}
+    <details class="full pq"><summary>Pourquoi ?</summary><p class="note small">La loi demande que les procès-verbaux soient sur un registre spécial tenu au siège, coté et paraphé (par le tribunal ou la mairie), ou sur un registre électronique avec une signature électronique avancée et un horodatage (décret du 3 juillet 1978, art. 45). Les copies rangées ici servent de sauvegarde.</p></details>`,
+    () => true, { ok: "Fermer", lecture: true });
+}
+/* La carte "Assemblée générale" de Compta › Comptable : la prochaine étape en gros bouton */
+function carteAG(y) {
+  if (estPerso() || y >= TODAY.getFullYear()) return "";
+  const g = agInfos(y) || {}, fini = fait("fisc-ag-" + (y + 1)), lim = dateAG(y + 1), pv = pvRangeAnnee(y + 1);
+  const etape = pv ? null : fini ? ["📎 Ranger le PV signé", "ajouterDocument('','','Autre')"] : g.convoqueLe || (g.date && P(g.date) <= TODAY) ? ["📝 Préparer le procès-verbal", `pvAG(${y})`] : g.date ? ["✉️ Revoir la convocation", `docConvocation(${y})`] : ["✉️ Convoquer les associés", `preparerAG(${y})`];
+  const etat = pv ? "✅ PV rangé : c'est fini pour " + y + "." : fini ? "PV préparé : fais-le signer, puis range-le." : g.convoqueLe ? `Convoqués le ${fds(g.convoqueLe)} pour le ${fds(g.date)}.` : g.date ? `Assemblée prévue le ${fds(g.date)} : envoie la convocation.` : `Avant le ${fd(lim)} : convocation, rapport, puis procès-verbal.`;
+  return `<section class="card" id="carteAG"><h2>📝 Assemblée générale : comptes ${y}</h2><p class="note">${etat}</p><div class="row">${etape ? `<button class="primary" onclick="${etape[1]}">${etape[0]}</button>` : ""}${menuPlus([["📄 Rapport du gérant", `preparerAG(${y},'rapport')`], ["✉️ Convocation des associés", `preparerAG(${y})`], ["📝 Procès-verbal", `pvAG(${y})`], ["📚 Registre des décisions", "registreDecisions()"], ["📅 Date de mes statuts", "dateAGStatuts()"]], "Plus")}</div></section>`;
 }
 /* ================= Fichier des écritures comptables (FEC) pour le comptable ================= */
 const COMPTE_CAT = { "Impôt sur les sociétés": ["444", "État, impôt sur les bénéfices"], "Dividendes versés aux associés": ["457", "Associés, dividendes à payer"], "Remboursement à un associé (compte courant)": ["455", "Associés, comptes courants"], "Taxe foncière": ["63512", "Taxes foncières"], "Charges de copropriété": ["614", "Charges locatives et de copropriété"], "Assurance propriétaire (PNO)": ["616", "Primes d'assurance"], "Assurance loyers impayés": ["616", "Primes d'assurance"], "Travaux d'entretien / réparation": ["615", "Entretien et réparations"], "Travaux d'amélioration": ["2135", "Agencements et aménagements"], "Intérêts d'emprunt": ["6611", "Intérêts des emprunts"], "Assurance emprunteur": ["616", "Primes d'assurance"], "Remboursement capital emprunt": ["164", "Emprunts"], "Échéance de prêt (capital + intérêts, à ventiler)": ["164", "Emprunts (à ventiler)"], "Achat du bien / frais d'acquisition": ["213", "Constructions"], "Frais bancaires": ["627", "Services bancaires"], "Honoraires (comptable, notaire, avocat…)": ["6226", "Honoraires"], "Diagnostics": ["6226", "Honoraires"], "Eau / électricité / gaz": ["6061", "Fournitures non stockables"], "Frais de gestion / annonces": ["6231", "Annonces et insertions"], "Autre": ["658", "Charges diverses"] };
