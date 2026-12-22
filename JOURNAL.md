@@ -86,6 +86,14 @@ Payant, seulement si les demandes d'intégration le justifient : Bridge/Powens (
 
 ## Historique
 
+### 22/12/2026 : tout ce qui manquait pour remplacer le comptable (en ligne)
+- 3 experts compta en parallèle (copies de travail), fusionnés :
+  - A : vente d'un bien ("🏷️ Vendre : combien je toucherais ?", IS : sortie d'actif 290/300, 2033-C, FEC, prêts soldés `rembourseLe` ; IR / nom propre / LMNP : plus-value des particuliers 150 VB) ; carry-back 220 quinquies ; exercice ≠ 12 mois (`dureeExercice`) ; 2033-E ; case 195 ; relevés 2571/2572 séparés 444/447. test137.
+  - B : rapport du gérant + convocation + résolutions en un PDF (C. civ. 1856, décret 78-704 art. 40-45), registre des décisions ; "🖥️ Déclarer en ligne, pas à pas" (EFI, cases de la liasse, Copier, `S.sci.efi`) ; "🔎 Comparer avec le comptable" (PDF du comptable case par case). test138.
+  - C : refus du serveur affiché (`refusServeur`, saisie gardée, Refaire au 1er jour ouvert) ; `supabase/exercices_figes.sql` relu / corrigé (+ trou : tout membre pouvait changer la date de clôture des mois) et `_retour.sql` : PAS appliqués (bloqué par la sécurité de l'outil, accord de Théo demandé) ; mcp préparé, pas déployé. test139.
+- Relecteur : 2 passages ; corrigé : faux "PV rangé" (PV d'assainissement GTP), amortissement l'année de reprise du tableau du comptable (`fin < finA`). GTP : aucun calcul changé 2024-2027 (script cmp.js) ; seule différence : carte AG "Convoquer les associés".
+- Restes : premier exercice > 12 mois pas regroupé ; exonération 15 000 € / seuils par époux ; amortissement "bailleur privé" ; écran EFI 2026 réel pas vu ; lecture d'un PDF scanné du comptable ; un fichier nommé seulement "PV" n'est plus reconnu comme PV d'AG.
+
 ### 18/12/2026 (suite) : CRL, annexes de la liasse, frais d'achat (en ligne)
 - Expert compta : CRL (CGI 234 nonies et s., 2,5 % des loyers encaissés, IS, locaux de 15 ans et plus, exonération ≤ 1 830 € par local ; 2065 cadre E ; acompte 15/12 (2571), solde 15/05 (2572)) par logement, dans résultat (case 244, 63518 ; déductible : CGI 39-1-4°, à confirmer avec le comptable), IS, bilan (172), FEC, clôture, liasse, tâches. Année de construction : base DPE ADEME (avec repli), DPE lu, sinon tâche ; inconnue = comptée "à confirmer". Mois couverts par un bail mais pas dans l'appli = "année incomplète" ; mois sans bail = sans loyer + "+ Ancien locataire" ; tâche "date d'achat ?". 2065 p.1 / 2065 bis, 2033-D (déficits), 2033-E (seuil), 2033-F, 2033-G. Option frais d'achat en charges (`fraisAcqDepuis`), défaut dans le prix comme le comptable.
 - GTP 2026 : 231 € (182 € une fois la date d'achat de Beauchamps notée), sous-estimé (anciens locataires d'Agon pas saisis). Comptable 2025 : aucune CRL dans son bilan → question posée à Théo.
