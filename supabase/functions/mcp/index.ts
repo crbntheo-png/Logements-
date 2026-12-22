@@ -68,8 +68,10 @@ async function ecrire(admin: any, e: string, nom: string, a: any, cx: any) {
     const exact = L.filter(x => x.id === ref || norm(x.nom) === r); if (exact.length === 1) return { x: exact[0] };
     const p = L.filter(x => norm(x.nom).includes(r) || r.includes(norm(x.nom))); if (p.length === 1) return { x: p[0] };
     return { e: p.length ? `Plusieurs ${quoi}s correspondent à « ${ref} » : ${p.map(x => x.nom).join(", ")}. Précise.` : `Aucun ${quoi} ne correspond à « ${ref} ». Existants : ${L.map(x => x.nom).join(", ") || "aucun"}.` }; };
-  const inserer = async (coll: string, data: any) => { const { error } = await admin.from("docs").insert({ espace_id: e, coll, doc_id: data.id, data: { ...data, parClaude: true }, maj_le: new Date().toISOString() }); if (error) throw new Error(error.message); };
-  const maj = async (coll: string, data: any) => { const { error } = await admin.from("docs").update({ data, maj_le: new Date().toISOString() }).eq("espace_id", e).eq("coll", coll).eq("doc_id", data.id); if (error) throw new Error(error.message); };
+  // le serveur ignore sans erreur une écriture dans une période clôturée (supabase/cloture.sql, exercices_figes.sql) : la ligne ne revient pas
+  const FIGE = "c'est dans une période clôturée (mois ou exercice), rien n'a été enregistré. Une correction se note au 1er jour de la période ouverte, dans l'appli.";
+  const inserer = async (coll: string, data: any) => { const { data: r, error } = await admin.from("docs").insert({ espace_id: e, coll, doc_id: data.id, data: { ...data, parClaude: true }, maj_le: new Date().toISOString() }).select("doc_id"); if (error) throw new Error(error.message); if (Array.isArray(r) && !r.length) throw new Error(FIGE); };
+  const maj = async (coll: string, data: any) => { const { data: r, error } = await admin.from("docs").update({ data, maj_le: new Date().toISOString() }).eq("espace_id", e).eq("coll", coll).eq("doc_id", data.id).select("doc_id"); if (error) throw new Error(error.message); if (Array.isArray(r) && !r.length) throw new Error("fiche introuvable, ou " + FIGE); };
   const snap = (cle: string, o: any) => { cx.d[cle] = [...(cx.d[cle] || []), o]; cx.modifie = true; };
   const majSnap = (cle: string, id: string, patch: any) => { if (!Array.isArray(cx.d[cle])) return; cx.d[cle] = cx.d[cle].map((x: any) => x.id === id ? { ...x, ...patch } : x); cx.modifie = true; };
   if (nom === "creer_logement") {

@@ -1890,13 +1890,17 @@ function ecrireSupabase(changes) {
   changes.forEach(([p, v, a]) => { f[p] = { v, t, a: !!a }; if (v !== null) noterEcho(p, v); }); ecrireFile(f, esp);
   ECRITURE = ECRITURE.then(async () => {
     if (navigator.onLine === false) throw new Error("hors ligne");
+    const pasRevenu = []; // le serveur a ignoré l'écriture (mois ou exercice clôturé) : la ligne ne revient pas dans sa réponse
     for (const auto of [false, true]) {
       const lot = changes.filter(c => !!c[2] === auto);
       const aEcrire = lot.filter(c => c[1] !== null).map(([p, v]) => { const [coll, doc_id] = p.split("/"); return { espace_id: esp, coll, doc_id, data: v, maj_le: new Date().toISOString() }; });
       const aSuppr = lot.filter(c => c[1] === null).map(([p]) => p.split("/"));
-      for (let i = 0; i < aEcrire.length; i += 200) { const r = await SB.from("docs").upsert(aEcrire.slice(i, i + 200)).setHeader("x-auto", auto ? "1" : "0"); if (r.error) throw r.error; }
-      for (const [coll, doc_id] of aSuppr) { const r = await SB.from("docs").delete().match({ espace_id: esp, coll, doc_id }).setHeader("x-auto", auto ? "1" : "0"); if (r.error) throw r.error; }
+      for (let i = 0; i < aEcrire.length; i += 200) { const morceau = aEcrire.slice(i, i + 200), r = await SB.from("docs").upsert(morceau).select("coll, doc_id").setHeader("x-auto", auto ? "1" : "0"); if (r.error) throw r.error;
+        if (Array.isArray(r.data)) { const ok = new Set(r.data.map(x => x.coll + "/" + x.doc_id)); morceau.forEach(x => { const k = x.coll + "/" + x.doc_id; if (!ok.has(k)) pasRevenu.push({ k, v: x.data, a: auto }); }); } }
+      for (const [coll, doc_id] of aSuppr) { const r = await SB.from("docs").delete().match({ espace_id: esp, coll, doc_id }).select("coll, doc_id").setHeader("x-auto", auto ? "1" : "0"); if (r.error) throw r.error;
+        if (Array.isArray(r.data) && !r.data.length) pasRevenu.push({ k: coll + "/" + doc_id, v: null, a: auto, suppr: true }); }
     }
+    if (pasRevenu.length) await refusServeur(esp, pasRevenu);
     // bien reçu : on retire de la file, sauf ce qui a été modifié de nouveau entre-temps
     const g = lireFile(esp); changes.forEach(([p]) => { if (g[p] && g[p].t <= t) delete g[p]; }); ecrireFile(g, esp);
   }).catch(e => {
@@ -1917,6 +1921,64 @@ function appliquerFile() {
   Object.entries(lireFile()).forEach(([k, e]) => { const i = k.indexOf("/"), coll = k.slice(0, i), did = k.slice(i + 1);
     if (e.v === null) { delete synced[k]; if (coll !== "meta") S[coll] = (S[coll] || []).filter(x => x.id !== did); }
     else { synced[k] = ""; appliquerLigne({ coll, doc_id: did, data: e.v }); } });
+}
+/* ================= Refus du serveur : mois ou exercice clôturé (supabase/cloture.sql, exercices_figes.sql) =================
+   Le serveur ignore l'écriture sans erreur (le reste du lot passe). On le voit à sa réponse : la ligne ne revient pas.
+   On ne renvoie pas (pas de boucle), on remet à l'écran ce que le serveur a vraiment, et on garde la saisie sur le téléphone
+   ("Voir" : la refaire au 1er jour de la période ouverte, PCG art. 1031-4). */
+const refusCle = esp => "gestion-sci-refus-" + (esp || ESPACE);
+function lireRefus(esp) { try { const l = JSON.parse(localStorage.getItem(refusCle(esp)) || "[]"); return Array.isArray(l) ? l : []; } catch (e) { return []; } }
+function ecrireRefus(l, esp) { try { if (l.length) localStorage.setItem(refusCle(esp), JSON.stringify(l.slice(-50))); else localStorage.removeItem(refusCle(esp)); } catch (e) {} }
+async function refusServeur(esp, L) {
+  try {
+    let serveur = null; // ce que le serveur a vraiment pour ces fiches
+    try { const r = await SB.from("docs").select("coll, doc_id, data").eq("espace_id", esp).in("doc_id", [...new Set(["main", ...L.map(x => x.k.slice(x.k.indexOf("/") + 1))])]);
+      if (!r.error && Array.isArray(r.data)) { serveur = {}; r.data.forEach(x => { serveur[x.coll + "/" + x.doc_id] = x.data; }); } } catch (e) {}
+    // ce téléphone ne savait peut-être pas que l'exercice est clôturé : on relit les réglages (s'ils n'attendent pas d'envoi) et la clôture des mois
+    if (esp === ESPACE && serveur && serveur["meta/main"] && !enAttente("meta/main")) appliquerLigne({ coll: "meta", doc_id: "main", data: serveur["meta/main"] });
+    if (esp === ESPACE) try { await relireCloture(); } catch (e) {}
+    // une suppression sans ligne en retour : refusée seulement si la fiche est toujours là
+    const vrais = L.filter(x => !x.suppr || (serveur && serveur[x.k] !== undefined));
+    if (!vrais.length) return;
+    const le = new Date().toISOString();
+    ecrireRefus([...lireRefus(esp), ...vrais.map(x => ({ k: x.k, v: x.v, avant: serveur ? (serveur[x.k] === undefined ? null : serveur[x.k]) : undefined, a: !!x.a, le }))], esp);
+    if (esp !== ESPACE) return;
+    vrais.forEach(x => { const i = x.k.indexOf("/"), coll = x.k.slice(0, i), did = x.k.slice(i + 1), s = serveur ? serveur[x.k] : undefined;
+      if (s !== undefined) { synced[x.k] = ""; appliquerLigne({ coll, doc_id: did, data: s }); }
+      else if (serveur && coll !== "meta") { delete synced[x.k]; S[coll] = (S[coll] || []).filter(it => it.id !== did); } });
+    try { localStorage.setItem(KEY, JSON.stringify(S)); } catch (e) {}
+    render();
+    const n = vrais.filter(x => !x.a).length; if (!n) return; // l'appli toute seule : rien à dire
+    const fx = estIS() ? dernierExoFige() : 0;
+    toastActions(`🔒 ${n > 1 ? n + " changements pas enregistrés" : "Changement pas enregistré"} : ${fx ? `l'exercice ${fx} est clôturé pour de bon` : "c'est dans un mois clôturé"}. Ta saisie est gardée.`, [["Voir", "voirRefus()"]]);
+  } catch (e) { /* jamais d'erreur ici : la file est vidée quand même, sinon elle repartirait en boucle */ }
+}
+/* 1er jour de la période encore ouverte (après les mois clôturés et le dernier exercice figé) */
+function premierJourOuvert() {
+  const fx = estIS() ? dernierExoFige() : 0, c = clotureJusqua(); let m = c ? addM(c, 1) : mk(TODAY);
+  if (fx && m < `${fx + 1}-01`) m = `${fx + 1}-01`;
+  return m + "-01";
+}
+function voirRefus() {
+  const L = lireRefus(), j = premierJourOuvert();
+  if (!L.length) { toast("Plus rien en attente de correction."); return; }
+  const ligne = (x, i) => { const coll = x.k.split("/")[0], d = x.v || x.avant || {}, quoi = coll === "paiements" ? "💶 Loyer" : coll === "depenses" ? "🧾 Dépense" : coll === "immos" ? "🧱 Amortissement" : coll === "fichiers" ? "📄 Document" : "⚙️ Réglage";
+    const txt = [d.date ? fds(d.date) : d.mois || "", d.montant != null ? eur(d.montant) : d.valeur != null ? eur(d.valeur) : "", d.libelle || d.categorie || d.nom || (coll === "paiements" && bail(d.bailId) ? bail(d.bailId).nom : "")].filter(Boolean).join(" · ");
+    const refaire = x.v && x.avant === null && (coll === "paiements" || coll === "depenses"); // un ajout refusé (une modification refaite ferait un doublon)
+    return `<li class="lr"><span class="tx"><b>${quoi} ${x.v === null ? "(suppression)" : x.avant ? "(modification)" : ""}</b><small>${esc(txt)}</small></span>${refaire ? `<button type="button" class="small primary" onclick="refaireRefus(${i})">Refaire au ${fds(j)}</button>` : ""}</li>`; };
+  modal("🔒 Pas enregistré : période clôturée", `<p class="full note">Ces changements tombent dans une période clôturée : le serveur les a refusés. Une correction se note au ${fd(j)}, la vraie date reste dans le libellé.</p>
+    <ul class="full lr-list">${L.map(ligne).reverse().join("")}</ul>
+    <details class="pli-mini full"><summary>Pourquoi ?</summary><p class="note">Une fois clôturée, une période ne change plus (Plan comptable général, art. 1031-3 et 1031-4) : c'est ce qui rend tes comptes probants en cas de contrôle.</p></details>`,
+    () => { ecrireRefus([]); }, { lecture: true, ok: "C'est noté, vider la liste" });
+}
+function refaireRefus(i) {
+  const L = lireRefus(), x = L[i]; if (!x || !x.v || x.avant !== null) return;
+  const coll = x.k.split("/")[0], j = premierJourOuvert(), avant = x.v.date || "";
+  const o = Object.assign(JSON.parse(JSON.stringify(x.v)), { id: uid(), date: j, survenuLe: avant || undefined });
+  delete o.banqueTx; delete o.factureId; // déjà rattachés à la fiche d'origine
+  if (coll === "depenses") o.libelle = `${o.libelle || o.categorie || "Correction"} (du ${fds(avant)})`.slice(0, 80);
+  (S[coll] = S[coll] || []).push(o); L.splice(i, 1); ecrireRefus(L);
+  save(); render(); closeOverlay(); toast(`✓ Noté au ${fds(j)}`);
 }
 addEventListener("online", () => setTimeout(viderFile, 800));
 document.addEventListener("visibilitychange", () => { if (document.visibilityState === "visible") setTimeout(viderFile, 800); });
