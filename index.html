@@ -5820,7 +5820,7 @@ const interetsTableaux = (y, bienId) => r2(pretsDe(bienId).reduce((s, p) => s + 
 /* Dépenses déjà couvertes par un tableau (ventilées, ou échéance complète classée en intérêts) : pas comptées deux fois */
 function depensesCouvertes() {
   const set = new Set(); S.depenses.forEach(d => { if (d.pretId && d.categorie === "Intérêts d'emprunt") set.add(d.id); });
-  propositionsVentilation().forEach(x => { if (x.d.categorie === "Intérêts d'emprunt") set.add(x.d.id); });
+  propositionsVentilation(true).forEach(x => { if (x.d.categorie === "Intérêts d'emprunt") set.add(x.d.id); }); // liste complète : un mois clôturé reste couvert par le tableau
   // la même échéance vue par la banque en direct ET Pennylane (doublon pas encore fusionné) : la jumelle est couverte aussi, sinon
   // ses intérêts s'ajouteraient à ceux du tableau (ex. après "Annuler" la ventilation : les deux copies redeviennent "Intérêts d'emprunt")
   if (set.size && (S.prets || []).length) { try { doublonsDepenses().forEach(x => { const [g, a] = [x.garde.deps, x.autre.deps];
@@ -5911,11 +5911,11 @@ function echeancePour(d, pris) {
   }
   return null;
 }
-function propositionsVentilation() {
+function propositionsVentilation(tous) { // tous : liste complète (calculs), sinon seulement ce qu'on peut encore ventiler
   if (!(S.prets || []).length) return [];
   const out = [], pris = new Set();
   S.depenses.filter(d => (d.categorie === A_VENTILER || (d.categorie === "Intérêts d'emprunt" && !d.pretId)) && !d.ventileDe).sort((a, b) => String(a.date).localeCompare(String(b.date))).forEach(d => {
-    const r = echeancePour(d, pris); if (r && !moisClos(d.date) && !exoFige(+String(d.date).slice(0, 4))) out.push({ d, ...r }); /* mois clôturé ou exercice figé : on n'y touche plus (le serveur refuserait) */
+    const r = echeancePour(d, pris); if (r && (tous || (!moisClos(d.date) && !exoFige(+String(d.date).slice(0, 4))))) out.push({ d, ...r }); /* mois clôturé ou exercice figé : on n'y touche plus (le serveur refuserait) */
   });
   return out;
 }
