@@ -312,6 +312,17 @@ Votre nouvel échéancier : 12 prélèvements de 25,00 € à partir du 05/12/20
   });
   ok(`"Pas une dépense" tient après 2 passages automatiques (${JSON.stringify(r)})`, r.ec && !r.sans);
 
+  // ---------- 17. Texte gardé des factures "rien trouvé" : retiré après 75 jours (ou une fois réglée), l'entrée reste ----------
+  r = await p.evaluate(async () => {
+    const vieux = iso(addDays(TODAY, -90)), recent = iso(addDays(TODAY, -10));
+    S.sci.factLues = { 'g:A': { r: 'rien', mt: 10, dt: vieux, m: 'm', txt: 'Facture A 10,00' }, 'g:B': { r: 'rien', mt: 11, dt: recent, m: 'm', txt: 'Facture B 11,00' },
+      'g:C': { r: 'ok', mt: 12, dt: recent, m: 'm', txt: 'Facture C 12,00' }, 'g:D': { r: 'rien', mt: 13, dt: vieux, m: 'm', doc: { montant: 13 } } }; save();
+    window.__saves = []; FACT_AUTO = false; await relierFacturesAuto('t17'); const V = S.sci.factLues, saves = window.__saves.length;
+    window.__saves = []; FACT_AUTO = false; await relierFacturesAuto('t17b');
+    return { A: !!V['g:A'] && !V['g:A'].txt && V['g:A'].r, B: !!V['g:B'].txt, C: !V['g:C'].txt && V['g:C'].r, D: !V['g:D'].doc, saves, saves2: window.__saves.length };
+  });
+  ok(`vieux "rien" et facture réglée : texte retiré, entrée gardée ; récent gardé ; enregistré une fois, puis plus rien (${JSON.stringify(r)})`, r.A === 'rien' && r.B && r.C === 'ok' && r.D && r.saves >= 1 && r.saves2 === 0);
+
   ok('aucune erreur JS ' + errs.join(' | '), !errs.length);
   await b.close(); console.log(KO ? `\n${KO} KO` : '\nTout est bon'); process.exit(KO ? 1 : 0);
 })().catch(e => { console.log('FATAL', e.message); process.exit(1); });

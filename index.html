@@ -1651,26 +1651,42 @@ function fusionPaireDep(x) {
   const notes = R.deps.flatMap(d => d.notes || []); if (notes.length) d0.notes = [...(d0.notes || []), ...notes];
   if (G.deps.length === 1 && !d0.bienId && r(d => d.bienId).bienId) d0.bienId = r(d => d.bienId).bienId;
   if (G.deps.length === 1 && !d0.avancePar && r(d => d.avancePar).avancePar) d0.avancePar = r(d => d.avancePar).avancePar;
+  // ligne d'amortissement (travaux) enregistrée sur la dépense retirée : elle passe sur la dépense gardée (sauf si celle-ci a déjà la sienne)
+  const idsR = new Set(R.deps.map(d => d.id)), idsG = new Set(G.deps.map(d => d.id));
+  if (G.deps.length === 1 && !(S.immos || []).some(l => idsG.has(l.depId))) (S.immos || []).forEach(l => { if (idsR.has(l.depId)) l.depId = d0.id; });
 }
+/* Une paire dans un mois clôturé (ou un exercice figé) ne peut pas être fusionnée : le dire, sans faire croire que c'est fait */
+const pairClose = x => x.garde.deps.concat(x.autre.deps).some(d => moisClos(d.date) || exoFige(+String(d.date || "").slice(0, 4)));
+const msgClos = () => `🔒 Dans un mois clôturé${clotureJusqua() ? ` (jusqu'à fin ${fm(clotureJusqua())})` : ""} : pas fusionné.`;
 function fusionnerDep(cle) {
   const x = doublonsDepenses().find(d => d.cle === cle); if (!x) { render(); return; }
+  if (pairClose(x)) { const c = clotureJusqua(), m = String(x.garde.date || "").slice(0, 7); // le dernier mois clôturé se rouvre (propriétaire), jamais un exercice figé
+    const peut = SB && estProprio() && c && m === c && !exoFige(+m.slice(0, 4)) && !(dernierExoFige() && c <= `${dernierExoFige()}-12`);
+    if (peut) toastActions(msgClos(), [[`🔓 Rouvrir ${fm(c)}`, "rouvrirMois()"]]); else toast(msgClos()); return; }
   avecAnnuler(() => { fusionPaireDep(x); save(); render(); toast(`✓ Fusionné : ${eur(x.garde.montant)} compté une seule fois`); });
 }
 function fusionnerTousDep() {
-  const L = doublonsDepenses(); if (!L.length) { render(); return; }
+  const T = doublonsDepenses(), L = T.filter(x => !pairClose(x)), nC = T.length - L.length; if (!L.length) { if (nC) toast(msgClos()); render(); return; }
   const tot = r2(L.reduce((s, x) => s + x.autre.montant, 0));
-  avecAnnuler(() => { L.forEach(fusionPaireDep); save(); render(); toast(`✓ ${L.length} doublon${L.length > 1 ? "s" : ""} fusionné${L.length > 1 ? "s" : ""} : ${eur(tot)} de dépenses en moins`); });
+  avecAnnuler(() => { L.forEach(fusionPaireDep); save(); render(); toast(`✓ ${L.length} doublon${L.length > 1 ? "s" : ""} fusionné${L.length > 1 ? "s" : ""} : ${eur(tot)} de dépenses en moins${nC ? ` · ${nC} dans un mois clôturé, pas touché${nC > 1 ? "s" : ""}` : ""}`); });
+}
+/* Les noms des deux sources qui montrent le même paiement (banque en direct, Pennylane…) */
+function nomsSourcesDbl(L) {
+  const info = infosTxBq(), nom = s => s === "enablebanking" ? "ta banque" : s === "pennylane" ? "Pennylane" : "", N = new Set();
+  L.forEach(x => [x.garde, x.autre].forEach(g => { const n = nom((info.get(g.tx) || {}).s); if (n) N.add(n); }));
+  const a = [...N].sort((x, y) => (y === "ta banque") - (x === "ta banque"));
+  return a.length >= 2 ? a.slice(0, 2).join(" et ") : "deux lectures de ta banque";
 }
 function pasDoublonDep(cle) { avecAnnuler(() => { S.sci.pasDoublonsDep = Object.assign({}, S.sci.pasDoublonsDep, { [cle]: iso(TODAY) }); save(); render(); toast("Noté : ce sont deux paiements différents"); }); }
 function carteDoublonsDep() {
   const L = doublonsDepenses(); if (!L.length) return "";
   const n = L.length, s = n > 1 ? "s" : "", tot = r2(L.reduce((t, x) => t + x.autre.montant, 0)), lect = LECTURE;
   return `<section class="card dbl-dep" id="doublons-dep"><h2>⚠️ ${n} dépense${s} comptée${s} 2 fois</h2>
-    <p>${eur(tot)} de dépenses en trop dans ta compta : la banque et Pennylane montrent ${n > 1 ? "les mêmes paiements" : "le même paiement"}.</p>
+    <p>${eur(tot)} de dépenses en trop dans ta compta : ${nomsSourcesDbl(L)} montrent ${n > 1 ? "les mêmes paiements" : "le même paiement"}.</p>
     ${!lect && n > 1 ? `<div class="row"><button class="primary" onclick="fusionnerTousDep()">Tout fusionner (${n})</button></div>` : ""}
     <ul class="todo dbl-l">${L.map(x => `<li class="deux"><span class="tx">${esc(libelleLisible(x.garde.libelle) || x.garde.deps[0].categorie)}${(m => m ? " n° " + m[1] : "")(String(x.garde.libelle).match(/\s(\d{1,3})\s*$/))}<small>${fds(x.garde.date)} · ${eur(x.garde.montant)} · 2 fois${x.garde.deps.length > 1 ? " · ventilée (prêt)" : ""}</small></span>
       ${lect ? "" : `<span class="acts-li"><button class="small ${n > 1 ? "" : "primary"}" onclick="fusionnerDep('${x.cle}')">Fusionner</button><button class="small ghost" onclick="pasDoublonDep('${x.cle}')">Pas un doublon</button></span>`}</li>`).join("")}</ul>
-    <details class="pq"><summary>Pourquoi ?</summary><p class="note small">Ta banque et Pennylane lisent le même compte : chacune donne son numéro au même paiement, et il a été rangé deux fois. "Fusionner" garde la dépense la plus complète (catégorie, logement, facture, découpage du prêt) et retire l'autre ; tu peux annuler juste après. Deux vrais paiements identiques (deux prêts le même jour, par exemple) ne sont jamais proposés.</p></details></section>`;
+    <details class="pq"><summary>Pourquoi ?</summary><p class="note small">${(t => t.charAt(0).toUpperCase() + t.slice(1))(nomsSourcesDbl(L))} lisent le même compte : chacune donne son numéro au même paiement, et il a été rangé deux fois. "Fusionner" garde la dépense la plus complète (catégorie, logement, facture, découpage du prêt) et retire l'autre ; tu peux annuler juste après. Deux vrais paiements identiques (deux prêts le même jour, par exemple) ne sont jamais proposés.</p></details></section>`;
 }
 /* ================= Chaque opération de la banque a sa place =================
    Sorties : rangées en dépenses (ci-dessus). Entrées : loyers (reliés tout seuls) ou classées ici
@@ -2759,7 +2775,7 @@ function taches() {
     add({ bailId: b.id, key: x.cle, prio: "info", date: P(x.op.date), done: true, t: `Écart de ${eur(Math.abs(x.ecart))} sur le virement du ${fds(x.op.date).slice(0, 5)}`,
       d: `${esc(nomCourt(b.nom))} a versé ${eur(x.op.montant)} : ${x.loyer ? `loyer ${eur(x.loyer)} + ` : ""}ordures ménagères ${eur(x.teom)}.`, acts: [["Ouvrir", `go('bail-${b.id}')`, "primary"]] }); }); }
   if (!LECTURE) { const L = doublonsDepenses(); if (L.length) { const n = L.length, s = n > 1 ? "s" : "", tot = r2(L.reduce((t, x) => t + x.autre.montant, 0));
-    add({ key: "dbl-dep-" + n + "-" + tot, prio: "urgent", date: TODAY, t: `⚠️ ${n} dépense${s} comptée${s} 2 fois (${eur(tot)} en trop)`, d: "La banque et Pennylane montrent le même paiement : ta compta compte la dépense deux fois.",
+    add({ key: "dbl-dep-" + n + "-" + tot, prio: "urgent", date: TODAY, t: `⚠️ ${n} dépense${s} comptée${s} 2 fois (${eur(tot)} en trop)`, d: `${(t => t.charAt(0).toUpperCase() + t.slice(1))(nomsSourcesDbl(L))} montrent le même paiement : ta compta compte la dépense deux fois.`,
       acts: [[n > 1 ? `Tout fusionner (${n})` : "Fusionner", "fusionnerTousDep()", "primary"], ["Voir", "view.comptaOnglet='depenses';location.hash='compta';render();allerA('doublons-dep')"]] }); } }
   depotsAVoir().forEach(f => { const b = bail(f.bailId) || {}, pp = papierFichier(f), qui = esc(nomCourt(b.nom || "Le locataire"));
     if (pp === "assurance") add({ bailId: f.bailId, key: "depv-" + f.id, prio: "urgent", date: P(f.date) || TODAY, t: `🛡️ ${qui} a envoyé son attestation d'assurance`, d: "Depuis son espace locataire. L'IA peut lire la date de fin pour toi.",
@@ -4937,8 +4953,14 @@ function tresorerie() {
   const debut = addM(CUR, -12), passe = S.depenses.filter(d => d.date && d.date.slice(0, 7) >= debut && d.date.slice(0, 7) < CUR);
   const moisConnus = Math.max(1, Math.min(12, new Set(passe.map(d => d.date.slice(0, 7))).size));
   const courantes = r2(passe.filter(d => !CATS_PRET.has(d.categorie) && !CATS_PONCTUEL.has(d.categorie) && !d.taxeId && !d.pretId).reduce((s, d) => s + +d.montant, 0) / moisConnus);
-  const avecTableau = (S.prets || []).length > 0;
-  const pretsMoyen = avecTableau ? 0 : r2(passe.filter(d => CATS_PRET.has(d.categorie)).reduce((s, d) => s + +d.montant, 0) / moisConnus);
+  const avecTableau = (S.prets || []).length > 0, nums = new Set((S.prets || []).map(p => p.num).filter(Boolean)), sansNum = (S.prets || []).some(p => !p.num);
+  // prêts saisis : leurs tableaux ; un autre prêt vu dans la banque (numéro pas saisi) reste compté par la moyenne de ses échéances
+  const pretsMoyen = r2(passe.filter(d => CATS_PRET.has(d.categorie) && !d.pretId && (!avecTableau || (!sansNum && numPret(d.libelle) && !nums.has(numPret(d.libelle))))).reduce((s, d) => s + +d.montant, 0) / moisConnus);
+  // ce mois-ci : une échéance déjà prélevée est déjà dans le solde lu dans la banque (la date de la banque n'est pas toujours celle du tableau)
+  const opsMois = banque ? (BANQUE.ops || []).filter(o => o.montant < 0 && String(o.date).slice(0, 7) === CUR && P(o.date) <= TODAY) : [], prisBq = new Set();
+  const dejaPreleve = (p, x) => { const o = opsMois.find(o => !prisBq.has(o) && (p.num ? numPret(o.libelle) === p.num && /^(int|cap)$/.test(typeOpPret(o)) : !numPret(o.libelle) || !nums.has(numPret(o.libelle)))
+    && Math.abs(-o.montant - totalEch(x)) <= Math.max(1, totalEch(x) * (p.num ? 0.5 : 0)) && Math.abs(daysBetween(P(o.date), P(x.date))) <= 12); if (o) prisBq.add(o); return !!o; };
+  const pretsVusMois = r2(opsMois.filter(o => /^(int|cap|ass)$/.test(typeOpPret(o)) && !(avecTableau && (sansNum || nums.has(numPret(o.libelle))))).reduce((s, o) => s - o.montant, 0));
   // taxe foncière : le montant connu le plus récent de chaque logement
   const tf = S.biens.reduce((s, bi) => { const t = (S.taxes || []).filter(x => x.bienId === bi.id).sort((a, b) => b.annee - a.annee)[0];
     const d = t ? null : S.depenses.filter(x => x.bienId === bi.id && x.categorie === "Taxe foncière").sort((a, b) => b.date.localeCompare(a.date))[0];
@@ -4950,7 +4972,8 @@ function tresorerie() {
   let solde = depart; const mois = [];
   for (let k = 0; k < 12; k++) {
     const m = addM(CUR, k), frac = k ? 1 : jourFrac;
-    const prets = avecTableau ? r2((S.prets || []).reduce((s, p) => s + tableauPret(p).filter(x => x.date.slice(0, 7) === m && (k || P(x.date) >= TODAY)).reduce((t, x) => t + totalEch(x), 0), 0)) : r2(pretsMoyen * frac);
+    const moy = !pretsMoyen ? 0 : k ? pretsMoyen : pretsVusMois > 0 ? (pretsMoyen - pretsVusMois > Math.max(5, pretsMoyen * 0.05) ? r2(pretsMoyen - pretsVusMois) : 0) : r2(pretsMoyen * frac);
+    const prets = r2((avecTableau ? (S.prets || []).reduce((s, p) => s + tableauPret(p).filter(x => x.date.slice(0, 7) === m && (k || (banque ? !dejaPreleve(p, x) && P(x.date) >= addDays(TODAY, -3) : P(x.date) >= TODAY))).reduce((t, x) => t + totalEch(x), 0), 0) : 0) + moy);
     const taxe = m.slice(5) === "10" && (k || TODAY.getDate() <= 15) ? r2(tf) : 0, cour = r2(courantes * frac), entrees = loyers[m] || 0;
     solde = r2(solde + entrees - prets - taxe - cour);
     mois.push({ m, entrees, caf: cafs[m] || 0, prets, taxe, courantes: cour, sorties: r2(prets + taxe + cour), solde });
@@ -4974,7 +4997,7 @@ function sectionTreso() {
     <div class="treso-g"><svg viewBox="0 0 ${W} ${H + 16}" role="img" aria-label="Solde prévu mois par mois">${`<line x1="0" x2="${W}" y1="${y0}" y2="${y0}" stroke="var(--line)"/>`}${ligneSeuil}${barres}</svg></div>
     <details class="treso-d"><summary>Le détail, mois par mois</summary><div class="tbl-scroll"><table class="treso-t"><thead><tr><th>Mois</th><th>Loyers</th><th>Prêts</th><th>Taxe f.</th><th>Courantes</th><th>Solde</th></tr></thead><tbody>
       ${T.mois.map(x => `<tr class="${x.solde < T.seuil ? "neg" : ""}"><td style="text-transform:capitalize">${fm(x.m)}</td><td>+${eur(x.entrees)}</td><td>${x.prets ? "−" + eur(x.prets) : "—"}</td><td>${x.taxe ? "−" + eur(x.taxe) : "—"}</td><td>−${eur(x.courantes)}</td><td><b>${eur(x.solde)}</b></td></tr>`).join("")}</tbody></table></div>
-      <p class="note small">Départ : ${eur(T.depart)} ${T.banque ? "(solde lu dans la banque)" : `(saisi le ${fds(P(S.sci.soldeTreso.date))}) · <a href="#" onclick="event.preventDefault();delete S.sci.soldeTreso;save();render()">changer</a>`}. Loyers : ce que les baux en cours prévoient (les retards des mois passés ne sont pas comptés). Prêts : ${T.avecTableau ? "tes tableaux d'amortissement" : `moyenne de tes échéances passées (${eur(T.pretsMoyen)}/mois) : saisis tes prêts dans Emprunts pour plus de précision`}. Taxe foncière : ${T.tf ? eur(T.tf) + " en octobre (dernier montant connu)" : "aucune saisie"}. Dépenses courantes : moyenne de tes 12 derniers mois (${eur(T.courantes)}/mois).</p>
+      <p class="note small">Départ : ${eur(T.depart)} ${T.banque ? "(solde lu dans la banque)" : `(saisi le ${fds(P(S.sci.soldeTreso.date))}) · <a href="#" onclick="event.preventDefault();delete S.sci.soldeTreso;save();render()">changer</a>`}. Loyers : ce que les baux en cours prévoient (les retards des mois passés ne sont pas comptés). Prêts : ${T.avecTableau ? `tes tableaux d'amortissement${T.pretsMoyen ? ` + moyenne des échéances d'un prêt pas saisi (${eur(T.pretsMoyen)}/mois)` : ""}` : `moyenne de tes échéances passées (${eur(T.pretsMoyen)}/mois) : saisis tes prêts dans Emprunts pour plus de précision`}. Taxe foncière : ${T.tf ? eur(T.tf) + " en octobre (dernier montant connu)" : "aucune saisie"}. Dépenses courantes : moyenne de tes 12 derniers mois (${eur(T.courantes)}/mois).</p>
       <form class="row" onsubmit="event.preventDefault();S.sci.seuilTreso=+this.seuil.value||0;save();render();toast('Seuil enregistré')"><label class="fl" style="flex:1">Me prévenir si le compte passe sous (€)<input name="seuil" id="treso_seuil" type="number" step="1" value="${T.seuil || ""}" placeholder="0"></label><button class="small">OK</button></form></details></section>`;
 }
 /* ================= Activité entre associés =================
@@ -5787,6 +5810,10 @@ const interetsTableaux = (y, bienId) => r2(pretsDe(bienId).reduce((s, p) => s + 
 function depensesCouvertes() {
   const set = new Set(); S.depenses.forEach(d => { if (d.pretId && d.categorie === "Intérêts d'emprunt") set.add(d.id); });
   propositionsVentilation().forEach(x => { if (x.d.categorie === "Intérêts d'emprunt") set.add(x.d.id); });
+  // la même échéance vue par la banque en direct ET Pennylane (doublon pas encore fusionné) : la jumelle est couverte aussi, sinon
+  // ses intérêts s'ajouteraient à ceux du tableau (ex. après "Annuler" la ventilation : les deux copies redeviennent "Intérêts d'emprunt")
+  if (set.size && (S.prets || []).length) { try { doublonsDepenses().forEach(x => { const [g, a] = [x.garde.deps, x.autre.deps];
+    if (g.some(d => set.has(d.id)) || a.some(d => set.has(d.id))) g.concat(a).forEach(d => { if (d.categorie === "Intérêts d'emprunt" && !d.pretId) set.add(d.id); }); }); } catch (e) {} }
   return set;
 }
 function sectionPrets(y) {
@@ -5989,10 +6016,21 @@ function pretDeBanque(x, v) {
    demi-point, l'échéance comprend sans doute de l'assurance : proposée (mensualité − mensualité au taux indice), jamais prise sans toi.
    Tant que tu n'as rien dit de l'assurance (un montant, ou 0), le prêt n'est pas créé : jamais de tableau incohérent enregistré. */
 function controlePret(x, v, p) {
-  if (!p || p.tableau || !x.indice || !x.mensualite || v.assurance !== undefined) return null;
-  if (Math.abs(p.taux - x.indice) <= 0.5) return null;
-  const nAm = p.duree - (p.differe || 0), i = x.indice / 1200, a = r2(x.mensualite - p.montant * i / (1 - Math.pow(1 + i, -nAm)));
-  return { a: v.duree && a > 0 && a < x.mensualite * 0.25 ? a : 0 };
+  if (!p || p.tableau || !x.mensualite || v.assurance !== undefined) return null;
+  if (x.indice && Math.abs(p.taux - x.indice) > 0.5) {
+    const nAm = p.duree - (p.differe || 0), i = x.indice / 1200, a = r2(x.mensualite - p.montant * i / (1 - Math.pow(1 + i, -nAm)));
+    return { a: v.duree && a > 0 && a < x.mensualite * 0.25 ? a : 0 };
+  }
+  // taux donné sans la durée : la durée tirée de l'échéance tombe d'habitude en années entières (avec ou sans le différé) ;
+  // sinon l'échéance comprend sans doute de l'assurance (ex. 319,78 € à 3,7 % → 16 ans 10 mois ; avec 2,43 € d'assurance → 17 ans pile)
+  if (v.taux && !v.duree && !x.duree) {
+    const i = (+v.taux || 0) / 1200, nf = dureeDe(+p.montant, x.mensualite, i), dif = +p.differe || 0; if (!nf || !i) return null;
+    const rond = n => Math.abs(n - Math.round(n / 12) * 12) <= 0.35; if (rond(nf) || rond(nf + dif)) return null;
+    const ann = n => +p.montant * i / (1 - Math.pow(1 + i, -n)), cands = [Math.ceil(nf / 12) * 12, Math.ceil((nf + dif) / 12) * 12 - dif].filter(n => n > nf)
+      .map(n => ({ n, a: r2(x.mensualite - ann(n)) })).filter(c => c.a > 0 && c.a < x.mensualite * 0.1).sort((a, b) => a.a - b.a);
+    return cands.length ? { a: cands[0].a, n: cands[0].n + dif, rond: true } : null;
+  }
+  return null;
 }
 const dureeTxt = n => { const a = Math.floor(n / 12), m = n % 12; return (a ? a + " an" + (a > 1 ? "s" : "") : "") + (a && m ? " " : "") + (m ? m + " mois" : ""); };
 let PRETS_LUS = {}; // ce que les papiers de prêt ont donné, par numéro de prêt (le temps de la fenêtre)
@@ -6002,8 +6040,10 @@ function resumePret(x, v, i) {
   const p = pretDeBanque(x, v);
   if (!p) return esc(x.manque === "dt" ? `Il manque la durée ou le taux.${x.indice ? ` La 1re échéance laisse penser à environ ${String(x.indice).replace(".", ",")} % (à vérifier).` : ""}` : x.manque === "mt" ? "Il manque le montant ou le taux." : "Il manque le montant, puis la durée ou le taux.");
   const c = controlePret(x, v, p), tx = String(p.taux).replace(".", ",");
-  if (c) return c.a ? `⚠️ ${tx} % ne colle pas avec la 1re échéance (≈ ${String(x.indice).replace(".", ",")} %). Dont ${eur(c.a)} d'assurance par mois ? <button type="button" class="small" onclick="const e=this.form.elements['pa${i}'];e.value='${String(c.a).replace(".", ",")}';e.dispatchEvent(new Event('input',{bubbles:true}))">Oui, ${eur(c.a)} d'assurance</button>`
-    : `⚠️ ${tx} % ne colle pas avec la 1re échéance (≈ ${String(x.indice).replace(".", ",")} %) : vérifie, ou indique l'assurance (0 s'il n'y en a pas).`;
+  const met = (val, txt, cl) => `<button type="button" class="small${cl || ""}" onclick="const e=this.form.elements['pa${i}'];e.value='${val}';e.dispatchEvent(new Event('input',{bubbles:true}))">${txt}</button>`;
+  if (c && c.rond) return `⚠️ À ${tx} %, ${eur(x.mensualite)} par mois font ${dureeTxt(p.duree)} : pas un compte rond. Dont ${eur(c.a)} d'assurance par mois (${dureeTxt(c.n)}) ? ${met(String(c.a).replace(".", ","), `Oui, ${eur(c.a)} d'assurance`)} ${met("0", "Non, pas d'assurance", " ghost")}`;
+  if (c) return c.a ? `⚠️ ${tx} % ne colle pas avec la 1re échéance (≈ ${String(x.indice).replace(".", ",")} %). Dont ${eur(c.a)} d'assurance par mois ? ${met(String(c.a).replace(".", ","), `Oui, ${eur(c.a)} d'assurance`)} ${met("0", "Non, pas d'assurance", " ghost")}`
+    : `⚠️ ${tx} % ne colle pas avec la 1re échéance (≈ ${String(x.indice).replace(".", ",")} %) : vérifie, ou indique l'assurance. ${met("0", "Pas d'assurance", " ghost")}`;
   const it = interetsPretAnnee(p, TODAY.getFullYear());
   return esc(`→ ${p.tableau ? "tableau de la banque lu" : `${tx} % sur ${dureeTxt(p.duree)}${p.dureeDevinee ? " (durée à confirmer)" : ""}`}${p.assurance ? ` · assurance ${eur(p.assurance)} par mois` : ""}${p.montant && !x.montant ? ` · ${eur(p.montant)} empruntés` : ""} · intérêts ${TODAY.getFullYear()} : ${eur(it)}`);
 }
@@ -6025,7 +6065,7 @@ function creerPretsBanque() {
     d => { let cree = 0, manque = 0, incoh = 0;
       L.forEach((x, i) => { if (!d["pb" + i]) return; const v = valeursPret(d, i, x), p = pretDeBanque(x, v);
         if (!p) { manque++; return; } if (controlePret(x, v, p)) { incoh++; return; } S.prets = S.prets || []; S.prets.push(p); cree++; });
-      if (!cree) { toast(incoh ? "Le taux ne colle pas avec la 1re échéance : indique l'assurance (0 s'il n'y en a pas)." : manque ? "Tape la durée ou le taux (sur ton contrat de prêt)." : "Coche au moins un prêt."); return false; }
+      if (!cree) { toast(incoh ? "Dis s'il y a de l'assurance dans l'échéance (0 s'il n'y en a pas)." : manque ? "Tape la durée ou le taux (sur ton contrat de prêt)." : "Coche au moins un prêt."); return false; }
       view.pretsOuverts = true; PRETS_LUS = {}; const att = manque + incoh;
       setTimeout(() => { const k = ventilerPretsAuto(`✓ ${cree > 1 ? cree + " prêts créés" : "Prêt créé"}${att ? ` · ${att} à compléter` : ""}`); if (!k) toastActions(`✓ ${cree > 1 ? cree + " prêts créés" : "Prêt créé"}${att ? ` · ${att} à compléter` : ""}`, att ? [["Compléter", "creerPretsBanque()"]] : [["Voir", "voirEmprunts()"]]); }, 60); },
     { ok: `Créer ${n > 1 ? "les " + n + " prêts" : "le prêt"}`, after: f => { const maj = () => { const d = Object.fromEntries(new FormData(f).entries());
@@ -6190,7 +6230,7 @@ function remplirChampsPrets(L) {
 /* ================= Ventilation automatique des échéances (prêt connu) =================
    Chaque échéance de la banque d'un prêt connu est séparée toute seule (saveAuto, "🤖 L'appli") : les dépenses déjà rangées
    ("à ventiler" ou "Intérêts d'emprunt" sans prêt) et les échéances de la banque pas encore rangées (prêt reconnu par son numéro).
-   Lots gardés dans S.sci.pretLots (10) avec Annuler ; une échéance annulée n'est plus jamais ventilée seule (S.sci.pretPasAuto).
+   Lots gardés dans S.sci.pretLots (13 mois, garderPretLots) avec Annuler ; une échéance annulée n'est plus jamais ventilée seule (S.sci.pretPasAuto).
    Différé en cours ("ECH PRET INT" qui continuent) : le différé du prêt est prolongé ; les 1res échéances avec capital donnent la durée. */
 function suivreDifferes() {
   const ops = opsHistorique(); let n = 0;
@@ -6202,6 +6242,12 @@ function suivreDifferes() {
       if (p.dureeDevinee) { const A = modeMontant(caps.length > 1 ? caps.slice(1) : caps), m = dureeDe(+p.montant, A - (+p.assurance || 0), (+p.taux || 0) / 1200); if (m && m >= 12 && m <= 480) { p.duree = p.differe + Math.round(m); delete p.dureeDevinee; } } }
   });
   return n;
+}
+/* Lots de l'appli gardés (pour "Annuler") : tous ceux de moins de 13 mois (au plus 60), sinon les 10 plus récents ; un lot dont il ne reste
+   aucun morceau (tout supprimé ou fusionné) n'a plus rien à annuler : il part. Une échéance déjà découpée reste dans S.pretVus (jamais recréée). */
+function garderPretLots(L) {
+  const ids = new Set(S.depenses.map(d => d.id)), lim = iso(addDays(TODAY, -400));
+  return L.filter(l => (l.L || []).some(x => (x.ids || []).some(i => ids.has(i)))).filter((l, k) => k < 10 || (k < 60 && String(l.le || "") >= lim));
 }
 function ventilerPretsAuto(entete) {
   if (MCP || LECTURE || !estProprio() || !(S.prets || []).length || S.sci.pretsAuto === false) return 0;
@@ -6220,7 +6266,7 @@ function ventilerPretsAuto(entete) {
         if (!r || (r.p.deblocage && o.date < iso(addDays(P(r.p.deblocage), -5)))) return; lot.L.push({ orig: null, ids: ventiler1(dep, r.p, r.e, true) }); });
   }
   if (!lot.L.length && !dif) return 0;
-  if (lot.L.length) { S.sci.pretLots = [lot, ...(S.sci.pretLots || [])].slice(0, 10);
+  if (lot.L.length) { S.sci.pretLots = garderPretLots([lot, ...(S.sci.pretLots || [])]);
     // déjà découpée une fois par l'appli : si tu en supprimes les morceaux, elle n'est jamais recréée
     S.sci.pretVus = Object.assign({}, vus0, Object.fromEntries(lot.L.map(x => [x.orig ? x.orig.id : String(x.ids[0]).replace(/-[ica]$/, ""), lot.le]))); }
   saveAuto(); render();
@@ -7276,6 +7322,15 @@ function noterLue(cle, v) {
   L[cle] = FIN_LUE.has(v.r) ? { m: v.m || "", r: v.r, t: iso(TODAY) } : { ...v, t: v.t || (L0 && L0.t) || iso(TODAY) }; // un fichier fini : juste de quoi ne pas le relire
   const k = Object.keys(L); if (k.length > 3000) k.slice(0, k.length - 3000).forEach(x => delete L[x]); S.sci.factLues = L;
 }
+/* Le texte gardé d'une facture "rien trouvé" ne sert que 75 jours (paiement pas encore arrivé) : ensuite, ou dès qu'elle est réglée
+   (reliée, refusée, écartée…), il est retiré pour ne pas alourdir les données. L'entrée reste : le fichier n'est jamais relu. */
+function purgerFactLues() {
+  const V = S.sci.factLues || {}; let n = 0, L = null;
+  Object.keys(V).forEach(k => { const v = V[k]; if (!v || !(v.txt || v.doc)) return;
+    if (v.r === "rien" && !v.ecartee && daysBetween(P(v.dt || v.t0 || v.t) || TODAY, TODAY) <= 75) return;
+    if (!L) L = Object.assign({}, V); const { txt, doc, ...reste } = v; L[k] = reste; n++; });
+  if (L) S.sci.factLues = L; return n;
+}
 const dossierATrier = f => { const c = phraseDe((f.chemin || []).join(" ")); return /\bFACTUR|\bA TRIER\b|\bJUSTIFICATIF/.test(c) && !/GESTION LOCATIVE/.test(c); };
 const dossierATrierConnu = () => racinesPartagees().some(r => /factur|trier|justif/i.test(r.nom || "")) || (DOCS.etat === "pret" && Object.values(DOCS.dossiers || {}).some(d => /factur|trier|justif/i.test(d.titre || "") && !/gestion locative/i.test(d.titre || "")));
 /* Applique un résultat sur un fichier (sans enregistrer). src = { cle, fid } (papier de l'appli) ou { cle, gid, titre, lien, type } (Drive). Rend la ligne du lot. */
@@ -7348,7 +7403,8 @@ function traiterFacturesLues(lues, source) {
     else if (res.type === "prop") { noterLue(src.cle, { ...base, r: "prop", its: res.its.map(it => it.k) }); nProp++; }
     else noterLue(src.cle, { ...base, r: "rien", ...(an.doc ? { doc: an.doc } : { txt: String(an.brut || "").slice(0, 3000) }) }); // gardé : le rapprochement sera refait sans retélécharger
   }
-  if (L.length) S.sci.factLots = [{ id: lot, date: new Date().toISOString(), n: L.length, source: source || "", L }, ...(S.sci.factLots || [])].slice(0, 10);
+  // lots gardés pour "Annuler" / "Retirer" : tous ceux de moins de 13 mois (au plus 60), sinon les 10 plus récents
+  if (L.length) { const lim = iso(addDays(TODAY, -400)); S.sci.factLots = [{ id: lot, date: new Date().toISOString(), n: L.length, source: source || "", L }, ...(S.sci.factLots || [])].filter((l, k) => k < 10 || (k < 60 && String(l.date || "").slice(0, 10) >= lim)); }
   if (JSON.stringify([S.sci.factLues || {}, S.sci.factLots || []]) !== avant) saveAuto(); // seulement s'il y a du nouveau ("🤖 L'appli" dans l'historique)
   if (L.length || nProp) render();
   const nS = L.filter(x => x.s).length, nD = L.filter(x => x.dc).length;
@@ -7380,6 +7436,7 @@ async function relierFacturesAuto(raison) {
   if (FACT_AUTO || MCP || LECTURE || !estProprio() || !BANQUE.lien || !(BANQUE.ops || []).length || S.sci.facturesAuto === false) return 0;
   FACT_AUTO = true; const lues = [], mois = CUR; let nIA = 0, ecrit = false;
   try {
+    const purge = purgerFactLues(); if (purge) ecrit = true; // texte des vieilles factures "rien trouvé" retiré (taille des données)
     // déjà lu ; "attente" (plus de crédit pour l'automatique) repris une fois le mois suivant ; une erreur de lecture : 3 essais au plus
     const V = factLues(), dejaVu = (cle, m) => { const v = V[cle]; if (!v || (v.m || "") !== (m || "")) return false; if (v.r === "attente") return v.mois === mois || (v.essais || 1) >= 2; if (v.r === "erreur") return v.mois === mois || (v.essais || 1) >= 3;
       return true; };
@@ -7410,7 +7467,8 @@ async function relierFacturesAuto(raison) {
       } catch (e) { ecrit = true; noterLue(src.cle, { m: src.m, r: "erreur", mois, essais, nom: src.titre }); }
     }
     if (!lues.length) { if (ecrit || nIA) saveAuto(); return 0; }
-    return traiterFacturesLues(lues, raison).relies;
+    const res = traiterFacturesLues(lues, raison); if (purge) saveAuto(); // traiterFacturesLues n'enregistre que ce qu'il a changé lui-même
+    return res.relies;
   } finally { FACT_AUTO = false; }
 }
 let FACT_AUTO_T = null;
