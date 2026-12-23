@@ -10,7 +10,7 @@ Règle pour chaque session :
 5. Ne jamais mettre de clé dans Git : elles vont dans `.env` (ignoré par Git).
 
 ## À faire (priorités)
-- [ ] **Tests 32 et 71 à remettre à jour** (dates figées en novembre 2026) ; surveiller `erreurs` jusqu'au 25/12 (verrouillage des exercices).
+- [ ] Surveiller `erreurs` jusqu'au 26/12 (verrouillage des exercices, ouverture plus rapide).
 
 - [ ] **CRL (Claude, avant mai 2027)** : contribution sur les revenus locatifs (CGI 234 nonies) due par les SCI à l'IS pour les locaux de plus de 15 ans (loyer > 1 830 €/an) : Agon et Beauchamps sans doute concernés ; taux et formulaire à vérifier, puis à coder.
 - [ ] **Serveur (Claude)** : appliquer supabase/exercices_figes.sql (essai d'abord avec un compte de test) ; déployer la fonction ia (action "bilan") si besoin.
@@ -86,6 +86,14 @@ Repères : Indy SCI IS 24 à 32 € HT/mois, SCI AI 229 €/an (349 € avec val
 Payant, seulement si les demandes d'intégration le justifient : Bridge/Powens (devis), Youtrust (104 €/mois), GoCardless (~2 €/loyer), Stripe (vente de l'appli). Fiches détaillées : Historique du 14/11, Partie 2 B.
 
 ## Historique
+
+### 23/12/2026 (suite) : optimisations, 4 lots (en ligne ; fonction ia v18)
+- Vitesse (3a183fe) : jsPDF après l'affichage (`pdfDe`), copie affichée avant le serveur (aussi sans réseau, "📴 Pas de connexion"), build.py compacte avec `npx esbuild@0.24.2` (repli si absent : 1602 → 1271 Ko), cache `libs-1` des bibliothèques cdnjs dans le service worker. 4G lente + CPU x4 : ouverture 1,3 → 0,9 s ; connexion à renouveler 1,7 → 1,0 s ; sans réseau : bloqué → 1,0 s. tests/vitesse.js, test160 (lexique), test161. test32 / test71 sans date figée.
+- Loyers (7911fab) : TEOM jamais + mensualisée, mobilité jamais régularisée ("Forfait de charges"), colocataire / jamais la CAF, lien à la main ; "Autre montant" sur le mois à venir ; mois clôturé ("Oui il a payé" au 1er jour ouvert) ; `pourquoi` des tâches au connecteur ; bouton "Envoyer" après échec. test146.
+- Compta (e639f9c) : lecture IA d'un bilan / liasse scanné (`lireBilanIA`, fonction ia déployée v18) ; "C'est le PV de l'AG ?" ; date limite carry-back ; 4 écritures refusées sur exercice clôturé. test140.
+- Banque (2ae0759, ceaf92f) : lots gardés 13 mois ; assurance proposée avec le taux ; intérêts pas comptés deux fois ; fausse alerte trésorerie (GTP : 639,56 € comptés deux fois en décembre) ; prêts non saisis gardés dans la trésorerie ; purge des factures "rien" ; fusion des doublons corrigée.
+- Relecteur : 1 défaut corrigé (propositionsVentilation filtrait les mois clôturés aussi pour depensesCouvertes → échéance comptée en charge en plus des intérêts ; `propositionsVentilation(true)`). GTP : aucun calcul changé ; libellés voulus seulement. test32 / test71 parfois instables (compte test-a partagé, réseau).
+- Restes : prêt 01 GTP à créer par son tableau PDF ("Lire mes papiers") ; différé en cours : prévision du capital peut-être trop tôt ; test2 bloqué sur envoyerToutesQuittances (déjà avant) ; compte test-a encombré d'espaces de test.
 
 ### 23/12/2026 : verrouillage des exercices clôturés appliqué (accord de Théo)
 - `supabase/exercices_figes.sql` appliqué en production (une transaction) ; mcp déployé (v10). Avant : 0 espace avec exercice / mois clôturé ; 4 déclencheurs. Après : a_docs_cloture, a_docs_exercice_fige, a_espaces_cloture_garde, docs_auteur, docs_historiser, docs_suppression ; politique documents_supprimer avec chemin_fige. Retour arrière : `python3 tests/sql.py supabase/exercices_figes_retour.sql`.
