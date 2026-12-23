@@ -115,17 +115,25 @@ const CONSIGNE_REL = `Tu lis un relevé de compte bancaire français (photo ou s
 // Bilan d'un expert-comptable (liasse 2033-A/B ou bilan des comptes annuels) : chaque case, pour le bilan de départ de l'appli (vérifié par la personne)
 const CASES_BILAN = ["010", "012", "014", "016", "028", "030", "040", "042", "064", "068", "072", "080", "084", "092", "110", "112", "120", "124", "126", "130", "132", "134", "136", "137", "140", "142", "154", "156", "164", "166", "172", "173", "174", "175", "176", "180", "306", "870"];
 const S_BILAN = {
-  type: "object", additionalProperties: false, required: ["annee", ...CASES_BILAN.map(c => "c" + c), "remarques"],
-  properties: { annee: { type: "number" }, ...Object.fromEntries(CASES_BILAN.map(c => ["c" + c, { type: "number" }])), remarques: { type: "string" } },
+  type: "object", additionalProperties: false, required: ["annee", ...CASES_BILAN.map(c => "c" + c), "autres", "remarques"],
+  properties: { annee: { type: "number" }, ...Object.fromEntries(CASES_BILAN.map(c => ["c" + c, { type: "number" }])),
+    autres: { type: "array", items: { type: "object", additionalProperties: false, required: ["case", "montant"], properties: { case: { type: "string" }, montant: { type: "number" } } } },
+    remarques: { type: "string" } },
 };
 const CONSIGNE_BILAN = `Tu lis le bilan de fin d'année d'une société (souvent une SCI à l'impôt sur les sociétés) fait par son expert-comptable : liasse fiscale 2033-A-SD (bilan simplifié) et 2033-B-SD, ou bilan des comptes annuels.
 Recopie exactement les montants de l'exercice N (jamais la colonne N-1), en euros, sans rien inventer : 0 quand la case est vide ou absente.
 - annee : l'année de clôture de l'exercice N (ex : 2025 pour un exercice clos le 31/12/2025).
 - cXXX : le montant de la case XXX du formulaire 2033-A-SD (actif : colonne Brut pour 010, 014, 028, 040, 064, 068, 072, 080, 084, 092, 110 ; colonne Amortissements pour 012, 016, 030, 042, 112 ; passif : 120 capital, 124 écarts de réévaluation, 126 réserve légale, 130 réserves réglementées, 132 autres réserves, 134 report à nouveau (négatif si débiteur), 136 résultat (négatif si perte), 137 subventions, 140 provisions réglementées, 142 total I, 154 provisions, 156 emprunts et dettes assimilées, 164 avances reçues, 166 fournisseurs, 172 dettes fiscales et sociales (jamais le "dont TVA" 169), 173 comptes courants d'associés, 175 autres dettes, 174 produits constatés d'avance, 176 total III, 180 total général ; numérotation du formulaire 2033-A-SD 2026).
 - c306 : impôt sur les bénéfices (2033-B case 306). c870 : déficits restant à reporter (2033-B case 870).
+- Formulaire d'un ancien millésime (numéros des dettes différents) : range chaque dette d'après son LIBELLÉ (dettes fiscales et sociales -> c172, comptes courants d'associés -> c173, autres dettes -> c175, produits constatés d'avance -> c174), jamais d'après le numéro imprimé.
 - Sans numéros de cases (bilan des comptes annuels) : mets chaque poste dans la case qui lui correspond.
+- autres : seulement si on te donne une liste de cases en plus (2033-B, 2033-C, 2033-D…) : pour chacune qui est remplie dans le document, { case: le numéro à 3 chiffres, montant : colonne de l'exercice N }. Sans liste : [].
 - remarques : 1 phrase sur ce qui est illisible ou incertain, sinon "".`;
-async function lireUnBilan(admin: any, u: any, c: any) { return lireDocument(admin, u, c, S_BILAN, CONSIGNE_BILAN, "Recopie les cases de ce bilan.", "bilan"); }
+/* codes : cases en plus demandées par l'appli (comparaison avec la liasse du comptable), 3 chiffres, 200 au plus */
+async function lireUnBilan(admin: any, u: any, c: any) {
+  const codes = [...new Set((Array.isArray(c.codes) ? c.codes : []).map((x: unknown) => String(x)).filter((x: string) => /^\d{3}$/.test(x) && !CASES_BILAN.includes(x)))].slice(0, 200);
+  return lireDocument(admin, u, c, S_BILAN, CONSIGNE_BILAN, "Recopie les cases de ce bilan." + (codes.length ? " Cases en plus à recopier dans autres : " + codes.join(", ") + "." : ""), "bilan");
+}
 async function lireUnReleve(admin: any, u: any, c: any) { return lireDocument(admin, u, c, S_REL, CONSIGNE_REL, "Recopie les opérations de ce relevé.", "releve"); }
 async function lireUnBail(admin: any, u: any, c: any) { return lireDocument(admin, u, c, S_BAIL, CONSIGNE_BAIL, "Remplis la fiche à partir de ce bail.", "bail"); }
 async function lireUnDoc(admin: any, u: any, c: any) { return lireDocument(admin, u, c, S_DOC, CONSIGNE_DOC, "Lis ce document" + (c.nom ? ` (fichier « ${court(c.nom, 200)} »)` : "") + " et dis où le ranger.", "doc"); }
@@ -135,6 +143,7 @@ async function lireDocument(admin: any, u: any, c: any, schema: any, consigne: s
   if (ok !== "ok") return rep({ erreur: ok === "budget" ? "L'IA est en pause pour tout le monde jusqu'au 1er du mois (budget de l'appli atteint)." : `Tu as utilisé tes lectures de documents par l'IA ${ok === "jour" ? "d'aujourd'hui" : "de ce mois-ci"}.`, raison: ok, credits: await credits(admin, u) }, 429);
   const texte = c.brut ? String(c.texte || "").slice(0, 120000) : court(c.texte, 120000), b64 = String(c.fichier_b64 || ""), type = String(c.type || "");
   let contenu: any[];
+  if (b64.length > 21e6) { await admin.rpc("ia_rembourser_doc", { u: u.id }); return rep({ erreur: "Document trop lourd (15 Mo maximum)." }, 400); }
   if (texte.length > (c.brut ? 20 : 300)) contenu = [{ type: "text", text: (c.brut ? "Contenu du tableur (CSV, une section par feuille) :\n" : "Texte du document (extrait du PDF) :\n") + texte }];
   else if (b64 && /^application\/pdf$/.test(type)) contenu = [{ type: "document", source: { type: "base64", media_type: "application/pdf", data: b64 } }];
   else if (b64 && /^image\/(jpeg|png|webp|gif)$/.test(type)) contenu = [{ type: "image", source: { type: "base64", media_type: type, data: b64 } }];
@@ -142,14 +151,19 @@ async function lireDocument(admin: any, u: any, c: any, schema: any, consigne: s
   let m: any;
   try {
     m = await new Anthropic().beta.messages.stream({
-      model: "claude-opus-5-5", max_tokens: 8000, betas: ["server-side-fallback-2026-07-01"], fallbacks: "default",
+      model: "claude-opus-5-5", max_tokens: cle === "bilan" ? 16000 : 8000, betas: ["server-side-fallback-2026-07-01"], fallbacks: "default",
       output_config: { effort: "medium", format: { type: "json_schema", schema } }, system: consigne,
       messages: [{ role: "user", content: [...contenu, { type: "text", text: demande }] }],
     } as any).finalMessage();
   } catch (e) { await admin.rpc("ia_rembourser_doc", { u: u.id }); throw e; }
   await admin.rpc("ia_cout", { u: u.id, c: (m.usage?.input_tokens || 0) * 4 + (m.usage?.output_tokens || 0) * 20 });
   if (m.stop_reason === "refusal") { await admin.rpc("ia_rembourser_doc", { u: u.id }); return rep({ erreur: "L'IA n'a pas pu lire ce document." }, 400); }
-  let res: any; try { res = JSON.parse((m.content || []).filter((b: any) => b.type === "text").map((b: any) => b.text).join("")); } catch (_) { return rep({ erreur: "Réponse de l'IA illisible, réessaie." }, 400); }
+  let res: any; try { res = JSON.parse((m.content || []).filter((b: any) => b.type === "text").map((b: any) => b.text).join("")); } catch (_) { await admin.rpc("ia_rembourser_doc", { u: u.id }); return rep({ erreur: "Réponse de l'IA illisible, réessaie." }, 400); }
+  if (cle === "bilan") { /* seulement des nombres, et des numéros de cases à 3 chiffres */
+    for (const k of Object.keys(res)) if (/^c\d{3}$/.test(k) && !Number.isFinite(+res[k])) res[k] = 0;
+    res.autres = (Array.isArray(res.autres) ? res.autres : []).filter((x: any) => /^\d{3}$/.test(String(x?.case || "")) && Number.isFinite(+x.montant)).slice(0, 200).map((x: any) => ({ case: String(x.case), montant: +x.montant }));
+    res.remarques = court(res.remarques, 300);
+  }
   return rep({ ok: true, [cle]: res, credits: await credits(admin, u), usage: { entree: m.usage?.input_tokens || 0, sortie: m.usage?.output_tokens || 0 } });
 }
 

@@ -5832,7 +5832,7 @@ function propositionsVentilation() {
   if (!(S.prets || []).length) return [];
   const out = [], pris = new Set();
   S.depenses.filter(d => (d.categorie === A_VENTILER || (d.categorie === "Intérêts d'emprunt" && !d.pretId)) && !d.ventileDe).sort((a, b) => String(a.date).localeCompare(String(b.date))).forEach(d => {
-    const r = echeancePour(d, pris); if (r) out.push({ d, ...r });
+    const r = echeancePour(d, pris); if (r && !moisClos(d.date) && !exoFige(+String(d.date).slice(0, 4))) out.push({ d, ...r }); /* mois clôturé ou exercice figé : on n'y touche plus (le serveur refuserait) */
   });
   return out;
 }
@@ -10596,6 +10596,7 @@ function regulFinAnnee(y) {
 }
 /* Ajouter à la main : une dépense de N payée d'avance (jusqu'à quelle date ?) ou une dépense de N+1 qui concerne N */
 function ajouterRegul(y) {
+  if (exoFige(y)) { toast(`Exercice ${y} clôturé : ses écritures de fin d'année ne changent plus.`); return; }
   const v = (S.sci.regul || {})[y] || {}, deja = new Set(propositionsRegul(y).map(l => l.id)), couv = depensesCouvertes();
   const C = S.depenses.filter(d => !deja.has(d.id) && !couv.has(d.id) && !CATS_SANS_REGUL.has(d.categorie) && +d.montant > 0 && (String(d.date || "").startsWith(String(y)) || (String(d.date || "").startsWith(String(y + 1)) && d.date <= `${y + 1}-06-30`))).sort((a, b) => String(b.date).localeCompare(String(a.date))).slice(0, 80);
   if (!C.length) { toastActions("Aucune autre dépense possible.", [["Revenir", `regulFinAnnee(${y})`]]); return; }
@@ -10829,6 +10830,10 @@ function carryBackCalcul(y) {
   const r15 = Math.max(0, b15 - div), rN = Math.max(0, bn - Math.max(0, div - b15)), montant = Math.min(-rf, r15 + rN, 1e6);
   if (!(montant > 0)) return null;
   const surN = Math.min(montant, rN), sur15 = montant - surN;
+  /* L'option s'exerce "dans les mêmes délais que ceux prévus pour le dépôt de la déclaration de résultats de cet exercice" (CGI art. 220 quinquies II,
+     Légifrance, version du 21/02/2026) ; la déclaration 2039 se joint au relevé de solde (CGI ann. III art. 46 quater-0 W, version du 23/11/2026).
+     Déclaration d'un exercice clos le 31/12 : mi-mai, la date exacte change chaque année : l'appli refuse seulement après le 31 mai (sûrement trop tard). */
+  const lim = `${y + 1}-05-31`; if (!(S.sci.carryBack || {})[y] && iso(TODAY) > lim) return { interdit: `Trop tard pour ${y} : le report en arrière se choisit avec la déclaration de résultat ${y} (mi-mai ${y + 1}). Le déficit reste pour les bénéfices à venir.` };
   return { montant, creance: Math.round(surN * TAUX_IS.normal + sur15 * TAUX_IS.reduit), benefice: p.rfa, div, surN, sur15, an: y - 1, deficit: -rf };
 }
 /* Créance de report en arrière qui reste au 31/12 de l'année y (pas encore utilisée pour payer l'impôt, ni remboursée) */
@@ -10847,6 +10852,7 @@ function utiliserCreanceCB(n) {
   modal(`↩️ Créance de report en arrière ${n}`, `<p class="full note">Créance ${eur(c)} · déjà utilisée ou remboursée ${eur(u)} · reste <b>${eur(r2(c - u))}</b>. Elle paie l'impôt des exercices ${n + 1} à ${n + 5} (formulaire 2573-SD), le reste est remboursé en ${n + 6}.</p>
     ${fld("Montant utilisé ou remboursé (€)", "m", "", "number", "", 'min="0" step="0.01" required')}${fld("Année du paiement", "an", TODAY.getFullYear(), "number", "", 'step="1" required')}`,
     d => { const m = r2(+d.m), an = Math.round(+d.an); if (!(m > 0) || m > r2(c - u) + 0.01 || !(an > n)) { toast(`Entre 0 et ${eur(r2(c - u))}, une année après ${n}.`); return false; }
+      if (an <= dernierExoFige()) { toast(`L'exercice ${dernierExoFige()} est clôturé : note l'utilisation en ${dernierExoFige() + 1} ou après.`); return false; }
       x.utilise = [...(x.utilise || []), { an, montant: m }]; toast(`✓ ${eur(m)} de créance utilisés en ${an}`); });
 }
 /* Impôt d'une année, avec les déficits reportés depuis la reprise du comptable */
@@ -11071,6 +11077,25 @@ async function lireBilanBlob(bl) {
   const L = await lignesPdf(bl, 40), rc = lireBilanLignes(L, true); if (assez(rc)) return rc;
   const r = lireBilanLignes(L.length > 400 ? await lignesPdf(bl, 6) : L); return assez(r) ? r : { cases: {}, an: r.an || rc.an };
 }
+/* Lecture d'un bilan ou d'une liasse scannés par l'IA (action "bilan" de la fonction "ia") : seulement si le serveur répond lit_bilan (sinon
+   l'ancienne fonction prendrait l'action inconnue pour une analyse du Drive), propriétaire, crédits restants. Le PDF lui-même est envoyé (pas son texte :
+   si on en est là, le texte n'a pas les montants). codes = cases en plus (2033-B à D) pour la comparaison avec le comptable. Rend { cases, an, rem }. */
+async function iaLitBilan() {
+  if (!SB || !estProprio() || LECTURE) return false;
+  if (!IA.credits) { try { IA.credits = await fnIA({ action: "credits" }); } catch (e) {} }
+  return !!(IA.credits && IA.credits.lit_bilan && !iaSansCredit());
+}
+async function lireBilanIA(bl, type, nom, codes) {
+  const c = { action: "bilan", espace: ESPACE, nom };
+  if (/pdf/.test(type || "") || /\.pdf$/i.test(nom || "")) { if (bl.size > 15e6) throw new Error("PDF scanné trop lourd (15 Mo maximum)."); c.fichier_b64 = await b64Blob(bl); c.type = "application/pdf"; }
+  else Object.assign(c, await corpsLectureIA(bl, type, nom), { action: "bilan" });
+  if (codes && codes.length) c.codes = codes.filter(k => /^\d{3}$/.test(k)).slice(0, 200);
+  const j = await fnIA(c), b = j.bilan || {}, r = { cases: {}, an: Math.round(+b.annee) || 0, rem: String(b.remarques || ""), ia: true };
+  const pose = (k, v) => { v = +v; if (isFinite(v) && v !== 0 && /^\d{3}$/.test(k)) r.cases[k] = r2(v); };
+  CODES_BILAN.forEach(k => pose(k, b["c" + k])); (Array.isArray(b.autres) ? b.autres : []).forEach(x => { if (x && r.cases[x.case] === undefined) pose(String(x.case), x.montant); });
+  if (!(r.an >= 1990 && r.an <= TODAY.getFullYear())) r.an = 0;
+  return r;
+}
 /* Bilans du comptable que l'appli voit déjà (documents rangés + Drive lu) : "comptes annuels", "bilan", "liasse", "2065", "2033" dans le nom
    (ou dans le texte déjà lu), PDF, l'année la plus récente avant l'année en cours d'abord. */
 function bilansVus() {
@@ -11101,10 +11126,20 @@ async function lireBilanComptable(main) {
       if (Object.keys(champs).length > 1) { champs._source = c.f.nom; ouvertureComptes(champs); return true; }
     }
     const fm0 = document.getElementById("mform"); if (!(fm0 && fm0.elements.an)) ouvertureComptes(false);
-    toastActions(C.length ? `Le bilan de ton Drive ("${C[0].f.nom}") n'est pas lisible : choisis le PDF.` : "Pas de bilan du comptable dans ton Drive : choisis le PDF.", [["📄 Choisir le PDF", "lireBilanComptable(1)"]]);
+    const ia = C.length && IA.credits && IA.credits.lit_bilan && estProprio() && !iaSansCredit(); /* scan du Drive : l'IA seulement au geste (une lecture de document) */
+    toastActions(C.length ? `Le bilan de ton Drive ("${C[0].f.nom}") n'est pas lisible : ${ia ? "fais-le lire par l'IA ou " : ""}choisis le PDF.` : "Pas de bilan du comptable dans ton Drive : choisis le PDF.", [...(ia ? [["🤖 Le faire lire par l'IA", "lireBilanComptable(2)"]] : []), ["📄 Choisir le PDF", "lireBilanComptable(1)"]]);
     return false;
   }
-  const fi = await choisirFichier("application/pdf,image/*"); if (!fi) return;
+  let fi;
+  if (main === 2) { /* le bilan trouvé dans le Drive, lu par l'IA */
+    const c = bilansVus()[0]; if (!c) return lireBilanComptable(1);
+    try { const { bl } = await blobFichier(c.f); fi = bl; fi.name = fi.name || c.f.nom; } catch (e) { toastActions("Je n'arrive pas à ouvrir ce fichier : choisis le PDF.", [["📄 Choisir le PDF", "lireBilanComptable(1)"]]); return; }
+    try { toast("🤖 L'IA lit le bilan… (30 secondes environ)"); const r = await lireBilanIA(fi, fi.type || "application/pdf", c.f.nom), champs = champsDepuisCases(r.cases, r.an || c.an || TODAY.getFullYear() - 1);
+      if (Object.keys(champs).length <= 1) { toastActions("Aucun montant trouvé dans ce document : est-ce bien le bilan ?", [["📄 Choisir le PDF", "lireBilanComptable(1)"]]); return; }
+      champs._source = c.f.nom + " (lu par l'IA)"; if (r.rem) champs._note = [champs._note, "IA : " + esc(r.rem)].filter(Boolean).join(" "); ouvertureComptes(champs); return true; }
+    catch (e) { toastActions(e.message || "L'IA n'a pas pu lire ce bilan.", [["📄 Choisir le PDF", "lireBilanComptable(1)"]]); return; }
+  }
+  fi = await choisirFichier("application/pdf,image/*"); if (!fi) return;
   const fm = document.getElementById("mform"), anForm = fm && fm.elements.an ? +fm.elements.an.value : 0;
   toast("📄 Lecture du bilan…");
   let r = { cases: {}, an: 0 };
@@ -11112,15 +11147,14 @@ async function lireBilanComptable(main) {
   const cles = ["120", "134", "136", "156", "084", "028", "173", "142", "180", "110"], assez = cles.filter(k => r.cases[k] !== undefined).length >= 3;
   if (!assez) {
     /* pas de texte lisible (scan, photo) : l'IA, si le serveur sait lire un bilan (nouvelle version de la fonction "ia") */
-    if (SB && estProprio() && !IA.credits) { try { IA.credits = await fnIA({ action: "credits" }); } catch (e) {} }
-    if (SB && estProprio() && IA.credits && IA.credits.lit_bilan && !iaSansCredit()) {
-      try { toast("🤖 L'IA lit le bilan… (30 secondes environ)"); const c = await corpsLectureIA(fi, fi.type || "application/pdf", fi.name); c.action = "bilan";
-        const j = await fnIA(c), b = j.bilan || {}; r = { cases: {}, an: +b.annee || 0 }; CODES_BILAN.forEach(k => { if (+b["c" + k]) r.cases[k] = +b["c" + k]; }); }
+    if (await iaLitBilan()) {
+      try { toast("🤖 L'IA lit le bilan… (30 secondes environ)"); r = await lireBilanIA(fi, fi.type || "application/pdf", fi.name); }
       catch (e) { toast(e.message || "L'IA n'a pas pu lire ce bilan."); return; }
     } else { toastActions("Ce PDF n'a pas de texte lisible (scan ?) : recopie les cases à la main.", []); return; }
   }
   const an = r.an || anForm || TODAY.getFullYear() - 1, champs = champsDepuisCases(r.cases, an);
   if (Object.keys(champs).length <= 1) { toast("Aucun montant trouvé dans ce document : est-ce bien le bilan ?"); return; }
+  if (r.ia) { champs._source = (fi.name || "le PDF") + " (lu par l'IA)"; if (r.rem) champs._note = [champs._note, "IA : " + esc(r.rem)].filter(Boolean).join(" "); }
   ouvertureComptes(champs);
 }
 /* Clôture définitive d'un exercice (PCG art. 1031-3, 1031-4) : comptes, liasse et FEC figés, avec la date, la personne et une empreinte */
@@ -11205,11 +11239,13 @@ function changesApresCloture(y) {
 }
 function vuChangesCloture(y) { const fg = (S.sci.exercices || {})[y]; if (!fg) return; fg.vu = changesApresCloture(y).join(" ; "); save(); render(); }
 function dispoFin(y) {
+  if (exoFige(y)) { toast(`Exercice ${y} clôturé : la banque au 31/12/${y} ne change plus.`); return; }
   const v = (S.sci.dispoFin || {})[y], b = soldeBanqueAu(y);
   modal(`Banque au 31/12/${y}`, `<p class="full note">${b !== null ? `D'après ta banque branchée : <b>${eur(b)}</b>. Change-le seulement si ton relevé dit autre chose.` : "Recopie le solde de ton relevé de banque au 31 décembre (tous les comptes de la SCI)."}</p>${fld("Solde au 31/12 (€)", "v", v ?? (b ?? ""), "number", "full")}`,
     d => { S.sci.dispoFin = Object.assign({}, S.sci.dispoFin); if (d.v === "" || (b !== null && r2(+d.v) === b)) delete S.sci.dispoFin[y]; else S.sci.dispoFin[y] = r2(+d.v); toast("✓ Enregistré"); });
 }
 function dividendesAnnee(y) {
+  if (exoFige(y)) { toast(`Exercice ${y} clôturé : les dividendes de ${y} ne changent plus. Note une correction en ${dernierExoFige() + 1}.`); return; }
   modal(`Dividendes versés en ${y}`, `<p class="full note">Ce que l'assemblée générale a décidé de distribuer aux associés en ${y} (sur les bénéfices d'avant). 0 si rien.</p>${fld("Montant (€)", "v", (S.sci.dividendes || {})[y] || 0, "number", "full")}`,
     d => { S.sci.dividendes = Object.assign({}, S.sci.dividendes, { [y]: r2(+d.v || 0) }); toast("✓ Enregistré"); });
 }
@@ -11497,6 +11533,11 @@ function ecartsLiasse(A, lu) {
     if (cpt === null && x.v === 0) return;
     R.push({ c: x.c, f: x.f, l: x.l, app: x.v, cpt, ecart: e, ok: Math.abs(e) < SEUIL_ECART }); });
   Object.keys(lu).filter(c => !seen.has(c) && arrondiFiscal(lu[c]) !== 0).forEach(c => R.push({ c, f: "", l: "Case pas dans la liasse de l'appli", app: 0, cpt: arrondiFiscal(lu[c]), ecart: -arrondiFiscal(lu[c]), ok: Math.abs(lu[c]) < SEUIL_ECART }));
+  /* Dépôts de garantie : l'appli les met en autres dettes (175) ; un comptable les met parfois en emprunts (156) ou en comptes courants (173).
+     Deux écarts qui s'annulent entre ces cases = même total rangé autrement : affichés en vert, avec l'explication. */
+  const x175 = R.find(x => x.c === "175" && !x.ok);
+  if (x175) { const autre = R.find(x => ["156", "173"].includes(x.c) && !x.ok && Math.abs(x.ecart + x175.ecart) < SEUIL_ECART);
+    if (autre) [x175, autre].forEach(x => { x.ok = true; x.reclasse = `Dépôts de garantie (${eur(Math.abs(x175.ecart))}) : ton comptable les range en case ${autre.c}, l'appli en case 175. Même total, rien à corriger.`; }); }
   return R;
 }
 async function comparerComptable(y, main) {
@@ -11513,6 +11554,10 @@ async function comparerComptable(y, main) {
   } else { const fi = await choisirFichier("application/pdf"); if (!fi) return; bl = fi; nom = fi.name; }
   toast("📄 Lecture de la déclaration du comptable…");
   let lu = null; try { lu = lireLiasseLignes(await lignesPdf(bl, 40), A.map(x => x.c).filter(c => /^\d{3}$/.test(c))); } catch (e) { lu = null; }
+  if ((!lu || Object.keys(lu.cases).length < 3) && await iaLitBilan()) { /* scan : l'IA lit les cases (une lecture de document) */
+    try { toast("🤖 L'IA lit la déclaration du comptable… (30 secondes environ)"); lu = await lireBilanIA(bl, bl.type || "application/pdf", nom, A.map(x => x.c).filter(c => /^\d{3}$/.test(c))); }
+    catch (e) { toastActions(e.message || "L'IA n'a pas pu lire ce PDF.", [["📄 Choisir un autre PDF", `comparerComptable(${y},1)`]]); return; }
+  }
   if (!lu || Object.keys(lu.cases).length < 3) { toastActions("Je n'arrive pas à lire les cases de ce PDF (scan ?).", [["📄 Choisir un autre PDF", `comparerComptable(${y},1)`]]); return; }
   afficherComparaison(y, A, lu, nom);
 }
@@ -11520,11 +11565,11 @@ function afficherComparaison(y, A, lu, nom) {
   const R = ecartsLiasse(A, lu.cases), rouges = R.filter(x => !x.ok), autreAn = lu.an && lu.an !== y;
   const n = v => eur(v).replace(/,00/, "");
   const ligne = x => { const ex = x.ok ? null : expliEcart(x.c, y);
-    return `<div class="cmp-l ${x.ok ? "cmp-ok" : "cmp-ko"}"><div><b>${x.ok ? "✅" : "❌"} ${esc(x.c)}</b> ${esc(x.l)}</div><div class="cmp-n">Appli <b>${n(x.app)}</b> · Comptable <b>${x.cpt === null ? "pas lu" : n(x.cpt)}</b> · écart <b>${n(x.ecart)}</b></div>${ex ? `<p class="note small">${esc(ex.t)}</p>${ex.g ? `<button type="button" class="small primary" onclick="closeOverlay();${esc(ex.g[1])}">${esc(ex.g[0])}</button>` : ""}` : ""}</div>`; };
+    return `<div class="cmp-l ${x.ok ? "cmp-ok" : "cmp-ko"}"><div><b>${x.ok ? "✅" : "❌"} ${esc(x.c)}</b> ${esc(x.l)}</div><div class="cmp-n">Appli <b>${n(x.app)}</b> · Comptable <b>${x.cpt === null ? "pas lu" : n(x.cpt)}</b> · écart <b>${n(x.ecart)}</b></div>${x.reclasse ? `<p class="note small">${esc(x.reclasse)}</p>` : ""}${ex ? `<p class="note small">${esc(ex.t)}</p>${ex.g ? `<button type="button" class="small primary" onclick="closeOverlay();${esc(ex.g[1])}">${esc(ex.g[0])}</button>` : ""}` : ""}</div>`; };
   const verdict = autreAn ? grosMsg("attention", `⚠️ Ce PDF est l'exercice ${lu.an}, pas ${y}`, "Choisis la déclaration du bon exercice.")
     : !rouges.length ? grosMsg("ok", `✅ Tout concorde : ${plur(R.length, "case")}, moins de ${SEUIL_ECART} € d'écart partout`, `Pour ${y}, l'appli trouve les mêmes chiffres que ton comptable. Tu peux faire ${y + 1} sans lui, en gardant une relecture si tu veux.`)
     : grosMsg("attention", `${plur(rouges.length, "écart")} à regarder sur ${plur(R.length, "case")}`, "Chaque ligne rouge dit la cause probable et le geste pour corriger. Corrige, puis compare à nouveau.");
-  modal(`🔎 ${y} : l'appli face au comptable`, `<div class="full">${verdict}</div><p class="full note">Lu dans "${esc(nom || "le PDF")}" : ${plur(Object.keys(lu.cases).length, "case")}.</p>
+  modal(`🔎 ${y} : l'appli face au comptable`, `<div class="full">${verdict}</div><p class="full note">Lu dans "${esc(nom || "le PDF")}" : ${plur(Object.keys(lu.cases).length, "case")}${lu.ia ? " (lu par l'IA : vérifie les lignes rouges sur le PDF)" : ""}.${lu.rem ? " ⚠️ " + esc(lu.rem) : ""}</p>
     <div class="full cmp">${rouges.map(ligne).join("")}${R.length > rouges.length ? `<details class="pli-mini"><summary>✅ ${plur(R.length - rouges.length, "case")} pareille${R.length - rouges.length > 1 ? "s" : ""} (moins de ${SEUIL_ECART} € d'écart)</summary>${R.filter(x => x.ok).map(ligne).join("")}</details>` : ""}</div>
     <div class="full row"><button type="button" onclick="closeOverlay();comparerComptable(${y},1)">📄 Autre PDF</button><button type="button" onclick="closeOverlay();liasseIS(${y})">📄 Liasse de l'appli</button></div>
     <details class="full pq"><summary>Pourquoi ?</summary><p class="note small">Avant d'arrêter le comptable, on vérifie sur une année entière que l'appli trouve ses chiffres, case par case. Moins de ${SEUIL_ECART} € d'écart : c'est de l'arrondi. Au-delà, il manque une opération ou elle est classée autrement. Les totaux et le résultat suivent les autres lignes : corrige d'abord les lignes de loyers, de charges et de biens.</p></details>`,
@@ -11653,7 +11698,22 @@ function docConvocation(y) {
     onSent: () => { const x = agInfos(y); if (x) { x.convoqueLe = iso(TODAY); S.sci.ag = Object.assign({}, S.sci.ag, { [y]: x }); } }, sentLabel: "Envoyé en recommandé" });
 }
 /* Le registre des décisions : assemblées préparées, PV rangés (le registre légal reste coté et paraphé, ou électronique avec signature avancée) */
-function pvRangeAnnee(yy) { return S.fichiers.find(f => /assembl[ée]e g[ée]n[ée]rale|\bAGO?\b|approbation des comptes/i.test(f.nom || "") && !/assainissement|copro|syndic|r[ée]ception|[ée]tat des lieux/i.test(f.nom || "") && String(f.date || "") >= `${yy}-01-01` && String(f.date || "") < `${yy + 1}-01-01`) || null; }
+/* Un fichier nommé seulement "PV" ou "Procès-verbal" (avec une date, "signé", "scan"…) : peut-être le PV de l'AG, mais trop vague pour le prendre seul
+   (PV de réception de travaux, d'assainissement…) : l'appli demande "C'est le PV de l'AG ?" (S.sci.ag[y].pvId si oui, pvPas si non). */
+const nomPvSeul = n => /^(pv|proces verbal)$/.test(sansAccent(String(n || "").replace(/\.[a-z0-9]{2,4}$/i, "")).replace(/[\d_.,()\[\]\/-]+/g, " ").replace(/\b(signe|signee|scan|scanne|copie|du|de|le|la|l|d|n|no|final|definitif|v)\b/g, " ").replace(/\s+/g, " ").trim());
+function pvRangeAnnee(yy) { const g = agInfos(yy - 1), f0 = g && g.pvId && S.fichiers.find(x => x.id === g.pvId); if (f0) return f0;
+  return S.fichiers.find(f => /assembl[ée]e g[ée]n[ée]rale|\bAGO?\b|approbation des comptes/i.test(f.nom || "") && !/assainissement|copro|syndic|r[ée]ception|[ée]tat des lieux/i.test(f.nom || "") && String(f.date || "") >= `${yy}-01-01` && String(f.date || "") < `${yy + 1}-01-01`) || null; }
+function pvAConfirmer(yy) {
+  const g = agInfos(yy - 1); if (!g || !(g.date || g.prepareLe || g.rapportLe) || pvRangeAnnee(yy)) return null;
+  const non = g.pvPas || [];
+  return S.fichiers.find(f => !non.includes(f.id) && nomPvSeul(f.nom) && (String(f.date || "").startsWith(String(yy)) || new RegExp(`(^|\\D)${yy}(\\D|$)`).test(String(f.nom || "")))) || null;
+}
+function pvConfirmer(y, id, oui) {
+  if (LECTURE) return; const x = Object.assign({}, agInfos(y) || {});
+  if (oui) x.pvId = id; else x.pvPas = [...new Set([...(x.pvPas || []), id])];
+  S.sci.ag = Object.assign({}, S.sci.ag, { [y]: x }); save(); render();
+  toast(oui ? `✓ PV de l'assemblée ${y} rangé` : "C'est noté : ce n'est pas le PV de l'assemblée.");
+}
 function registreDecisions() {
   const ans = new Set([...Object.keys(S.sci.ag || {}).map(Number), ...Object.keys(S.faits || {}).filter(k => /^fisc-ag-\d{4}$/.test(k)).map(k => +k.slice(-4) - 1)]);
   const L = [...ans].filter(Boolean).sort((p, q) => q - p);
@@ -11666,7 +11726,8 @@ function registreDecisions() {
 /* La carte "Assemblée générale" de Compta › Comptable : la prochaine étape en gros bouton */
 function carteAG(y) {
   if (estPerso() || y >= TODAY.getFullYear()) return "";
-  const g = agInfos(y) || {}, fini = fait("fisc-ag-" + (y + 1)), lim = dateAG(y + 1), pv = pvRangeAnnee(y + 1);
+  const g = agInfos(y) || {}, fini = fait("fisc-ag-" + (y + 1)), lim = dateAG(y + 1), pv = pvRangeAnnee(y + 1), pvQ = !pv && !LECTURE && pvAConfirmer(y + 1);
+  if (pvQ) return `<section class="card" id="carteAG"><h2>📝 Assemblée générale : comptes ${y}</h2><p class="note">"${esc(pvQ.nom)}" : c'est le PV de l'assemblée ?</p><div class="row"><button class="primary" onclick="pvConfirmer(${y},'${esc(pvQ.id)}',1)">✅ Oui, c'est le PV de l'AG</button><button onclick="pvConfirmer(${y},'${esc(pvQ.id)}',0)">Non</button><button class="small ghost" onclick="ouvrirDocument('${esc(pvQ.id)}')">Ouvrir</button></div></section>`;
   const etape = pv ? null : fini ? ["📎 Ranger le PV signé", "ajouterDocument('','','Autre')"] : g.convoqueLe || (g.date && P(g.date) <= TODAY) ? ["📝 Préparer le procès-verbal", `pvAG(${y})`] : g.date ? ["✉️ Revoir la convocation", `docConvocation(${y})`] : ["✉️ Convoquer les associés", `preparerAG(${y})`];
   const etat = pv ? "✅ PV rangé : c'est fini pour " + y + "." : fini ? "PV préparé : fais-le signer, puis range-le." : g.convoqueLe ? `Convoqués le ${fds(g.convoqueLe)} pour le ${fds(g.date)}.` : g.date ? `Assemblée prévue le ${fds(g.date)} : envoie la convocation.` : `Avant le ${fd(lim)} : convocation, rapport, puis procès-verbal.`;
   return `<section class="card" id="carteAG"><h2>📝 Assemblée générale : comptes ${y}</h2><p class="note">${etat}</p><div class="row">${etape ? `<button class="primary" onclick="${etape[1]}">${etape[0]}</button>` : ""}${menuPlus([["📄 Rapport du gérant", `preparerAG(${y},'rapport')`], ["✉️ Convocation des associés", `preparerAG(${y})`], ["📝 Procès-verbal", `pvAG(${y})`], ["📚 Registre des décisions", "registreDecisions()"], ["📅 Date de mes statuts", "dateAGStatuts()"]], "Plus")}</div></section>`;

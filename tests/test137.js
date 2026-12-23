@@ -89,7 +89,9 @@ const txt = s => String(s).replace(/[\u00a0\u202f\u2009]/g, ' ');
   /* ===== 3. Report en arrière (CGI art. 220 quinquies, BOI-IS-DEF-20-10) =====
      2025 : bénéfice 60 000 → impôt 42 500 × 15 % + 17 500 × 25 % = 10 750. 2026 : loyers 60 000 − entretien 100 000 = déficit 40 000 ; 10 000 de dividendes votés en 2026.
      Distribution mise sur la part à 15 % : 32 500 à 15 % + 17 500 à 25 % disponibles ; reporté 40 000 = 17 500 à 25 % + 22 500 à 15 % ;
-     créance = 4 375 + 3 375 = 7 750 ; résultat net 2026 = − 40 000 + 7 750 = − 32 250 ; déficit restant 0 (sans option : 40 000). */
+     créance = 4 375 + 3 375 = 7 750 ; résultat net 2026 = − 40 000 + 7 750 = − 32 250 ; déficit restant 0 (sans option : 40 000).
+     Option à prendre avec la déclaration 2026 (CGI 220 quinquies II) : page au 20/04/2027 (au 01/06/2027 : trop tard, vérifié dans test140). */
+  const p0 = p; p = await page(2027, 4, 20);
   r = await p.evaluate(() => { S = blank(); S.sci = Object.assign(S.sci, { forme: 'sci', regime: 'IS', nom: 'SCI CB', siren: '123456789', associes: [{ nom: 'A', parts: 100 }] });
     S.biens = [{ id: 'C', nom: 'Immeuble C', annee: 2020 }]; S.baux = [{ id: 'lc', nom: 'Loc C', bienId: 'C', loyerHC: 5000, charges: 0, dateEntree: '2024-01-01', suiviDepuis: '2025-01', jourPaiement: 5, typeBail: 'vide' }];
     for (const an of [2025, 2026]) for (let m = 1; m <= 12; m++) S.paiements.push({ id: 'c' + an + m, bailId: 'lc', mois: an + '-' + String(m).padStart(2, '0'), montant: 5000, date: an + '-' + String(m).padStart(2, '0') + '-05' });
@@ -112,6 +114,7 @@ const txt = s => String(s).replace(/[\u00a0\u202f\u2009]/g, ' ');
   ok('liasse : ligne 356 = 40 000, 2039-SD et 2573-SD, 306 = − 7 750, 2033-D 860 = 0', /356\s*Déficit de l'exercice reporté en arrière[^€]*40 000,00/.test(r.L) && /2039-SD/.test(r.L) && /2573-SD/.test(r.L) && /306\s*Impôt sur les bénéfices \(moins la créance[^€]*-7 750,00/.test(r.L) && /860\s*Déficit de l'exercice[^€]*0,00/.test(r.L));
   ok(`créance : 7 750 au 31/12/2026, 4 750 en 2027 après 3 000 utilisés (${r.cb26}, ${r.cb27})`, r.cb26 === 7750 && r.cb27 === 4750);
   ok(`50 000 distribués : 10 000 reportables (part à 25 % non distribuée), créance 2 500 ; tout vendu dans l'année : pas d'option (${r.div50}, ${r.interdit})`, JSON.stringify(r.div50) === '[10000,2500]' && r.interdit);
+  await p.close(); p = p0;
 
   /* ===== 4. Premier exercice de 10 mois (01/03 → 31/12/2026) =====
      Plafond du 15 % = 42 500 × 10/12 = 35 417 ; seuil de la contribution 1 830 × 10/12 = 1 525.
