@@ -10,6 +10,7 @@ Règle pour chaque session :
 5. Ne jamais mettre de clé dans Git : elles vont dans `.env` (ignoré par Git).
 
 ## À faire (priorités)
+- [ ] **Tests 32 et 71 à remettre à jour** (dates figées en novembre 2026) ; surveiller `erreurs` jusqu'au 25/12 (verrouillage des exercices).
 
 - [ ] **CRL (Claude, avant mai 2027)** : contribution sur les revenus locatifs (CGI 234 nonies) due par les SCI à l'IS pour les locaux de plus de 15 ans (loyer > 1 830 €/an) : Agon et Beauchamps sans doute concernés ; taux et formulaire à vérifier, puis à coder.
 - [ ] **Serveur (Claude)** : appliquer supabase/exercices_figes.sql (essai d'abord avec un compte de test) ; déployer la fonction ia (action "bilan") si besoin.
@@ -85,6 +86,11 @@ Repères : Indy SCI IS 24 à 32 € HT/mois, SCI AI 229 €/an (349 € avec val
 Payant, seulement si les demandes d'intégration le justifient : Bridge/Powens (devis), Youtrust (104 €/mois), GoCardless (~2 €/loyer), Stripe (vente de l'appli). Fiches détaillées : Historique du 14/11, Partie 2 B.
 
 ## Historique
+
+### 23/12/2026 : verrouillage des exercices clôturés appliqué (accord de Théo)
+- `supabase/exercices_figes.sql` appliqué en production (une transaction) ; mcp déployé (v10). Avant : 0 espace avec exercice / mois clôturé ; 4 déclencheurs. Après : a_docs_cloture, a_docs_exercice_fige, a_espaces_cloture_garde, docs_auteur, docs_historiser, docs_suppression ; politique documents_supprimer avec chemin_fige. Retour arrière : `python3 tests/sql.py supabase/exercices_figes_retour.sql`.
+- Tests vraie base : test77 12 OK, test139 OK. test32 (4 KO) et test71 (6 KO) : vérifié en retirant puis remettant le verrou : mêmes KO sans lui → tests vieillis (écrits en novembre, dates « octobre / novembre »), pas une régression. À remettre à jour.
+- À surveiller 48 h : table erreurs.
 
 ### 22/12/2026 : tout ce qui manquait pour remplacer le comptable (en ligne)
 - 3 experts compta en parallèle (copies de travail), fusionnés :
