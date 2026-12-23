@@ -14,16 +14,19 @@ let ok = 0, ko = 0; const verif = (nom, c) => { c ? ok++ : ko++; console.log((c 
   await A.goto('http://localhost:8099/'); await A.waitForTimeout(1500);
   await A.evaluate(async m => { const r = await SB.auth.signInWithPassword({ email: 'test-a@gestion-test.fr', password: m }); if (r.error) throw new Error(r.error.message); await apresConnexion(r.data.user); }, MDP);
   await A.waitForTimeout(800);
-  if (await A.evaluate(() => MODE) === 'nouvel-espace') { await A.fill('#esp_nom', 'SCI Test cache'); await A.click('#esp_btn'); await A.waitForTimeout(1500); }
+  // toujours un espace neuf (le compte de test peut en avoir d'autres, laissés par d'autres tests), supprimé à la fin
+  await A.evaluate(() => { MODE = 'nouvel-espace'; render(); }); await A.fill('#esp_nom', 'SCI Test cache'); await A.click('#esp_btn'); await A.waitForTimeout(1500);
   const esp = await A.evaluate(() => ESPACE);
-  await A.evaluate(() => { S.biens.push({ id: 'c1', nom: 'Studio cache', type: 'Studio', meuble: 'vide' }); S.baux.push({ id: 'cl1', bienId: 'c1', nom: 'Léa Cache', typeBail: 'vide', dateEntree: '2026-01-01', suiviDepuis: '2026-11', loyerHC: '500', charges: '20', jourPaiement: '5' }); save(); render(); });
+  // dates relatives au jour du test : entrée il y a 11 mois, suivie depuis le mois dernier (le loyer du mois dernier est attendu)
+  const MP = await A.evaluate(() => addM(CUR, -1));
+  await A.evaluate(MP => { S.biens.push({ id: 'c1', nom: 'Studio cache', type: 'Studio', meuble: 'vide' }); S.baux.push({ id: 'cl1', bienId: 'c1', nom: 'Léa Cache', typeBail: 'vide', dateEntree: addM(CUR, -11) + '-01', suiviDepuis: MP, loyerHC: '500', charges: '20', jourPaiement: '5' }); save(); render(); }, MP);
   await A.waitForTimeout(2500);
   verif('copie gardée sur l\'appareil', await A.evaluate(() => !!localStorage.getItem('gestion-sci-cache')));
   // Pendant que A est fermé, un changement arrive par le serveur (comme un associé) : loyer modifié + bien supprimé + paiement ajouté
-  await A.evaluate(async id => {
-    await SB.from('docs').upsert({ espace_id: id, coll: 'paiements', doc_id: 'cp1', data: { id: 'cp1', bailId: 'cl1', mois: '2026-11', montant: 520, date: '2026-11-05', mode: 'virement' } });
+  await A.evaluate(async ([id, MP]) => {
+    await SB.from('docs').upsert({ espace_id: id, coll: 'paiements', doc_id: 'cp1', data: { id: 'cp1', bailId: 'cl1', mois: MP, montant: 520, date: MP + '-05', mode: 'virement' } });
     await SB.from('docs').upsert({ espace_id: id, coll: 'biens', doc_id: 'c2', data: { id: 'c2', nom: 'Garage', type: 'Garage' } });
-  }, esp);
+  }, [esp, MP]);
   // Réouverture : les données doivent être là tout de suite, avant même la réponse du serveur
   await A.route('**/rest/v1/docs*', async r => { await new Promise(x => setTimeout(x, 2500)); r.continue(); });
   await A.reload(); await A.waitForTimeout(400);
@@ -71,6 +74,21 @@ let ok = 0, ko = 0; const verif = (nom, c) => { c ? ok++ : ko++; console.log((c 
   await A.unroute('**/rest/v1/docs**');
   await A.evaluate(() => dispatchEvent(new Event('online'))); await A.waitForTimeout(3500);
   verif('retour du réseau : modif envoyée sans recharger', await A.evaluate(async id => (await SB.from('docs').select('data').match({ espace_id: id, coll: 'baux', doc_id: 'cl1' }).single()).data.data.loyerHC, esp) === '888' && await A.evaluate(() => !localStorage.getItem('gestion-sci-file-' + ESPACE)));
+  // Connexion de plus d'une heure (le serveur doit la renouveler) : les données s'affichent tout de suite, sans attendre
+  const perimer = () => A.evaluate(() => { const k = 'gestion-sci-auth', x = JSON.parse(localStorage.getItem(k)); x.expires_at = Math.floor(Date.now() / 1000) - 60; localStorage.setItem(k, JSON.stringify(x)); });
+  await A.route('**/auth/v1/token*', async r => { await new Promise(x => setTimeout(x, 2500)); r.continue(); });
+  await perimer(); await A.reload(); await A.waitForTimeout(500);
+  const exp = await A.evaluate(() => [MODE, document.querySelector('#app').innerText.includes('Léa')]);
+  verif('connexion à renouveler : données tout de suite (avant la réponse du serveur) ' + JSON.stringify(exp), exp[0] === 'partage' && exp[1]);
+  await A.waitForTimeout(4000); await A.unroute('**/auth/v1/token*');
+  verif('connexion renouvelée, mise à jour faite', await A.evaluate(() => MODE === 'partage' && !APERCU && !!SB_USER));
+  // … et sans réseau : avant, écran "Chargement" jusqu'à 30 s puis écran de connexion
+  await perimer(); await A.route('**/*.supabase.co/**', r => r.abort('internetdisconnected'));
+  await A.reload(); await A.waitForTimeout(1200);
+  const exp2 = await A.evaluate(() => [MODE, document.querySelector('#app').innerText.includes('Léa')]);
+  verif('connexion à renouveler, sans réseau : données visibles ' + JSON.stringify(exp2), exp2[0] === 'partage' && exp2[1]);
+  await A.unroute('**/*.supabase.co/**'); await A.reload(); await A.waitForTimeout(3500);
+  verif('réseau revenu : connexion renouvelée', await A.evaluate(() => MODE === 'partage' && !!SB_USER && !APERCU));
   // Nettoyage puis déconnexion : la copie est effacée
   await A.evaluate(async id => { await SB.from('espaces').delete().eq('id', id); }, esp);
   await A.evaluate(() => SB.auth.signOut()); await A.waitForTimeout(1500);

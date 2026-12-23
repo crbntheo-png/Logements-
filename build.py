@@ -117,6 +117,7 @@ def main():
         nom = f"demarrage-{w}x{h}.png"; im.save(os.path.join(DIST, nom), optimize=True)
         liens_demarrage.append(f'<link rel="apple-touch-startup-image" media="(device-width: {w // r}px) and (device-height: {h // r}px) and (-webkit-device-pixel-ratio: {r}) and (orientation: portrait)" href="{nom}">')
     html = html.replace('<link rel="apple-touch-icon" href="apple-touch-icon.png">', '<link rel="apple-touch-icon" href="apple-touch-icon.png">\n' + "\n".join(liens_demarrage), 1)
+    html = compacter(html)
     open(os.path.join(DIST, "index.html"), "w", encoding="utf-8").write(html)
     manifeste = {
         "name": "Gestion locative",
@@ -153,9 +154,16 @@ def main():
 const V = "gestion-{version}";
 const FICHIERS = ["./", "./index.html", "./supabase.js", "./manifest.webmanifest", "./icon-192.png", "./icon-512.png"];
 self.addEventListener("install", e => {{ e.waitUntil(caches.open(V).then(c => c.addAll(FICHIERS.map(f => new Request(f, {{ cache: "reload" }}))))); self.skipWaiting(); }});
-self.addEventListener("activate", e => {{ e.waitUntil(caches.keys().then(ks => Promise.all(ks.filter(k => k !== V && k !== "partages").map(k => caches.delete(k))))); self.clients.claim(); }});
+self.addEventListener("activate", e => {{ e.waitUntil(caches.keys().then(ks => Promise.all(ks.filter(k => k !== V && k !== "partages" && k !== LIBS).map(k => caches.delete(k))))); self.clients.claim(); }});
+// Bibliothèques (PDF, Excel, zip…) : leur adresse contient leur version, elles ne changent jamais. Gardées sur le téléphone
+// au premier usage : ouverture plus rapide ensuite, et les PDF se font même sans réseau
+const LIBS = "libs-1";
 self.addEventListener("fetch", e => {{
   const u = new URL(e.request.url);
+  if (e.request.method === "GET" && u.hostname === "cdnjs.cloudflare.com" && e.request.mode === "cors") {{
+    e.respondWith(caches.open(LIBS).then(c => c.match(e.request).then(r => r || fetch(e.request).then(r2 => {{ if (r2.ok) c.put(e.request, r2.clone()).catch(() => {{}}); return r2; }}))).catch(() => fetch(e.request)));
+    return;
+  }}
   // Partager › Gestion locative : les fichiers sont gardés sur le téléphone, l'appli les dépose ensuite dans la boîte à documents
   if (e.request.method === "POST" && u.origin === location.origin && u.pathname.endsWith("/partage-recu")) {{
     e.respondWith((async () => {{
@@ -186,6 +194,31 @@ self.addEventListener("notificationclick", e => {{
     open(os.path.join(DIST, "_headers"), "w").write("/manifest.webmanifest\n  Content-Type: application/manifest+json\n/sw.js\n  Cache-Control: no-cache\n/index.html\n  Cache-Control: no-cache\n/version.json\n  Cache-Control: no-store\n/\n  Cache-Control: no-cache\n")
     page_confidentialite(open(os.path.join(ICI, "index.html"), encoding="utf-8").read())
     print("dist/ prêt :", sorted(os.listdir(DIST)))
+
+
+ESBUILD = ["npx", "--yes", "esbuild@0.24.2"]
+
+
+def compacter(html):
+    """Version en ligne plus légère (environ 15 % de moins à télécharger et à lire par le téléphone) : le code et le style
+    sont compactés par esbuild (mêmes noms de fonctions globales, même comportement). index.html, lui, reste lisible.
+    Si esbuild n'est pas disponible, la page part telle quelle (rien ne casse, elle est juste un peu plus lourde)."""
+    import subprocess
+    def esb(code, loader):
+        r = subprocess.run(ESBUILD + ["--minify", "--charset=utf8", "--loader=" + loader, "--log-level=error"], input=code, capture_output=True, text=True, encoding="utf-8", timeout=120, check=True)
+        return r.stdout.strip()
+    try:
+        avant = len(html.encode("utf-8"))
+        def js(m):
+            code = m.group(1)
+            if len(code) < 20000: return m.group(0)  # petits scripts (configuration, service worker) : laissés tels quels
+            return "<script>" + re.sub(r"</(script)", r"<\\/\1", esb(code, "js"), flags=re.I) + "</script>"
+        html = re.sub(r"<script>([\s\S]*?)</script>", js, html)
+        html = re.sub(r"<style>([\s\S]*?)</style>", lambda m: "<style>" + esb(m.group(1), "css") + "</style>", html)
+        print(f"Page compactée : {avant // 1024} Ko -> {len(html.encode('utf-8')) // 1024} Ko")
+    except Exception as e:
+        print("⚠️ page non compactée (esbuild indisponible ?) :", str(e)[:200])
+    return html
 
 
 def page_confidentialite(src):

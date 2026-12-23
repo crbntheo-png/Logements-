@@ -943,7 +943,6 @@ input.code { font-size: 1.6rem; letter-spacing: .4em; text-align: center; font-w
 <input type="file" id="importFile" accept="application/json,.json,.txt,text/plain" hidden>
 <div id="pdfstage" aria-hidden="true" style="position:absolute;left:-10000px;top:0;width:840px"></div>
 
-<script src="https://cdnjs.cloudflare.com/ajax/libs/jspdf/2.5.1/jspdf.umd.min.js"></script>
 <script>
 "use strict";
 /* ================= Icônes (dessinées, un seul style) ================= */
@@ -1150,9 +1149,21 @@ async function bootSupabase() {
   const c = window.APP_SUPABASE;
   SB = window.supabase.createClient(c.url, c.cle, { auth: { persistSession: true, autoRefreshToken: true, storageKey: "gestion-sci-auth" } });
   SB.auth.onAuthStateChange((ev, session) => { if (ev === "SIGNED_OUT") { oublierCache(); SB_USER = null; ESPACE = null; MODE = "connexion"; render(); } });
-  let session = null;
-  try { session = (await SB.auth.getSession()).data.session; } catch (e) {}
-  if (!session) { MODE = "connexion"; render(); return; }
+  // Ouverture instantanée, même quand la connexion a plus d'une heure (le serveur doit la renouveler) ou sans réseau :
+  // la copie de la dernière visite s'affiche tout de suite, sans attendre le serveur (avant : écran "Chargement", jusqu'à 30 s hors ligne)
+  let vu = null;
+  try { const brut = JSON.parse(localStorage.getItem("gestion-sci-auth") || "null"), u = brut && brut.refresh_token && brut.user, copie = u && u.id && lireCacheSession(u.id); if (copie) { SB_USER = u; ouvrirDepuisCache(copie); vu = u.id; } } catch (e) {}
+  let session = null, err = null;
+  try { const r = await SB.auth.getSession(); session = r.data.session; err = r.error; } catch (e) { err = e; }
+  if (!session && vu && SB_USER && (!navigator.onLine || (err && /Retryable|fetch/i.test(err.name + " " + err.message)))) {
+    // pas de réseau : on garde la copie, et on remet à jour dès que le réseau revient
+    toast("📴 Pas de connexion : tu vois tes données de la dernière ouverture.");
+    addEventListener("online", async () => { try { const s2 = (await SB.auth.getSession()).data.session; if (s2 && s2.user.id === vu) apresConnexion(s2.user, true); } catch (e) {} }, { once: true });
+    return;
+  }
+  if (!session) { if (vu) { SB_USER = null; ESPACE = null; S = blank(); synced = {}; APERCU = false; } MODE = "connexion"; render(); return; }
+  if (vu === session.user.id && ESPACE) { SB_USER = session.user; return apresConnexion(session.user, true); }
+  if (vu) { S = blank(); synced = {}; ESPACE = null; APERCU = false; }
   const copie = lireCacheSession(session.user.id);
   if (copie) { SB_USER = session.user; ouvrirDepuisCache(copie); return apresConnexion(session.user, true); }
   await apresConnexion(session.user);
@@ -2858,7 +2869,7 @@ function taches() {
         acts: [["Appliquer", `revision('${b.id}')`, "primary"]] });
     if (rv && rv.statut === "attente")
       add({ bailId: b.id, key: rv.key, prio: "info", date: rv.anniv, done: true, t: `Révision du loyer de ${esc(b.nom)} au ${fd(rv.anniv)}`,
-        d: `Il faut l'indice ${rv.idx} ${qLabel(rv.newKey)}, publié par l'INSEE vers le ${fd(rv.pub)}. Dès qu'il est dans l'appli (Réglages), le nouveau loyer se calcule tout seul.`, acts: [] });
+        d: `Il faut l'indice ${rv.idx}${cq(rv.idx === "IRL" ? "irl" : "ilc")} ${qLabel(rv.newKey)}, publié par l'INSEE vers le ${fd(rv.pub)}. Dès qu'il est dans l'appli (Réglages), le nouveau loyer se calcule tout seul.`, acts: [] });
     if (rv && rv.statut === "gele")
       add({ bailId: b.id, key: rv.key, prio: "info", date: rv.anniv, done: true, t: `Loyer de ${esc(b.nom)} bloqué (DPE ${esc(bi.dpe)})`,
         d: `Logement classé F ou G : la loi interdit toute augmentation, y compris la révision annuelle. Il faut faire des travaux pour pouvoir réviser.`, acts: [] });
@@ -4241,7 +4252,7 @@ function pageBien(id) {
       ${bi.risquesVerifies ? `<dt>Risques</dt><dd>vérifiés le ${fds(bi.risquesVerifies)}</dd>` : ""}
       <dt>Chauffage</dt><dd>${esc(bi.chauffage || "—")}${trouveDans(bi, "chauffage")}</dd><dt>Eau chaude</dt><dd>${esc(bi.eauChaude || "—")}</dd>
       ${bi.vmc || bi.cheminee ? `<dt>Équipements</dt><dd>${[bi.cheminee ? "Cheminée ou poêle" + trouveDans(bi, "cheminee") : "", bi.vmc ? "VMC" + trouveDans(bi, "vmc") : ""].filter(Boolean).join("<br>")}</dd>` : ""}
-      <dt>Assurance PNO</dt><dd>${bi.pnoEcheance ? "échéance " + fds(bi.pnoEcheance) : "—"}</dd>
+      <dt>Assurance PNO${cq("pno")}</dt><dd>${bi.pnoEcheance ? "échéance " + fds(bi.pnoEcheance) : "—"}</dd>
       ${bi.prixAchat ? `<dt>Prix d'achat</dt><dd>${eur(bi.prixAchat)}</dd>` : ""}
     </dl>${bi.equipements ? `<p class="note">${nl2br(bi.equipements)}</p>` : ""}${bi.notes ? `<p class="note">📝 ${nl2br(bi.notes)}</p>` : ""}</div>
     ${LECTURE ? "" : `<div class="outils-bien"><button class="small" onclick="trouverDpe('${bi.id}')">🔎 ${bi.dpe ? "Vérifier le DPE" : "Retrouver le DPE"}</button><button class="small" onclick="etatRisques('${bi.id}')">⚠️ État des risques</button></div>`}</section>
@@ -4658,7 +4669,7 @@ function pageBail(id) {
       ${estTutelle(b) ? `<dt>Payé par</dt><dd>${esc(b.payeur.organisme)}${b.payeur.email ? " · " + esc(b.payeur.email) : ""}</dd>` : ""}${b.caf && b.caf.direct ? `<dt>Aide CAF</dt><dd>versée à la SCI depuis ${fm(b.caf.debut)}${b.caf.allocataire ? " · n° " + esc(b.caf.allocataire) : ""}</dd>` : ""}
       <dt>Garant${cq("garant")}</dt><dd>${esc(b.garantNom || "—")}</dd><dt>Assurance jusqu'au</dt><dd>${b.assuranceFin ? fds(b.assuranceFin) : "—"}</dd>
     </dl>${b.notes ? `<p class="note">${nl2br(b.notes)}</p>` : ""}</div>
-    ${(b.revisions || []).length ? `<h3 style="margin-top:14px">Révisions et avenants</h3><ul class="note">${b.revisions.map((r, i) => r.type === "avenant" ? `<li>${fm(r.depuis)} : avenant n° ${r.num}, ${eur(r.loyerHC)} + ${eur(r.charges)} de charges <button class="small ghost" onclick="docAvenantOpen('${b.id}',${i})">Avenant</button></li>` : `<li>${fm(r.depuis)} : ${eur(r.loyerHC)} HC (IRL ${esc(r.trimestre)} ${esc(r.irlNouveau)}) <button class="small ghost" onclick="docRevisionOpen('${b.id}',${i})">Courrier</button></li>`).join("")}</ul>` : ""}
+    ${(b.revisions || []).length ? `<details class="pq" style="margin-top:14px"><summary>Révisions et avenants (${b.revisions.length})</summary><ul class="note">${b.revisions.map((r, i) => r.type === "avenant" ? `<li>${fm(r.depuis)} : avenant n° ${r.num}, ${eur(r.loyerHC)} + ${eur(r.charges)} de charges <button class="small ghost" onclick="docAvenantOpen('${b.id}',${i})">Avenant</button></li>` : `<li>${fm(r.depuis)} : ${eur(r.loyerHC)} HC (IRL ${esc(r.trimestre)} ${esc(r.irlNouveau)}) <button class="small ghost" onclick="docRevisionOpen('${b.id}',${i})">Courrier</button></li>`).join("")}</ul></details>` : ""}
     ${(() => { const k = Object.keys(S.faits || {}).filter(x => x.startsWith("vmc-" + b.id + "-")).sort().pop(); const v = k && String(S.faits[k]); return k ? `<p class="note">💨 Bouches de VMC nettoyées${/^\d{4}-\d\d-\d\d/.test(v) ? " : noté le " + fds(v.slice(0, 10)) : ""}.</p>` : ""; })()}
     ${b.sansTeom && b.typeBail !== "mobilite" ? `<p class="note">🗑️ Ordures ménagères : jamais demandées à ce locataire. <button class="small ghost" onclick="teomJamaisBail('${b.id}',false)">Les lui demander à nouveau</button></p>` : ""}
     ${b.teomMensuel ? `<p class="note">🗑️ Ordures ménagères comprises dans les charges : ${eur(b.teomMensuel.montant)} par mois depuis ${fm(b.teomMensuel.depuis)}${b.teomMensuel.fin ? `, jusqu'à ${fm(addM(b.teomMensuel.fin, -1))}` : ""}.${b.sansTeom && teomMensEnCours(b) ? ` <button class="small" onclick="teomRetirerCharges('${b.id}')">Les retirer de ses charges</button>` : ""}</p>` : ""}
@@ -5759,11 +5770,11 @@ function tacheGmbi() {
   const recent = espaceRecent() || L.filter(x => x.t !== "vide").every(x => x.b && x.b.creeLe && daysBetween(P(x.b.creeLe), TODAY) < 30);
   if (recent) return { key, prio: "soon", date: limite, verif: true,
     t: `À vérifier : déclaration d'occupation ${annee} déjà faite ?`,
-    d: `Changements à déclarer sur impots.gouv :<ul>${L.map(x => `<li>${txt(x)}</li>`).join("")}</ul>`,
+    d: `${cq("gmbi")} Changements à déclarer sur impots.gouv :<ul>${L.map(x => `<li>${txt(x)}</li>`).join("")}</ul>`,
     acts: [["Oui, c'est fait", `marquerFait('${key}')`, "primary"], ["Montre-moi comment", "commentGmbi()"]] };
   return { key, prio: retard ? "urgent" : "soon", date: limite, done: true,
     t: retard ? `Déclaration d'occupation ${annee} en retard (date limite : 30 juin)` : `Déclarer les changements d'occupants avant le 1er juillet`,
-    d: `Changements entre le 2 janvier ${annee - 1} et le 1er janvier ${annee}, à déclarer sur impots.gouv (${estPerso() ? "ton espace particulier" : "l'espace professionnel de la SCI"} › Biens immobiliers) :<ul>${L.map(x => `<li>${txt(x)}</li>`).join("")}</ul>`,
+    d: `${cq("gmbi")} Changements entre le 2 janvier ${annee - 1} et le 1er janvier ${annee}, à déclarer sur impots.gouv (${estPerso() ? "ton espace particulier" : "l'espace professionnel de la SCI"} › Biens immobiliers) :<ul>${L.map(x => `<li>${txt(x)}</li>`).join("")}</ul>`,
     acts: [[`Ouvrir ${estPerso() ? "mon espace particulier" : "l'espace professionnel"} ↗`, `window.open('${lien}','_blank','noopener')`, "primary"], ["C'est fait", `marquerFait('${key}')`]] };
 }
 /* Espace créé il y a moins de 30 jours (données sans doute saisies d'un coup) */
@@ -6851,13 +6862,13 @@ function editBail(id, bienId, pre) {
       const av = S.baux.filter(x => x.bienId === bi.id && x.dateSortie && P(x.dateSortie) <= addDays(TODAY, 120) && P(x.dateSortie) >= addMonthsDate(TODAY, -18)) /* la règle vaut si l'ancien locataire est parti il y a moins de 18 mois */.sort((x, y) => String(y.dateSortie).localeCompare(String(x.dateSortie)))[0]; if (!av) return "";
       return `<p class="note full zt-reloc">📍 Zone tendue : le loyer hors charges ne peut pas dépasser celui de ${esc(nomCourt(av.nom))} (<b>${eur(loyerAt(av, mk(P(av.dateSortie))).hc)}</b>, + la révision de l'indice si elle n'avait pas été faite dans l'année), sauf gros travaux ou loyer très en dessous du quartier.</p>`; })()}</fieldset>
     <details class="full plus-infos" ${piOuvert ? "open" : ""}><summary><b>➕ Plus d'infos</b><small>Facultatif : dépôt, garant, assurance, colocataire, indice… Tu pourras le faire plus tard.</small></summary><div class="pi-grid">
-    ${fld("Dépôt de garantie (€)", "depot", b.depot, "number")}${sel("Charges", "chargesMode", b.chargesMode, [["provision", "Provision + régularisation annuelle"], ["forfait", "Forfait (meublé / colocation)"]])}
+    ${fld(`<span>Dépôt de garantie (€)${cq("depot")}</span>`, "depot", b.depot, "number")}${sel(`<span>Charges${cq("provision")}</span>`, "chargesMode", b.chargesMode, [["provision", "Provision + régularisation annuelle"], ["forfait", "Forfait (meublé / colocation)"]])}
     <p class="note full" id="depotWarn"></p>
     ${fld("Colocataire(s) / co-titulaire(s)", "colocataires", b.colocataires)}${fld("Date de sortie (si connue)", "dateSortie", b.dateSortie, "date")}
     ${fld("Adresse avant l'entrée (pour le bail)", "adressePrec", b.adressePrec, "text", "full")}
     ${fld("Suivre les loyers à partir de (mois)", "suiviDepuis", b.suiviDepuis, "month")}${id ? "" : `<p class="note" style="align-self:end">Avant ce mois-là, rien n'est compté comme impayé.</p>`}
     <div class="full ch-indice" ${estPro(b) || (b.indice && b.indice !== "IRL") ? "" : "hidden"}>${sel("Indice de révision", "indice", indiceDe(b), [["ILC", "ILC — commerce, artisan"], ["ILAT", "ILAT — bureau, profession libérale"], ["IRL", "IRL — comme un logement"]], "full")}</div>
-    ${sel("Trimestre de l'indice de référence (dernier publié à la signature)", "irlTrimestre", qKey(b.irlTrimestre) ? qLabel(qKey(b.irlTrimestre)) : qLabel(idxEnVigueur(indiceDe(b), P(b.dateEntree) || TODAY)), irlCles().slice().reverse().map(k => [qLabel(k), qLabel(k)]), "full")}
+    ${sel(`<span>Trimestre de l'indice de référence (dernier publié à la signature)${cq(indiceDe(b) === "IRL" ? "irl" : "ilc")}</span>`, "irlTrimestre", qKey(b.irlTrimestre) ? qLabel(qKey(b.irlTrimestre)) : qLabel(idxEnVigueur(indiceDe(b), P(b.dateEntree) || TODAY)), irlCles().slice().reverse().map(k => [qLabel(k), qLabel(k)]), "full")}
     <label class="fl chk full"><input type="checkbox" name="revisable" ${b.revisable !== false ? "checked" : ""}> Le bail prévoit une révision annuelle du loyer</label>
     ${fld("Garant (nom)", "garantNom", b.garantNom)}${fld("Garant (téléphone / e-mail)", "garantContact", b.garantContact)}
     ${fld("N° de visa Visale (si garantie Visale)", "visale", b.visale)}<p class="note" style="align-self:end"><a href="https://www.visale.fr" target="_blank" rel="noopener">Vérifier un visa sur visale.fr ↗</a></p>
@@ -7657,7 +7668,7 @@ function revision(id) {
   const ok = rv && rv.statut === "pret";
   const dateEffet = iso(rv && rv.anniv > TODAY ? rv.anniv : TODAY);
   modal(`Révision du loyer — ${esc(b.nom)}`, `
-    <p class="full note">${ok ? `Tout est calculé avec l'indice officiel de l'INSEE. Vérifie et appuie sur "Appliquer".` : `Indique les deux indices ${indiceDe(b)} (même trimestre, à un an d'écart).`} Nouveau loyer = loyer actuel × nouvel indice ÷ ancien indice.${cq("irl")}</p>
+    <p class="full note">${ok ? `Tout est calculé avec l'indice officiel de l'INSEE. Vérifie et appuie sur "Appliquer".` : `Indique les deux indices ${indiceDe(b)}${cq(indiceDe(b) === "IRL" ? "irl" : "ilc")} (même trimestre, à un an d'écart).`} Nouveau loyer = loyer actuel × nouvel indice ÷ ancien indice.${cq("irl")}</p>
     ${fld("Loyer hors charges actuel (€)", "ancien", ok ? rv.ancien : l.hc, "number")}${fld("Charges (inchangées) (€)", "charges", ok ? rv.charges : l.ch, "number")}
     ${fld("Ancien trimestre", "trimestreAncien", ok ? qLabel(rv.oldKey) : b.irlTrimestre)}${fld("Ancien indice", "irlAncien", ok ? rv.oldVal : b.irlValeur, "number", "", "required")}
     ${fld("Nouveau trimestre", "trimestre", ok ? qLabel(rv.newKey) : "")}${fld("Nouvel indice", "irlNouveau", ok ? rv.newVal : "", "number", "", "required")}
@@ -7743,6 +7754,10 @@ function copierTexte(t) { try { navigator.clipboard.writeText(t).then(() => toas
 function copier() { const t = document.getElementById("mailtxt"); const done = () => toast("Texte copié"); try { navigator.clipboard.writeText(t.value).then(done, () => { t.select(); document.execCommand("copy"); done(); }); } catch (e) { t.select(); document.execCommand("copy"); done(); } }
 const slug = s => String(s).normalize("NFD").replace(/[̀-ͯ]/g, "").replace(/[^a-zA-Z0-9]+/g, "-").replace(/^-|-$/g, "");
 
+/* Bibliothèque PDF : chargée en arrière-plan après l'ouverture (ne ralentit plus le démarrage), attendue au besoin */
+const URL_JSPDF = "https://cdnjs.cloudflare.com/ajax/libs/jspdf/2.5.1/jspdf.umd.min.js";
+const libJsPdf = () => chargerLib(URL_JSPDF, "jspdf");
+async function pdfDe(html, images) { await libJsPdf().catch(() => {}); return fairePdf(html, images); }
 /* Fabrique un vrai PDF (texte) à partir du document affiché */
 function fairePdf(html, images = []) {
   if (!window.jspdf) throw new Error("PDF indisponible (connexion internet nécessaire)");
@@ -7909,7 +7924,7 @@ async function rangerPdfSigne(bt) {
   const bienId = bienDuDoc(); if (!bienId || !SB || !ESPACE) return;
   if (bt) { bt.disabled = true; bt.textContent = "Rangement…"; }
   try {
-    const doc = fairePdf(CURDOC.html, await imagesDoc(CURDOC.o)), blob = doc.output("blob");
+    const doc = await pdfDe(CURDOC.html, await imagesDoc(CURDOC.o)), blob = doc.output("blob");
     const chemin = `${ESPACE}/${bienId}/${uid()}.pdf`;
     const up = await SB.storage.from("documents").upload(chemin, new Blob([blob], { type: "application/pdf" }), { contentType: "application/pdf" });
     if (up.error) throw up.error;
@@ -8101,7 +8116,7 @@ function pageLocataire() {
 }
 async function pdfLocataire(i) {
   const e = ((LOC.donnees || {}).mois || [])[i]; if (!e || !e.quittance) return;
-  let doc; try { doc = fairePdf(e.quittance); } catch (x) { toast(x.message); return; }
+  let doc; try { doc = await pdfDe(e.quittance); } catch (x) { toast(x.message); return; }
   const nom = (e.fichier || "Quittance-" + e.m) + ".pdf";
   if (peutPartager()) { try { await navigator.share({ files: [new File([doc.output("blob")], nom, { type: "application/pdf" })], title: nom }); return; } catch (x) { if (x && x.name === "AbortError") return; } }
   doc.save(nom);
@@ -8499,7 +8514,7 @@ function marquerLus() { (COMPL && COMPL.lus || []).forEach(id => { const f = S.f
 const biensACompleterPapiers = () => SB && estProprio() && !LECTURE ? S.biens.filter(bi => papiersUtiles(bi).length) : [];
 async function telechargerPdf() {
   if (!CURDOC) return;
-  let doc; try { doc = fairePdf(CURDOC.html, await imagesDoc(CURDOC.o)); } catch (e) { toast(e.message); return; }
+  let doc; try { doc = await pdfDe(CURDOC.html, await imagesDoc(CURDOC.o)); } catch (e) { toast(e.message); return; }
   const name = (CURDOC.o.fichier || "document") + ".pdf";
   if (DL) { try { await DL.save({ filename: name, data: doc.output("blob") }); toast("PDF enregistré"); } catch (e) { if (e && e.code !== "declined") toast("Téléchargement impossible ici."); } }
   else doc.save(name);
@@ -8508,7 +8523,7 @@ async function telechargerPdf() {
 const peutPartager = () => { try { return !!(navigator.canShare && navigator.canShare({ files: [new File([""], "t.pdf", { type: "application/pdf" })] })); } catch (e) { return false; } };
 async function partagerPdf() {
   if (!CURDOC) return;
-  let doc; try { doc = fairePdf(CURDOC.html, await imagesDoc(CURDOC.o)); } catch (e) { toast(e.message); return; }
+  let doc; try { doc = await pdfDe(CURDOC.html, await imagesDoc(CURDOC.o)); } catch (e) { toast(e.message); return; }
   const f = new File([doc.output("blob")], (CURDOC.o.fichier || "document") + ".pdf", { type: "application/pdf" });
   const corps = (document.getElementById("mailtxt") || {}).value || "";
   try { await navigator.share({ files: [f], title: CURDOC.o.titre || f.name, text: corps }); }
@@ -8548,7 +8563,7 @@ async function envoyerMailBrut({ to, objet, corps, pieces = [] }) {
   catch (e) { toast(erreurConnecteur(e, "Gmail")); return false; }
 }
 async function envoyerMail({ to, objet, corps, html, fichier, photos }) {
-  let pdf; try { pdf = fairePdf(html, await imagesDoc({ photos })); } catch (e) { toast(e.message); return false; }
+  let pdf; try { pdf = await pdfDe(html, await imagesDoc({ photos })); } catch (e) { toast(e.message); return false; }
   const b64 = pdf.output("datauristring").split(",")[1];
   const ok = await envoyerMailBrut({ to, objet, corps, pieces: [{ nom: fichier + ".pdf", b64, type: "application/pdf" }] });
   if (ok) archiver(b64, fichier);
@@ -9970,7 +9985,7 @@ function majBoutonQuittances() {
 }
 async function telechargerQuittance(bailId, m) {
   const d = docQuittance(bailId, m); if (!d) return;
-  let doc; try { doc = fairePdf(d.html); } catch (e) { toast(e.message); return; }
+  let doc; try { doc = await pdfDe(d.html); } catch (e) { toast(e.message); return; }
   const name = d.o.fichier + ".pdf";
   if (DL) { try { await DL.save({ filename: name, data: doc.output("blob") }); toast("PDF enregistré"); } catch (e) { if (e && e.code !== "declined") toast("Téléchargement impossible ici."); } }
   else doc.save(name);
@@ -12628,7 +12643,7 @@ function tachesLegales(add, y) {
   S.biens.forEach(bi => {
     const occupe = !!bailActifDuBien(bi.id), ch = sansAccent(bi.chauffage || "").toLowerCase();
     const sansPno = (bi.sansBesoin || []).includes("pno") || !!(immeubleDe(bi) && (immeubleDe(bi).sansBesoin || []).includes("pno"));
-    if (bi.immeuble) { if (!sansPno && !bi.pnoEcheance && !fait("leg-pno-" + bi.id)) add({ key: "leg-pno-" + bi.id, prio: "info", date: TODAY, done: true, t: `${esc(bi.nom)} : assurance de l'immeuble (PNO)`, d: "Note sa date d'échéance : l'appli te préviendra 4 mois avant.", acts: [["Noter", `editBien('${bi.id}')`]] }); return; }
+    if (bi.immeuble) { if (!sansPno && !bi.pnoEcheance && !fait("leg-pno-" + bi.id)) add({ key: "leg-pno-" + bi.id, prio: "info", date: TODAY, done: true, t: `${esc(bi.nom)} : assurance de l'immeuble (PNO)`, d: `${cq("pno")} Note sa date d'échéance : l'appli te préviendra 4 mois avant.`, acts: [["Noter", `editBien('${bi.id}')`]] }); return; }
     if (!sansPno && !bi.pnoEcheance && !(immeubleDe(bi) && immeubleDe(bi).pnoEcheance) && !fait("leg-pno-" + bi.id)) add({ key: "leg-pno-" + bi.id, prio: "info", date: TODAY, done: true, t: `${esc(bi.nom)} : assurance propriétaire (PNO)`, d: `${cq("pno")} Obligatoire en copropriété, conseillée partout. Indique sa date d'échéance dans la fiche du bien pour être prévenu.`, acts: [["Indiquer", `editBien('${bi.id}')`]] });
     if (!fait("leg-daaf-" + bi.id)) add({ key: "leg-daaf-" + bi.id, prio: "info", date: TODAY, done: true, t: `${esc(bi.nom)} : détecteur de fumée`, d: "Obligatoire dans chaque logement, installé par le propriétaire (le locataire l'entretient). À vérifier à chaque arrivée.", acts: [] });
     if (occupe && /gaz|fioul|bois/.test(ch) && TODAY.getMonth() >= 8 && !fait("leg-chaud-" + bi.id + "-" + y)) { const bc = S.baux.find(b => b.bienId === bi.id && papiersAttendus(b).some(x => x.papier === "chauffage")), recu = !bc && S.baux.some(b => b.bienId === bi.id && isActive(b)), ram = aRamoner(bi);
@@ -12646,7 +12661,7 @@ function tachesLegales(add, y) {
 const LIBS = {};
 function chargerLib(url, nom) {
   if (window[nom]) return Promise.resolve(window[nom]);
-  return LIBS[url] || (LIBS[url] = new Promise((ok, ko) => { const sc = document.createElement("script"); sc.src = url; sc.onload = () => ok(window[nom]); sc.onerror = () => { delete LIBS[url]; ko(new Error("Pas de connexion internet ?")); }; document.head.appendChild(sc); }));
+  return LIBS[url] || (LIBS[url] = new Promise((ok, ko) => { const sc = document.createElement("script"); sc.crossOrigin = "anonymous"; /* CORS : le service worker peut la garder sur le téléphone */ sc.src = url; sc.onload = () => ok(window[nom]); sc.onerror = () => { delete LIBS[url]; ko(new Error("Pas de connexion internet ?")); }; document.head.appendChild(sc); }));
 }
 const libXlsx = () => chargerLib("https://cdnjs.cloudflare.com/ajax/libs/xlsx/0.18.5/xlsx.full.min.js", "XLSX");
 async function libPdf() { const L = await chargerLib("https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.min.js", "pdfjsLib"); L.GlobalWorkerOptions.workerSrc = "https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.worker.min.js"; return L; }
@@ -13154,6 +13169,9 @@ function viderDemo() { confirmer("Effacer les données d'exemple et partir de z�
 function chargerDemo() { confirmer("Remplacer vos données par l'exemple ? Téléchargez une sauvegarde avant si besoin.", () => { S = demo(); save(); go("locataires"); render(); }); }
 
 boot();
+// Bibliothèque PDF : téléchargée en arrière-plan une fois l'appli affichée (avant, elle bloquait l'ouverture)
+const auRepos = (f, t = 2000) => window.requestIdleCallback ? requestIdleCallback(f, { timeout: t }) : setTimeout(f, 200);
+addEventListener("load", () => auRepos(() => libJsPdf().catch(() => {})));
 </script>
 </body>
 </html>
