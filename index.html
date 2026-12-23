@@ -7405,12 +7405,12 @@ function traiterFacturesLues(lues, source) {
   }
   // lots gardés pour "Annuler" / "Retirer" : tous ceux de moins de 13 mois (au plus 60), sinon les 10 plus récents
   if (L.length) { const lim = iso(addDays(TODAY, -400)); S.sci.factLots = [{ id: lot, date: new Date().toISOString(), n: L.length, source: source || "", L }, ...(S.sci.factLots || [])].filter((l, k) => k < 10 || (k < 60 && String(l.date || "").slice(0, 10) >= lim)); }
-  if (JSON.stringify([S.sci.factLues || {}, S.sci.factLots || []]) !== avant) saveAuto(); // seulement s'il y a du nouveau ("🤖 L'appli" dans l'historique)
+  const ecrit = JSON.stringify([S.sci.factLues || {}, S.sci.factLots || []]) !== avant; if (ecrit) saveAuto(); // seulement s'il y a du nouveau ("🤖 L'appli" dans l'historique)
   if (L.length || nProp) render();
   const nS = L.filter(x => x.s).length, nD = L.filter(x => x.dc).length;
   if (L.length) toastActions(`🧾 ${L.length > 1 ? L.length + " factures reliées" : "1 facture reliée"} toute${L.length > 1 ? "s" : ""} seule${L.length > 1 ? "s" : ""}${nS ? ` (dont ${nS} qui couvre${nS > 1 ? "nt" : ""} plusieurs prélèvements)` : ""}${nD ? ` · ${nD} paiement${nD > 1 ? "s" : ""} rangé${nD > 1 ? "s" : ""} en dépense` : ""}`, [["Voir", "voirFacturesAConfirmer(true)"], ["Annuler", `annulerFacturesAuto('${lot}')`]]);
   if (nProp) setTimeout(() => toastActions(`🧾 ${nProp > 1 ? nProp + " factures" : "1 facture"} à confirmer`, [["Voir", "voirFacturesAConfirmer()"]]), L.length ? 9000 : 300);
-  return { relies: L.length, prop: nProp };
+  return { relies: L.length, prop: nProp, ecrit };
 }
 /* Lire une facture : texte du PDF (gratuit) ; IA seulement pour un scan ou une photo, s'il reste des crédits.
    ia : "non" (jamais), "plus-tard" (pas ce passage : le fichier sera repris), "oui". Rend aussi .ia = true si l'IA a vraiment lu. */
@@ -7467,7 +7467,7 @@ async function relierFacturesAuto(raison) {
       } catch (e) { ecrit = true; noterLue(src.cle, { m: src.m, r: "erreur", mois, essais, nom: src.titre }); }
     }
     if (!lues.length) { if (ecrit || nIA) saveAuto(); return 0; }
-    const res = traiterFacturesLues(lues, raison); if (purge) saveAuto(); // traiterFacturesLues n'enregistre que ce qu'il a changé lui-même
+    const res = traiterFacturesLues(lues, raison); if (purge && !res.ecrit) saveAuto(); // un seul enregistrement : celui de traiterFacturesLues contient déjà le texte retiré
     return res.relies;
   } finally { FACT_AUTO = false; }
 }
