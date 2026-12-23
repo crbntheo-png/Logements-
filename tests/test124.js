@@ -73,7 +73,11 @@ const OUT = __dirname + '/shots124'; fs.mkdirSync(OUT, { recursive: true });
   r = await p.evaluate(() => ({ c: [0, 1, 2].map(i => document.getElementById('pbc' + i).textContent), w: document.documentElement.scrollWidth, ok: document.querySelector('#mform button.primary').textContent,
     bloque: (() => { const x = pretsATrouver()[2], v = { duree: 240 }, pr = pretDeBanque(x, v); return !!controlePret(x, v, pr) && !controlePret(x, { duree: 240, assurance: 0 }, pr); })() }));
   ok(`calcul en direct : 01 "${r.c[0]}"`, /Il manque le montant ou le taux/.test(r.c[0]));
-  ok(`03 "${r.c[1]}"`, /3,5\d* % sur 16 ans/.test(r.c[1]));
+  // le taux tapé sans la durée : 16 ans 7 mois n'est pas un compte rond → l'assurance comprise est proposée (avant : jamais vue)
+  ok(`03 avec "3,55 %" : durée pas ronde, l'assurance est proposée "${r.c[1]}"`, /16 ans 7 mois : pas un compte rond/.test(r.c[1]) && /Dont 6,05\s€ d'assurance par mois \(17 ans\)/.test(r.c[1]) && /Non, pas d'assurance/.test(r.c[1]));
+  await p.click('#pbc1 button.ghost'); await p.waitForTimeout(100);
+  r.c[1] = await p.evaluate(() => document.getElementById('pbc1').textContent);
+  ok(`03 après "Non, pas d'assurance" "${r.c[1]}"`, /3,5\d* % sur 16 ans/.test(r.c[1]));
   ok(`04 avec "20 ans" : le taux (5,113 %) ne colle pas avec la 1re échéance, l'assurance est proposée : "${r.c[2]}"`, /5,113 % ne colle pas/.test(r.c[2]) && /Oui, 4\d,\d\d\s€ d'assurance/.test(r.c[2]));
   ok('sans réponse sur l\'assurance, ce prêt ne serait pas créé ; "0" force', r.bloque);
   await p.click('#pbc2 button'); await p.waitForTimeout(100);
@@ -197,6 +201,43 @@ const OUT = __dirname + '/shots124'; fs.mkdirSync(OUT, { recursive: true });
   await p.click('#mform button.primary'); await p.waitForTimeout(300);
   r = await p.evaluate(() => { const x = S.prets.find(q => q.num === '58853203'); return x && { n: x.tableau.length, ass: x.assurance, ech: S.depenses.filter(d => d.pretId === x.id && d.ventileDe === 'm2' && d.categorie === 'Assurance emprunteur').length }; });
   ok(`prêt 03 repris du tableau, assurance séparée dans les échéances (${JSON.stringify(r)})`, r && r.n === 14 && r.ass === 9.6 && r.ech >= 1);
+
+  // ---------- 7. Corrections du 23/12 ----------
+  r = await p.evaluate(() => {
+    const out = {};
+    // a. taux tapé (pas la durée) : la vraie assurance du prêt 03 (2,43 €, 17 ans) est retrouvée parce que la durée ne tombe pas rond
+    const x3 = { key: '58853203', num: '588532 03', montant: 48000, deblocage: '2026-10-21', premiere: '2026-11-06', mensualite: 319.78, interetsSeuls: 0, differe: 0, taux: 0, duree: 0, indice: 3.55, manque: 'dt' };
+    const c = controlePret(x3, { taux: 3.7 }, pretDeBanque(x3, { taux: 3.7 })); out.a = c && [c.a, c.n].join('|');
+    out.a0 = controlePret(x3, { taux: 3.7, assurance: 0 }, pretDeBanque(x3, { taux: 3.7, assurance: 0 })); out.a1 = pretDeBanque(x3, { taux: 3.7, assurance: 2.43 }).duree;
+    const x3r = { ...x3, mensualite: 317.35 }; out.aRond = controlePret(x3r, { taux: 3.7 }, pretDeBanque(x3r, { taux: 3.7 }));
+    // b. lots de l'appli : plus de 10 gardés s'ils ont moins de 13 mois ; un lot sans aucun morceau restant part
+    const sauve = JSON.stringify([S.depenses, S.prets, S.sci.pretLots || [], S.immos || []]);
+    S.depenses = Array.from({ length: 15 }, (_, k) => ({ id: 'L' + k + '-i', date: '2026-01-01', montant: 1, categorie: "Intérêts d'emprunt" }));
+    const lots = Array.from({ length: 15 }, (_, k) => ({ id: 'l' + k, le: k < 12 ? '2026-12-0' + (k % 9 + 1) : '2025-06-01', L: [{ orig: null, ids: ['L' + k + '-i'] }] }));
+    lots[3].L[0].ids = ['parti-i']; out.b = garderPretLots(lots).map(l => l.id).join(',');
+    // c. intérêts pas comptés deux fois : la même échéance vue par la banque en direct et Pennylane, pas fusionnée (ex. après Annuler)
+    S.prets = [{ id: 'pr1', num: '58853201', banque: 'Prêt', montant: 480000, taux: 3.852, duree: 256, premiere: '2025-08-16', differe: 17, differeType: 'partiel', assurance: 0 }];
+    const B0 = BANQUE; BANQUE = { etat: 'ok', principal: 'enablebanking', lien: { source: 'enablebanking' }, comptes: [], comptesTous: [],
+      opsTous: [{ tx_id: 'E1', date: '2026-11-14', montant: -1540.72, libelle: 'ECH PRET INT 04700 588532 01', source: 'enablebanking' }, { tx_id: 'P1', date: '2026-11-14', montant: -1540.72, libelle: 'ECH PRET INT 04700 588532 01', source: 'pennylane' }] };
+    BANQUE.ops = BANQUE.opsTous.filter(o => o.source === 'enablebanking'); CACHE_HISTO = null;
+    S.depenses = ['E1', 'P1'].map(t => ({ id: 'x' + t, date: '2026-11-14', montant: 1540.72, categorie: "Intérêts d'emprunt", bienId: '', libelle: 'ECH PRET INT 04700 588532 01', banqueTx: t }));
+    const cv = depensesCouvertes(); out.c = ['xE1', 'xP1'].filter(i => cv.has(i)).join(',');
+    // d. trésorerie : le 05/12, l'échéance du prêt 03 déjà prélevée (05/12) n'est pas recomptée (tableau daté du 06/12) → plus de fausse alerte
+    S.depenses = []; S.prets = [{ id: 'pr3', num: '58853203', banque: 'Prêt', montant: 48000, taux: 3.7, duree: 204, premiere: '2026-11-06', assurance: 2.43, differe: 0 }];
+    BANQUE.ops = [{ tx_id: 'c3b', date: '2026-12-05', montant: -319.78, libelle: 'ECH PRET CAP+IN 04700 588532 03', source: 'enablebanking' }]; BANQUE.opsTous = BANQUE.ops; BANQUE.comptes = [{ nom: 'C', solde: 2700 }];
+    const j0 = TODAY.getDate(), seuil0 = S.sci.seuilTreso, sb0 = SB; TODAY.setDate(5); SB = {}; S.sci.seuilTreso = 2500;
+    try { const T = tresorerie(); out.d = [T.mois[0].prets, T.mois[1].prets, T.sous ? T.sous.m : 'non'].join('|'); } finally { TODAY.setDate(j0); SB = sb0; S.sci.seuilTreso = seuil0; }
+    // e. un prêt vu dans la banque mais pas saisi reste dans la trésorerie (avant : oublié dès qu'un autre prêt était saisi)
+    S.depenses = ['2026-09-16', '2026-10-16', '2026-11-14'].map((d, k) => ({ id: 'i' + k, date: d, montant: 1540.72, categorie: "Intérêts d'emprunt", bienId: '', libelle: 'ECH PRET INT 04700 588532 01' }));
+    SB = {}; try { const T = tresorerie(); out.e = [T.pretsMoyen, T.mois[1].prets].join('|'); } finally { SB = sb0; }
+    BANQUE = B0; CACHE_HISTO = null; const [d0, p0, l0, i0] = JSON.parse(sauve); S.depenses = d0; S.prets = p0; S.sci.pretLots = l0; S.immos = i0;
+    return out;
+  });
+  ok(`taux tapé seul : "Dont 2,43 € d'assurance (17 ans) ?" (${r.a}) ; avec 0 : rien (${r.a0}) ; avec 2,43 : ${r.a1} mois ; échéance qui tombe rond : rien (${r.aRond})`, r.a === '2.43|204' && r.a0 === null && r.a1 === 204 && r.aRond === null);
+  ok(`lots gardés : 13 mois (11 récents + plus de 10), le lot sans morceau retiré, les vieux au-delà de 10 retirés (${r.b})`, r.b === 'l0,l1,l2,l4,l5,l6,l7,l8,l9,l10,l11');
+  ok(`même échéance en double (banque + Pennylane) : les deux couvertes par le tableau, pas d'intérêts en plus (${r.c})`, r.c === 'xE1,xP1');
+  ok(`trésorerie le 05/12 : prêt 03 déjà prélevé pas recompté (décembre ${r.d.split('|')[0]} €, janvier ${r.d.split('|')[1]} €, alerte : ${r.d.split('|')[2]})`, r.d === '0|319.78|non');
+  ok(`prêt 01 pas saisi : sa moyenne reste dans la trésorerie (${r.e})`, /^1540\.72\|1860\.5\d?$/.test(r.e));
 
   ok(`aucune erreur (${errs.join(' | ')})`, !errs.length);
   await b.close();

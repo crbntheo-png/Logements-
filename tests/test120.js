@@ -126,6 +126,25 @@ const OUT = __dirname + '/shots120'; fs.mkdirSync(OUT, { recursive: true });
   // Annuler "Tout fusionner"
   ok('Annuler après "Tout fusionner" : tout revient', await (async () => { await p.locator('#toast .toast-undo').click(); await p.waitForTimeout(300); return p.evaluate(() => doublonsDepenses().length === 4 && S.depenses.filter(d => d.banqueTx).length === 12); })());
 
+  // ---------- 2b. Corrections du 23/12 : texte de la carte, ligne d'amortissement reportée, mois clôturé ----------
+  r = await p.evaluate(() => {
+    view.comptaOnglet = 'depenses'; location.hash = 'compta'; render(); const carte = (document.getElementById('doublons-dep') || {}).innerText || '';
+    const tache = (taches().find(t => /comptées? 2 fois/.test(t.t)) || {}).d || '';
+    const x = doublonsDepenses().find(y => y.garde.deps.length === 1), idR = x.autre.deps[0].id, idG = x.garde.deps[0].id;
+    S.immos = [{ id: 'im1', depId: idR, bienId: '', nature: 'travaux', libelle: 'Travaux', valeur: 100, date: x.garde.date, duree: 10 }];
+    fusionnerDep(x.cle); const im = S.immos[0].depId === idG && !S.depenses.some(d => d.id === idR);
+    // mois clôturé : rien de fusionné, et le message ne dit pas "fusionné"
+    S.sci.cloture = '2026-10'; save(); const n0 = doublonsDepenses().length, ferme = doublonsDepenses().find(y => y.garde.date <= '2026-10-31');
+    let t1 = ''; if (ferme) { fusionnerDep(ferme.cle); t1 = document.getElementById('toast').innerText; }
+    const n1 = doublonsDepenses().length; fusionnerTousDep(); const t2 = document.getElementById('toast').innerText, n2 = doublonsDepenses().length;
+    S.sci.cloture = ''; save();
+    return { carte: /ta banque et Pennylane montrent/.test(carte), tache, im, ferme: !!ferme, t1, n0, n1, t2, n2 };
+  });
+  ok(`carte et tâche nomment les vraies sources ("${r.tache}")`, r.carte && /^Ta banque et Pennylane montrent/.test(r.tache));
+  ok('ligne d\'amortissement de la dépense retirée reportée sur la dépense gardée', r.im);
+  ok(`mois clôturé : rien de fusionné, message "${r.t1.replace(/\n/g, ' ')}" (${r.n0} → ${r.n1})`, r.ferme && r.n1 === r.n0 && /pas fusionné/.test(r.t1) && !/✓/.test(r.t1));
+  ok(`"Tout fusionner" laisse le mois clôturé : "${r.t2.replace(/\n/g, ' ')}" (reste ${r.n2})`, r.n2 === 1 && /1 dans un mois clôturé, pas touché/.test(r.t2));
+
   // ---------- 3. Pas de banque chargée (sources inconnues) : rien n'est proposé ----------
   r = await p.evaluate(() => { BANQUE = { etat: 'vide', ops: [], comptes: [], lien: null }; return doublonsDepenses().length; });
   ok('sans la banque (sources inconnues) : rien proposé, on ne devine pas', r === 0);
