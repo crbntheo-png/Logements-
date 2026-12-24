@@ -10,6 +10,9 @@ Règle pour chaque session :
 5. Ne jamais mettre de clé dans Git : elles vont dans `.env` (ignoré par Git).
 
 ## À faire (priorités)
+- [ ] **Déployer les fonctions serveur `locataire` (action "coordonnees"), `notifier` et `ia` (boutons d'action)** : l'appli du 24/12 soir est en ligne, mais le déploiement de ces 3 fonctions a été bloqué (permission). Sans `locataire`, l'envoi des nouvelles coordonnées depuis l'espace locataire échoue ; sans `ia`, l'assistant répond sans boutons (repli prévu). Puis test99 + 2-3 vrais essais de l'assistant.
+- [ ] Petits restes de relecture : `lancerRevueReleve` coche le relevé avec `save()` (au lieu de `saveAuto()`) ; la relecture de `ecrireSupabase` peut encore retirer une fiche de l'écran (affichage seulement). Import : vérifier avec un vrai export Rentila ; tableaux "en largeur" non lus (IA proposée).
+- [ ] `supabase/sync_20261224.sql` (écriture conditionnelle côté serveur) : préparé, PAS appliqué, décision à prendre.
 - [ ] Surveiller `erreurs` jusqu'au 26/12 (verrouillage des exercices, ouverture plus rapide).
 
 - [ ] **CRL (Claude, avant mai 2027)** : contribution sur les revenus locatifs (CGI 234 nonies) due par les SCI à l'IS pour les locaux de plus de 15 ans (loyer > 1 830 €/an) : Agon et Beauchamps sans doute concernés ; taux et formulaire à vérifier, puis à coder.
@@ -86,6 +89,13 @@ Repères : Indy SCI IS 24 à 32 € HT/mois, SCI AI 229 €/an (349 € avec val
 Payant, seulement si les demandes d'intégration le justifient : Bridge/Powens (devis), Youtrust (104 €/mois), GoCardless (~2 €/loyer), Stripe (vente de l'appli). Fiches détaillées : Historique du 14/11, Partie 2 B.
 
 ## Historique
+
+### 24/12 soir : connexion + accessibilité, espace locataire v2, synchro sans perte, assistant à boutons, import Rentila/tableur (en ligne)
+- Lots fusionnés : connexion/a11y, espace locataire v2 + rendez-vous du relevé du mois (IBAN montré, case "Masquer"), synchro champ par champ (fusion3, conflits "Voir", test154), boutons d'action sous les réponses de l'assistant (test157), import guidé tableur / Rentila avec aperçu, doublons, annuler (test158).
+- Défaut réel corrigé (expert synchro) : une réponse serveur sans la ligne écrite retirait un bien/bail de l'écran (puis du serveur au save suivant). Maintenant seules les collections REFUSABLES (paiements, dépenses…) peuvent être "refusées" ; le reste reste en file.
+- Relecteur : bug du téléphone locataire (`telephone` au lieu de `tel`) corrigé partout ; titulaire de l'IBAN en nom propre ; annuler l'import garde les fiches où l'on a ajouté des choses. test155 : faux échec intermittent corrigé (case IBAN enregistrée).
+- Tests : test5, 153, 154 (27), 155 (35), 156, 157 (35), 158 (36), test30 (5 échecs anciens) ; avant_apres "Aucune différence" à 4 dates. Mis en ligne (deploy.sh), table erreurs vide. Nouveauté "import-rentila" ajoutée sans --annoncer.
+- PAS fait : déploiement de locataire / notifier / ia (bloqué, voir À faire). Pas d'essai réel à deux appareils ni avec un vrai export Rentila.
 
 ### 24/12/2026 (suite) : réglages serveur appliqués (accord de Théo)
 - supabase/signature_associe.sql appliqué (colonne jeton_hash) ; fonctions locataire (v10) et notifier (v29) déployées : signature du PV d'AG à distance active.
