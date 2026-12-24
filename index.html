@@ -277,6 +277,9 @@ details.rgl { scroll-margin-top: 76px; }
 .bilan-ia { display: grid; grid-template-columns: repeat(auto-fit, minmax(140px, 1fr)); gap: 8px; margin: 12px 0; }
 .bilan-ia div { background: var(--surface-2); border-radius: 12px; padding: 10px 12px; } .bilan-ia b { display: block; font-size: 1.5rem; } .bilan-ia span { font-size: .85rem; color: var(--muted); }
 .props-ia li { display: flex; gap: 10px; align-items: flex-start; } .chk-ia { display: flex; flex-direction: column; align-items: center; gap: 2px; font-size: .75rem; color: var(--muted); padding-top: 22px; }
+.imp-choix { display: flex; flex-wrap: wrap; gap: 8px; } .imp-choix button { flex: 1 1 160px; min-height: 48px; } .imp-etapes { margin: 0; padding-left: 22px; line-height: 1.7; }
+.imp-etape { border-top: 1px solid var(--line, #e4e7ec); padding-top: 8px; } .imp-etape-h { display: flex; align-items: center; gap: 8px; min-height: 44px; } .imp-etape-h input { width: 22px; height: 22px; } .imp-etape-h .pill { margin-left: auto; }
+.todo li.imp-dbl { flex-wrap: wrap; } .imp-dbl select { flex: 1 1 100%; min-height: 44px; }
 .chk-ia input { width: 22px; height: 22px; } .champs-ia { flex: 1; display: grid; grid-template-columns: repeat(auto-fit, minmax(min(150px, 100%), 1fr)); gap: 8px; min-width: 0; } .champs-ia > b, .champs-ia > small { grid-column: 1 / -1; }
 .gros-msg { border-radius: 14px; padding: 14px 16px; margin: 12px 0; border: 2px solid; color: var(--ink); }
 .gros-msg > b { display: block; font-size: 1.15rem; line-height: 1.3; font-weight: 800; }
@@ -3483,7 +3486,7 @@ const ACTIONS = [
   ["🧾", "Ajouter une dépense", "editDepense()"], ["👤", "Nouveau locataire", "editBail()"], ["🏠", "Nouveau bien", "editBien()"], ["⏰", "Nouveau rappel", "editRappel()"],
   ["🗑️", "Saisir une taxe foncière", "taxeFonciere()"], ["📊", "Export pour le comptable", `exportCSV(${TODAY.getFullYear()})`], ["📄", "Bilan de l'année", `docBilanOpen(${TODAY.getFullYear()})`],
   ["📅", "Tous les loyers du mois", "go('loyers')"], ["⚙️", "Réglages", "go('reglages')"], ["📁", "Documents du Drive", "go('docs')"],
-  ["📷", "Photo d'une facture", "photoFacture()"], ["📎", "Retrouver mes factures", `assistantFactures(${TODAY.getFullYear()})`], ["📦", "Pack pour le comptable (factures + FEC)", `packComptable(${TODAY.getFullYear()})`], ["📊", "Importer mes logements depuis Excel", "importTableur()"], ["🧾", "Régulariser les charges", `regulTous(${TODAY.getFullYear() - 1})`], ["🧮", "Fichier FEC pour le comptable", `exportFEC(${TODAY.getFullYear()})`],
+  ["📷", "Photo d'une facture", "photoFacture()"], ["📎", "Retrouver mes factures", `assistantFactures(${TODAY.getFullYear()})`], ["📦", "Pack pour le comptable (factures + FEC)", `packComptable(${TODAY.getFullYear()})`], ["📊", "Importer mes données (Excel, Rentila…)", "importTableur()"], ["🧾", "Régulariser les charges", `regulTous(${TODAY.getFullYear() - 1})`], ["🧮", "Fichier FEC pour le comptable", `exportFEC(${TODAY.getFullYear()})`],
   ["📆", "Mes dates dans mon agenda", "abonnerAgenda()"], ["📈", "Chercher le dernier indice IRL", "majIrlInsee(true)"], ["📖", "Petit lexique (c'est quoi ?)", "ouvrirLexique()"], ["🔔", "Notifications", "reglage('notif')"], ["⚖️", "Mentions légales et confidentialité", "go('legal')"]
 ];
 function majRecherche() {
@@ -3531,7 +3534,7 @@ function ajoutRapide(quoi) {
   const items = bid && bail(bid) ? [["💶", "Il a versé une somme", `verserSomme('${bid}')`], ["📄", "Un document", `ajouterDocument('${bail(bid).bienId}','${bid}')`], ["✍️", "Un avenant au bail", `avenant('${bid}')`], ["📋", "Un état des lieux", `nouvelEdl('${bid}','${edlsDuBail(bid).some(e => e.type === "entree") || bail(bid).edlEntree || (S.fichiers || []).some(f => f.bailId === bid && f.cat === "État des lieux") ? "sortie" : "entree"}')`], ["⏰", "Un rappel", "editRappel()"], ["🧾", "Une dépense", "editDepense()"]]
     : bi && bien(bi) ? [["🛠", "Des travaux", `editTravaux('${bi}')`], ["📄", "Un document", `ajouterDocument('${bi}')`], ["🙋", "Un candidat", `editCandidat('${bi}')`], ["✍️", "L'annonce", `annonce('${bi}')`], ["👤", "Un locataire", `editBail(null,'${bi}')`], ["🧾", "Une dépense", "editDepense()"]]
     : h === "compta" ? [["📷", "Photo d'une facture", "photoFacture()"], ["📎", "Retrouver mes factures", `assistantFactures(${view.comptaAnnee || TODAY.getFullYear()})`], ["🧾", "Une dépense", "editDepense()"], ["🏦", "Le relevé bancaire", "importerReleve()"], ["🗑️", "Une taxe foncière", "taxeFonciere()"]]
-    : [["💶", "Un loyer est arrivé", "ajoutRapide('loyer')"], ["📷", "Photo d'une facture", "photoFacture()"], ["🧾", "Une dépense", "editDepense()"], ["🏦", "Le relevé bancaire", "importerReleve()"], ["👤", "Un locataire", "editBail()"], ["🏠", "Un bien", "editBien()"], ["📊", "Mes logements depuis Excel", "importTableur()"], ["⏰", "Un rappel", "editRappel()"]];
+    : [["💶", "Un loyer est arrivé", "ajoutRapide('loyer')"], ["📷", "Photo d'une facture", "photoFacture()"], ["🧾", "Une dépense", "editDepense()"], ["🏦", "Le relevé bancaire", "importerReleve()"], ["👤", "Un locataire", "editBail()"], ["🏠", "Un bien", "editBien()"], ["📊", "Mes données (Excel, Rentila…)", "importTableur()"], ["⏰", "Un rappel", "editRappel()"]];
   modal("Ajouter", `<div class="full grille-add">${items.map(([i, t, f]) => `<button type="button" onclick="${f}"><span>${i}</span>${t}</button>`).join("")}</div>`, () => true, { ok: "Fermer", lecture: true });
 }
 
@@ -4780,7 +4783,7 @@ function rangerPropositions(liste) {
   save(); render(); toast(`✓ ${liste.length} document${liste.length > 1 ? "s" : ""} rangé${liste.length > 1 ? "s" : ""}`);
 }
 function pageBiens() {
-  return `<div class="head"><div><h1>Biens</h1><p>${S.biens.length ? "Touche un logement pour tout voir : locataire, documents, ce qui manque." : "Tes logements, avec leurs papiers et leurs locataires."}</p></div><div class="row"><button class="primary" onclick="editBien()">+ Ajouter</button>${SB && estProprio() && !LECTURE ? `<button onclick="importerTableur()">📊 Depuis un tableur</button>` : ""}</div></div>
+  return `<div class="head"><div><h1>Biens</h1><p>${S.biens.length ? "Touche un logement pour tout voir : locataire, documents, ce qui manque." : "Tes logements, avec leurs papiers et leurs locataires."}</p></div><div class="row"><button class="primary" onclick="editBien()">+ Ajouter</button>${LECTURE ? "" : SB && estProprio() && !MCP ? `<button onclick="importerTableur()">📊 Depuis un tableur</button>` : `<button onclick="importTableur()">📊 Depuis un tableur</button>`}</div></div>
   ${(() => { const L = S.biens.length ? biensACompleterPapiers() : []; return L.length ? `<div class="card compl-cta"><span class="tx"><b>🤖 ${L.length > 1 ? `${L.length} fiches peuvent` : "1 fiche peut"} se remplir avec tes papiers</b><small>L'appli lit tes DPE, baux, attestations et avis de taxe déjà rangés, et te propose surface, DPE, e-mails… Tu valides avant.</small></span><button class="small primary" onclick="completerAvecPapiers()">Compléter</button></div>` : ""; })()}
   ${S.biens.length ? `<ul class="lr-list biens-l">${ordreBiens().map(bi => {
     if (bi.immeuble) { const L = lotsDe(bi.id), loues = L.filter(x => bailActifDuBien(x.id)).length, m = LECTURE ? 0 : aCompleterImmeuble(bi).L.length;
@@ -6647,7 +6650,7 @@ function pageReglages() {
     <div class="row" style="margin-bottom:8px"><button class="small primary" onclick="majIrlInsee(true)">🔄 Chercher le dernier indice sur le site de l'INSEE</button></div><p class="note">L'appli le fait aussi toute seule une fois par jour.</p><form class="row" onsubmit="event.preventDefault();ajouterIrl(this)"><input name="t" id="irl_t" aria-label="Trimestre" placeholder="T4 2026" style="max-width:120px" value="${qLabel(irlProchain().k)}"><input name="v" id="irl_v" type="number" inputmode="decimal" step="0.01" aria-label="Valeur de l'indice" placeholder="Valeur" style="max-width:120px" required><button>Ajouter l'indice</button></form>
 `),
     rubrique("sauv", "💾", "Sauvegarde et import", `Copie de sécurité · dernière : ${S.lastExport ? fds(S.lastExport.slice(0, 10)) : "jamais"}`, `
-    <div class="row" style="margin-bottom:8px"><button onclick="importTableur()">📊 Importer mes logements depuis Excel</button></div>
+    <div class="row" style="margin-bottom:8px"><button onclick="importTableur()">📊 Importer mes données (Excel, Rentila…)</button></div>
     ${SB ? `<p class="note">Tes données sont enregistrées en ligne et protégées. Tu peux aussi télécharger une copie de sécurité.</p>` : MODE === "partage" ? `<p class="note"><b>Les données sont enregistrées en ligne.</b> Pour que d'autres personnes voient et modifient la même chose : bouton <b>Partager</b> en haut de cette page, puis invite-les avec leur e-mail en tant qu'<b>Éditeur</b>. Chacun envoie les quittances depuis son propre Gmail.</p>` : `<p class="note">Les données sont enregistrées dans ce navigateur, sur cet appareil. Pour ne rien perdre : télécharge une sauvegarde régulièrement et rouvre-la sur un autre appareil avec "Ouvrir une sauvegarde".</p>`}
     <div class="row"><button class="primary" onclick="exportJSON()">Télécharger une sauvegarde</button><button onclick="document.getElementById('importFile').click()">Ouvrir une sauvegarde</button></div>
     <p class="note">Dernière sauvegarde téléchargée : ${S.lastExport ? fd(S.lastExport.slice(0, 10)) : "jamais"}</p>
@@ -13326,37 +13329,377 @@ async function photoFacture() {
   editDepense(null, pre);
 }
 
-/* --- Démarrer avec un tableur (Excel, Numbers, Google Sheets, CSV) --- */
+/* --- Import guidé : tableur maison, export Rentila ou d'une autre appli (sans IA, rien n'est créé avant "Tout importer") ---
+   Exports publics vus (pages d'aide officielles) : Rentila (Mon compte › Export du compte : un .xlsx ou .ods, une feuille par rubrique
+   cochée : Biens, Locataires, Locations, Finances…), ImmobilierLoyer (exports Excel des locataires, contrats, loyers, charges ; CSV
+   séparé par ";"), Smovin (export Excel). Les colonnes sont reconnues par leur nom (français, anglais, variantes) ; dates JJ/MM/AAAA,
+   AAAA-MM-JJ, "1er sept. 2025", dates Excel ; montants "1 234,56 €", "1,234.56", "(45,20)".
+   Étapes, dans cet ordre : 1 logements, 2 locataires (baux), 3 paiements, 4 dépenses. Déjà dans l'appli : fusionner (compléter
+   les cases vides) ou ignorer, jamais écraser. Rien n'est ajouté dans un mois clôturé ni dans un exercice figé. Baux en cours :
+   loyers suivis à partir de ce mois (suiviInitial → "Déjà payé ?"), l'historique importé ne crée aucune dette.
+   Tout passe par save() (geste de l'utilisateur) ; "Annuler l'import" retire exactement ce qui a été ajouté. */
 const COLS_IMPORT = [["bien", "Logement (nom court)"], ["adresse", "Adresse"], ["cp", "Code postal"], ["ville", "Ville"], ["type", "Type (Appartement, Maison…)"], ["surface", "Surface m²"], ["meuble", "Meublé (oui/non)"], ["nom", "Locataire (nom prénom)"], ["email", "E-mail"], ["tel", "Téléphone"], ["dateEntree", "Date d'entrée"], ["loyerHC", "Loyer hors charges"], ["charges", "Charges"], ["depot", "Dépôt de garantie"], ["jourPaiement", "Payé le (jour)"]];
-async function modeleTableur() { const X = await libXlsx(), ws = X.utils.aoa_to_sheet([COLS_IMPORT.map(c => c[1]), ["Appart Centre", "3 rue de la Paix", "75002", "Paris", "Appartement", 32, "non", "Camille Martin", "camille@exemple.fr", "06 12 34 56 78", "01/09/2024", 850, 50, 850, 5]]); ws["!cols"] = COLS_IMPORT.map(() => ({ wch: 20 })); const wb = X.utils.book_new(); X.utils.book_append_sheet(wb, ws, "Mes logements"); X.writeFile(wb, "Modele-gestion-locative.xlsx"); }
-const RE_COLS = [[/logement|bien/, "bien"], [/adresse/, "adresse"], [/postal|^cp$/, "cp"], [/ville|commune/, "ville"], [/^type/, "type"], [/surface|m2|m²/, "surface"], [/meubl/, "meuble"], [/locataire|^nom/, "nom"], [/mail/, "email"], [/tel|phone|portable/, "tel"], [/entree|arrivee|debut/, "dateEntree"], [/loyer/, "loyerHC"], [/charge/, "charges"], [/depot|caution|garantie/, "depot"], [/jour|paye le|echeance/, "jourPaiement"]];
-function colImport(h) { const k = sansAccent(h).trim(); if (!k) return null; const ex = COLS_IMPORT.find(([, l]) => sansAccent(l) === k); if (ex) return ex[0]; const r = RE_COLS.find(([re]) => re.test(k)); return r ? r[1] : null; }
+async function modeleTableur() {
+  const X = await libXlsx(), wb = X.utils.book_new(), feuille = (nom, L) => { const ws = X.utils.aoa_to_sheet(L); ws["!cols"] = L[0].map(() => ({ wch: 20 })); X.utils.book_append_sheet(wb, ws, nom); };
+  feuille("Mes logements", [COLS_IMPORT.map(c => c[1]), ["Appart Centre", "3 rue de la Paix", "75002", "Paris", "Appartement", 32, "non", "Camille Martin", "camille@exemple.fr", "06 12 34 56 78", "01/09/2024", 850, 50, 850, 5]]);
+  feuille("Paiements", [["Date", "Locataire", "Mois du loyer", "Montant"], ["03/10/2026", "Camille Martin", "10/2026", "900,00"]]);
+  feuille("Dépenses", [["Date", "Logement", "Catégorie", "Détail", "Montant"], ["15/10/2026", "Appart Centre", "Taxe foncière", "Taxe foncière 2026", "1 020,00"]]);
+  X.writeFile(wb, "Modele-gestion-locative.xlsx");
+}
+const hImp = h => sansAccent(h instanceof Date ? "" : String(h ?? "")).replace(/[^a-z0-9²]+/g, " ").trim();
+/* Nom de colonne → champ. Ordre = priorité (le 1er qui va gagne) ; chaque champ n'est pris qu'une fois par feuille. */
+const IMP_REGLES = [
+  ["email", /mail/], ["tel", /\b(tel|telephone|phone|portable|mobile|gsm)\b/],
+  ["prenom", h => /\b(prenom|first ?name)\b/.test(h) && !/\bnom\b/.test(h.replace(/prenom/g, ""))],
+  ["cp", /\b(code postal|postal|cp|zip|postcode)\b/], ["ville", /\b(ville|commune|city|localite)\b/],
+  ["surface", /\b(surface|superficie|area)\b|m2|m²/], ["meuble", /\bmeubl|furnished/],
+  ["typeBail", /\b(type de bail|type de location|type de contrat|lease type)\b/],
+  ["jourPaiement", /\b(jour|due day)\b/],
+  ["dateSortie", /\b(sortie|depart|fin du bail|date de fin|fin|end|move out)\b/],
+  ["dateEntree", /\b(entree|arrivee|debut|prise d effet|start|move in)\b/],
+  ["nom", /\b(locataires?|tenants?|occupants?)\b/],
+  ["depot", /\b(depot|caution|garantie|deposit)\b/],
+  ["mois", /^(periode|mois|month|period|terme|echeance)\b/],
+  ["loyerCC", /charges comprises|\bcc\b|loyer total|total mensuel/],
+  ["loyerHC", /\b(loyer|loyers|rent|hors charges|hc)\b/],
+  ["charges", /\b(charges?|provisions?)\b/],
+  ["statut", /\b(statut|status|etat|situation)\b/],
+  ["lien", /\b(contrat|location|bail|lease)\b/],
+  ["credit", /\b(credit|recettes?|revenus?|encaissements?|income)\b/],
+  ["debit", /\b(debit|depenses?|decaissements?|expenses?)\b/],
+  ["date", /\b(date|paye le|encaisse le|paid on)\b/],
+  ["montant", /\b(montant|amount|somme|total|valeur|prix|ttc|regle|recu|paid)\b/],
+  ["mode", /\b(mode|moyen|methode|method)\b/],
+  ["type", /\b(categorie|category|type|nature|poste|rubrique)\b/],
+  ["libelle", /\b(libelle|description|detail|objet|label|memo|commentaires?|intitule|fournisseur|tiers|notes?)\b/],
+  ["bien", /\b(logement|bien|lot|propriete|property|unit|appartement|appart|immeuble|reference|identifiant|designation)\b/],
+  ["nom", /^(nom|name|nom complet|full name|de|payeur|payer|client)$|\bnom\b/],
+  ["adresse", /\b(adresse|address|rue|street)\b/]
+];
+function champImport(h) {
+  const k = hImp(h); if (!k) return null;
+  const ex = COLS_IMPORT.find(([, l]) => hImp(l) === k); if (ex) return ex[0];
+  const r = IMP_REGLES.find(([, re]) => typeof re === "function" ? re(k) : re.test(k)); return r ? r[0] : null;
+}
+const colImport = champImport; // ancien nom
+/* Montants : 1234.5 · "1 234,56 €" · "1.234,56" · "1,234.56" · "-45,20" · "(45,20)" */
+function montantImp(v) {
+  if (typeof v === "number") return isFinite(v) ? v : NaN;
+  let s = String(v ?? "").trim(); if (!s) return NaN;
+  const neg = /^\(.*\)$/.test(s) || /^[-−]|[-−]\s*$/.test(s);
+  s = s.replace(/€|eur(os?)?\b|\bttc\b|\bht\b|\$|£/gi, "").replace(/[\s\u00a0\u202f'’+()\-−]/g, "");
+  if (!/^\d[\d.,]*$/.test(s)) return NaN;
+  const i = Math.max(s.lastIndexOf(","), s.lastIndexOf("."));
+  let x;
+  if (i < 0) x = +s;
+  else { const dec = s.slice(i + 1), autre = s[i] === "," ? "." : ",";
+    if (dec.length === 3 && !s.includes(autre) && (s[i] === "." || s.split(",").length > 2)) x = +s.replace(/[.,]/g, ""); // 1.234 ou 1,234,567 : des milliers
+    else x = +(s.slice(0, i).replace(/[.,]/g, "") + "." + dec); }
+  return isFinite(x) ? (neg ? -x : x) : NaN;
+}
+const MOIS_EN = ["jan", "feb", "mar", "apr", "may", "jun", "jul", "aug", "sep", "oct", "nov", "dec"];
+const moisMot = w => { const t = sansAccent(w).replace(/\./g, ""); if (t.length < 3) return -1; if (t === "jui") return -1;
+  let k = MOIS_FR.findIndex(m => m.startsWith(t) || (t.length > 3 && t.startsWith(m.slice(0, 4)))); if (k < 0) k = MOIS_EN.findIndex(m => t.startsWith(m)); return k; };
+const jourValideImp = (y, m, d) => { const x = new Date(y, m - 1, d); return y > 1950 && y < 2100 && x.getMonth() === m - 1 && x.getDate() === d; };
+const isoYMD = (y, m, d) => `${y}-${String(m).padStart(2, "0")}-${String(d).padStart(2, "0")}`;
+/* Dates : Date Excel, n° de série Excel, JJ/MM/AAAA (ou MM/JJ/AAAA si le 2e nombre dépasse 12), AAAA-MM-JJ, "1er septembre 2025" */
+function dateImp(v) {
+  if (v instanceof Date) { if (isNaN(v)) return ""; const d = new Date(v.getTime() + 12 * 3600e3); return iso(d); }
+  if (typeof v === "number") { if (v > 20000 && v < 80000) { const d = new Date(Math.round((v - 25569) * 864e5)); return isoYMD(d.getUTCFullYear(), d.getUTCMonth() + 1, d.getUTCDate()); } return ""; }
+  const s = String(v ?? "").trim(); if (!s) return "";
+  let m = /^(\d{4})[-\/.](\d{1,2})[-\/.](\d{1,2})/.exec(s); if (m && jourValideImp(+m[1], +m[2], +m[3])) return isoYMD(+m[1], +m[2], +m[3]);
+  m = /(\d{1,2})[\/.\-](\d{1,2})[\/.\-](\d{2,4})\b/.exec(s);
+  if (m) { let a = +m[1], b = +m[2], y = +m[3]; if (y < 100) y += y > 70 ? 1900 : 2000; if (b > 12 && a <= 12) [a, b] = [b, a]; return jourValideImp(y, b, a) ? isoYMD(y, b, a) : ""; }
+  m = /(\d{1,2})(?:er)?\s+([a-zéûèA-ZÉÛ.]+)\s+(\d{4})/.exec(s); if (m) { const k = moisMot(m[2]); if (k >= 0 && jourValideImp(+m[3], k + 1, +m[1])) return isoYMD(+m[3], k + 1, +m[1]); }
+  return "";
+}
+/* Mois (période d'un loyer) : "septembre 2025", "sept. 2025", "09/2025", "2025-09", "01/09/2025 - 30/09/2025" */
+function moisImp(v) {
+  if (v instanceof Date || typeof v === "number") return dateImp(v).slice(0, 7);
+  const s = String(v ?? "").trim(); if (!s) return "";
+  const d = dateImp(s); if (d) return d.slice(0, 7);
+  let m = /^(\d{4})[-\/.](\d{1,2})$/.exec(s); if (m && +m[2] >= 1 && +m[2] <= 12) return `${m[1]}-${m[2].padStart(2, "0")}`;
+  m = /^(\d{1,2})[-\/.](\d{4})$/.exec(s); if (m && +m[1] >= 1 && +m[1] <= 12) return `${m[2]}-${m[1].padStart(2, "0")}`;
+  m = /([a-zéûèA-ZÉÛ.]{3,})\.?\s*(\d{4})/.exec(s); if (m) { const k = moisMot(m[1]); if (k >= 0) return `${m[2]}-${String(k + 1).padStart(2, "0")}`; }
+  return "";
+}
+/* Lecture d'un CSV (séparateur ; , ou tabulation deviné, guillemets) */
+function lireCSV(t) {
+  t = String(t).replace(/^\uFEFF/, "");
+  const echant = t.split(/\r?\n/).filter(l => l.trim()).slice(0, 8), compte = c => echant.reduce((s, l) => s + l.replace(/"[^"]*"/g, "").split(c).length - 1, 0);
+  const sep = [";", "\t", ","].map(c => [c, compte(c)]).sort((a, b) => b[1] - a[1])[0][0];
+  const rows = []; let row = [], cell = "", q = false;
+  for (let i = 0; i < t.length; i++) { const c = t[i];
+    if (q) { if (c === '"') { if (t[i + 1] === '"') { cell += '"'; i++; } else q = false; } else cell += c; continue; }
+    if (c === '"') q = true; else if (c === sep) { row.push(cell); cell = ""; } else if (c === "\n" || c === "\r") { if (c === "\r" && t[i + 1] === "\n") i++; row.push(cell); rows.push(row); row = []; cell = ""; } else cell += c; }
+  if (cell || row.length) { row.push(cell); rows.push(row); }
+  return rows.map(r => r.map(x => x.trim()));
+}
+async function feuillesFichier(file) {
+  if (/\.(csv|tsv|txt)$/i.test(file.name || "") || /^text\//.test(file.type || "")) {
+    const buf = await file.arrayBuffer(); let t = new TextDecoder("utf-8").decode(buf); if (/\uFFFD/.test(t)) t = new TextDecoder("windows-1252").decode(buf); // vieux Excel français
+    return [{ nom: String(file.name || "Fichier").replace(/\.[^.]+$/, ""), rows: lireCSV(t) }];
+  }
+  const X = await libXlsx(), wb = X.read(await file.arrayBuffer(), { cellDates: true });
+  return wb.SheetNames.map(n => ({ nom: n, rows: X.utils.sheet_to_json(wb.Sheets[n], { header: 1, raw: true, defval: "" }) }));
+}
+/* Clés pour reconnaître le même logement / la même personne */
+const cleBien = s => sansAccent(s).replace(/[^a-z0-9]/g, "");
+const CIVIL_IMP = /^(m|mr|mme|mlle|melle|monsieur|madame|mademoiselle|mrs|ms|dr|et|and)$/;
+const nomPropre = s => String(s ?? "").replace(/^\s*(ancien(ne)?|ex)\s*[:\-]\s*/i, "").replace(/\s*\((ancien(ne)?|parti(e)?)\)\s*/i, " ").replace(/\s+/g, " ").trim();
+const clePers = s => sansAccent(nomPropre(s)).split(/[^a-z]+/).filter(w => w && !CIVIL_IMP.test(w)).sort().join(" ");
+function memePers(a, b) {
+  if (!a || !b) return false; if (a === b) return true;
+  const A = a.split(" "), B = b.split(" "), [p, g] = A.length <= B.length ? [A, B] : [B, A];
+  return p.some(w => w.length >= 3) && p.every(w => g.includes(w));
+}
+const typeImp = t => { const s = sansAccent(t); if (!s) return "Appartement"; if (/studio|\bt1\b|\bf1\b/.test(s)) return "Studio"; if (/maison|villa|pavillon/.test(s)) return "Maison"; if (/parking|garage|box|stationnement/.test(s)) return "Parking";
+  if (/local|commerc|bureau|boutique/.test(s)) return "Local commercial"; if (/appart|\b[tf][2-9]\b|duplex|logement/.test(s)) return "Appartement"; return TYPES_LOGEMENT.find(x => sansAccent(x) === s) || "Autre"; };
+const ouiImp = v => /^(oui|yes|vrai|true|x|1|o)$|meubl/.test(sansAccent(v).trim()) && !/non|vide|\bnu\b/.test(sansAccent(v));
+const CAT_IMPORT = [[/taxe fonci|\btf\b/, "Taxe foncière"], [/copro|syndic/, "Charges de copropriété"], [/loyers? impay|\bgli\b/, "Assurance loyers impayés"], [/assurance (de )?(pret|emprunt)|emprunteur/, "Assurance emprunteur"], [/assurance|pno\b/, "Assurance propriétaire (PNO)"],
+  [/interet/, "Intérêts d'emprunt"], [/capital/, "Remboursement capital emprunt"], [/echeance (de )?(pret|emprunt)|mensualite|\bpret\b|emprunt/, "Échéance de prêt (capital + intérêts, à ventiler)"], [/amelioration|renovation/, "Travaux d'amélioration"],
+  [/travaux|repar|entretien|plomb|electricien|serrur|peint|chauffag|chaudiere|depann|artisan/, "Travaux d'entretien / réparation"], [/frais bancaires?|banque|agios|commission/, "Frais bancaires"], [/honorair|comptab|notaire|avocat|expert|huissier|commissaire/, "Honoraires (comptable, notaire, avocat…)"],
+  [/diagnos|\bdpe\b/, "Diagnostics"], [/\beau\b|electricite|\bgaz\b|edf|engie|veolia|energie/, "Eau / électricité / gaz"], [/gestion|annonce|agence|frais de location/, "Frais de gestion / annonces"]];
+const catImport = t => { const s = sansAccent(t); const ex = CATS.find(c => sansAccent(c) === s.trim()); if (ex) return ex; const c = CAT_IMPORT.find(([re]) => re.test(s)); return c ? c[1] : "Autre"; };
+const RE_DEPENSE_IMP = /taxe|assurance|travaux|repar|entretien|copro|syndic|frais|honorair|interet|emprunt|pret|eau|electri|gaz|diagnos|depense|achat|facture|charges? (de )?(copro|proprio)|impot|fournisseur|banque|agence|plomb|remboursement capital/;
+const pasDeLigne = r => r.every(c => String(c ?? "").trim() === "");
+const estTotal = r => r.slice(0, 3).some(c => /^\s*(sous[- ]?)?total\b|^\s*solde\b|^\s*report\b/i.test(String(c ?? "")));
+/* Une feuille : ligne des titres (celle qui reconnaît le plus de colonnes dans les 20 premières), champs, et sorte de feuille */
+function analyseFeuille(f) {
+  let best = null;
+  f.rows.slice(0, 20).forEach((r, i) => { const vus = {}; r.forEach((h, j) => { const c = champImport(h); if (c && vus[c] === undefined) vus[c] = j; }); const n = Object.keys(vus).length; if (n >= 2 && (!best || n > best.n)) best = { i, vus, n }; });
+  if (!best) return { nom: f.nom, sorte: "", raison: "colonnes pas reconnues", rows: f.rows };
+  const F = best.vus, nf = sansAccent(f.nom), argent = F.montant !== undefined || F.credit !== undefined || F.debit !== undefined;
+  if (F.nom !== undefined && F.bien === undefined && F.prenom === undefined && F.loyerHC === undefined && F.email === undefined && /bien|logement|lot|propri|appart/.test(nf)) { F.bien = F.nom; delete F.nom; } // "Nom" dans la feuille des biens
+  if (F.date !== undefined && F.loyerHC !== undefined && !argent && F.dateEntree === undefined) { F.montant = F.loyerHC; delete F.loyerHC; } // "Date · Locataire · Loyer payé"
+  const pers = F.nom !== undefined || F.prenom !== undefined, argent2 = F.montant !== undefined || F.credit !== undefined || F.debit !== undefined;
+  let sorte = "";
+  if ((F.date !== undefined || F.mois !== undefined) && argent2 && F.dateEntree === undefined && F.loyerHC === undefined) sorte = "mouvements";
+  else if (pers && (F.loyerHC !== undefined || F.loyerCC !== undefined || F.dateEntree !== undefined)) sorte = "baux";
+  else if (pers && (F.email !== undefined || F.tel !== undefined)) sorte = "contacts";
+  else if (F.bien !== undefined || F.adresse !== undefined) sorte = "biens";
+  return sorte ? { nom: f.nom, sorte, F, debut: best.i, rows: f.rows } : { nom: f.nom, sorte: "", raison: "colonnes pas reconnues", rows: f.rows };
+}
+const NOMS_CHAMPS = { bien: "logement", adresse: "adresse", cp: "code postal", ville: "ville", type: "type", surface: "surface", meuble: "meublé", nom: "locataire", prenom: "prénom", email: "e-mail", tel: "téléphone", dateEntree: "entrée", dateSortie: "sortie", loyerHC: "loyer", loyerCC: "loyer charges comprises", charges: "charges", depot: "dépôt", jourPaiement: "jour de paiement", typeBail: "type de bail", statut: "statut", lien: "location", date: "date", mois: "mois", montant: "montant", credit: "recette", debit: "dépense", mode: "moyen", libelle: "détail" };
+let IMPORT = null, DERNIER_IMPORT = null;
+try { DERNIER_IMPORT = JSON.parse(localStorage.getItem(KEY + "-import") || "null"); } catch (e) {}
+const importAnnulable = () => DERNIER_IMPORT && (DERNIER_IMPORT.espace || "") === (ESPACE || "") && DERNIER_IMPORT.le >= iso(addDays(TODAY, -30)) ? DERNIER_IMPORT : null; // 30 jours
+/* Lit le fichier et prépare tout (rien n'est créé ici) */
+function preparerImport(feuilles, nomFichier) {
+  const R = { fichier: nomFichier || "", biens: [], baux: [], pai: [], dep: [], ign: [], avert: [], feuilles: [] };
+  const ign = (src, raison) => R.ign.push({ src, raison }), nomsF = feuilles.map(f => sansAccent(f.nom));
+  R.source = ["bien", "locataire", "location", "finance"].filter(k => nomsF.some(n => n.startsWith(k))).length >= 2 ? "Rentila" : "";
+  const A = feuilles.map(analyseFeuille); R.feuilles = A.map(a => ({ nom: a.nom, sorte: a.sorte, raison: a.raison, cols: a.F ? Object.keys(a.F).map(k => NOMS_CHAMPS[k] || k) : [] }));
+  const val = (a, r, k) => a.F[k] === undefined ? "" : r[a.F[k]], txt = (a, r, k) => { const v = val(a, r, k); return v instanceof Date ? dateImp(v) : String(v ?? "").trim(); };
+  const lignes = a => a.rows.slice(a.debut + 1).map((r, i) => ({ r, src: `${a.nom}, ligne ${a.debut + i + 2}` })).filter(x => !pasDeLigne(x.r));
+  // logements
+  const ajoutBien = (b, src) => { const k = cleBien(b.nom), ka = cleBien(b.adresse); const sansNom = o => cleBien(o.nom) === cleBien(o.adresse); // même adresse : seulement si pas de nom à part (un immeuble a plusieurs lots)
+    let x = R.biens.find(y => (k && cleBien(y.nom) === k) || (ka.length > 6 && cleBien(y.adresse) === ka && (sansNom(b) || sansNom(y))));
+    if (!x) { x = { ...b, src }; R.biens.push(x); return x; } Object.keys(b).forEach(c => { if ((x[c] === "" || x[c] === undefined) && b[c] !== "" && b[c] !== undefined) x[c] = b[c]; }); return x; };
+  const bienDe = (a, r) => { let adr = txt(a, r, "adresse"), cp = txt(a, r, "cp"), ville = txt(a, r, "ville"); const m = !cp && /^(.*?)[,\s]+(\d{5})\s+(.+)$/.exec(adr); if (m) [adr, cp, ville] = [m[1], m[2], m[3]];
+    const hc = montantImp(val(a, r, "loyerHC")), surf = montantImp(val(a, r, "surface"));
+    return { nom: txt(a, r, "bien") || adr, adresse: adr, cp, ville, type: typeImp(txt(a, r, "type")), surface: surf > 0 ? surf : "", meuble: ouiImp(txt(a, r, "meuble")) || /meubl/i.test(txt(a, r, "typeBail")) ? "meuble" : "vide", loyerRef: hc > 0 ? hc : "" }; };
+  A.filter(a => a.sorte === "biens").forEach(a => lignes(a).forEach(({ r, src }) => { if (estTotal(r)) return; const b = bienDe(a, r); if (!b.nom) { ign(src, "pas de nom ni d'adresse de logement"); return; } ajoutBien(b, src); }));
+  // locataires (baux)
+  const contacts = [];
+  A.filter(a => a.sorte === "contacts").forEach(a => lignes(a).forEach(({ r }) => { const nom = nomPropre([txt(a, r, "prenom"), txt(a, r, "nom")].filter(Boolean).join(" ")); if (nom) contacts.push({ cle: clePers(nom), email: txt(a, r, "email"), tel: txt(a, r, "tel") }); }));
+  A.filter(a => a.sorte === "baux").forEach(a => lignes(a).forEach(({ r, src }) => {
+    if (estTotal(r)) return;
+    const brut = [txt(a, r, "prenom"), txt(a, r, "nom")].filter(Boolean).join(" "), nom = nomPropre(brut), statut = sansAccent(txt(a, r, "statut"));
+    const b = bienDe(a, r), sortie = dateImp(val(a, r, "dateSortie"));
+    if (!nom || /^(vide|vacant|libre|a louer|-|néant|neant)$/i.test(sansAccent(nom))) { if (b.nom) ajoutBien(b, src); return; }
+    const ancien = /parti|ancien|sorti|termine|clos|archiv|resili|fini|ex locataire/.test(statut) || /^\s*(ancien(ne)?|ex)\s*[:\-]|\((ancien|parti)/i.test(brut) || (sortie && sortie < iso(TODAY));
+    if (ancien && !sortie) { if (b.nom) ajoutBien(b, src); ign(src, "ancien locataire sans date de départ"); return; }
+    let hc = montantImp(val(a, r, "loyerHC")), ch = montantImp(val(a, r, "charges")); const cc = montantImp(val(a, r, "loyerCC"));
+    if (!(hc > 0) && cc > 0) hc = r2(cc - (ch > 0 ? ch : 0));
+    if (!(hc > 0)) { if (b.nom) ajoutBien(b, src); ign(src, "loyer manquant ou illisible"); return; }
+    const bi = b.nom ? ajoutBien(b, src) : null, jv = val(a, r, "jourPaiement"), jd = dateImp(jv), j = jd ? +jd.slice(8) : Math.round(montantImp(jv));
+    const dep = montantImp(val(a, r, "depot")), tb = sansAccent(txt(a, r, "typeBail"));
+    const l = { nom, cle: clePers(nom), email: txt(a, r, "email"), tel: txt(a, r, "tel"), bienRef: bi ? bi.nom : "", dateEntree: dateImp(val(a, r, "dateEntree")), dateSortie: sortie, loyerHC: r2(hc), charges: ch > 0 ? r2(ch) : 0, depot: dep > 0 ? r2(dep) : "", jourPaiement: j >= 1 && j <= 31 ? j : 5, typeBail: /meubl/.test(tb) ? "meuble" : /vide|nu\b/.test(tb) ? "vide" : "", src };
+    const dbl = R.baux.find(x => memePers(x.cle, l.cle) && (!x.bienRef || !l.bienRef || cleBien(x.bienRef) === cleBien(l.bienRef)) && (x.dateEntree || "") === (l.dateEntree || x.dateEntree || ""));
+    if (dbl) { Object.keys(l).forEach(c => { if ((dbl[c] === "" || dbl[c] === undefined) && l[c] !== "") dbl[c] = l[c]; }); return; }
+    R.baux.push(l);
+  }));
+  R.baux.forEach(l => { const c = contacts.find(x => memePers(x.cle, l.cle)); if (c) { if (!l.email) l.email = c.email; if (!l.tel) l.tel = c.tel; } });
+  // paiements et dépenses
+  A.filter(a => a.sorte === "mouvements").forEach(a => { const nf = sansAccent(a.nom), defaut = /depense|charge|frais|facture|achat|expense|sortie/.test(nf) ? "dep" : /loyer|paiement|encaiss|recette|quittance|rent|payment|income/.test(nf) ? "pai" : "";
+    lignes(a).forEach(({ r, src }) => {
+      if (estTotal(r)) return;
+      let mt = montantImp(val(a, r, "montant")); const cr = montantImp(val(a, r, "credit")), db = montantImp(val(a, r, "debit"));
+      let sens = "";
+      if (cr > 0) { mt = cr; sens = "pai"; } else if (db > 0 || db < 0) { mt = Math.abs(db); sens = "dep"; } else if (mt < 0) { mt = -mt; sens = "dep"; }
+      const cat = txt(a, r, "type"), lib = txt(a, r, "libelle"), tout = sansAccent(cat + " " + lib), nom = nomPropre(txt(a, r, "nom") || txt(a, r, "lien"));
+      if (!(mt > 0)) { ign(src, "montant vide ou illisible"); return; }
+      if (/depot|caution|garantie/.test(sansAccent(cat))) { ign(src, "dépôt de garantie : noté sur le bail, pas un loyer"); return; }
+      if (!sens) sens = /loyer|rent|quittance|echeance|paiement locataire|\bapl\b|\bcaf\b/.test(tout) ? "pai" : RE_DEPENSE_IMP.test(tout) ? "dep" : defaut || (nom ? "pai" : "");
+      if (!sens) { ign(src, "je ne sais pas si c'est un loyer ou une dépense"); return; }
+      const date = dateImp(val(a, r, "date")), mois = moisImp(val(a, r, "mois"));
+      if (!date && !mois) { ign(src, "date illisible"); return; }
+      const o = { date: date || mois + "-01", mois: mois || date.slice(0, 7), montant: r2(mt), bienRef: txt(a, r, "bien"), src };
+      if (sens === "pai") R.pai.push({ ...o, nom, cle: clePers(nom), mode: /cheque/.test(sansAccent(txt(a, r, "mode"))) ? "cheque" : /espece/.test(sansAccent(txt(a, r, "mode"))) ? "especes" : /caf|apl/.test(tout) ? "caf" : "virement" });
+      else R.dep.push({ ...o, categorie: catImport(cat + " " + lib), libelle: (lib || cat).slice(0, 80) });
+    }); });
+  A.filter(a => !a.sorte && a.rows.some(r => !pasDeLigne(r))).forEach(a => R.avert.push(`Feuille "${a.nom}" : colonnes pas reconnues, rien n'est pris.`));
+  return R;
+}
+/* Ce que ça donnera dans l'appli (doublons, liens, périodes clôturées), selon les choix de l'aperçu */
+function planImport(R, choix = {}) {
+  const P = { biens: [], baux: [], pai: [], dep: [], ign: R.ign.slice(), avert: R.avert.slice() }, ign = (src, raison) => P.ign.push({ src, raison });
+  const etape = n => choix["e" + n] !== false, clos = d => moisClos(d) || (estIS() && exoFige(+String(d).slice(0, 4)));
+  const sansNom = o => cleBien(o.nom) === cleBien(o.adresse), parAdresse = (ref, L) => { const k = cleBien(ref); if (k.length <= 6) return null; const t = L.filter(x => cleBien(x.adresse) === k || cleBien(String(x.adresse || "") + (x.cp || "")) === k); return t.length === 1 ? t[0] : null; };
+  const bienExistant = b => { const k = cleBien(b.nom); return (k && S.biens.find(x => cleBien(x.nom) === k)) || (sansNom(b) ? parAdresse(b.adresse, S.biens) || parAdresse(b.adresse + b.cp, S.biens) : null) || null; };
+  R.biens.forEach((b, i) => { const ex = bienExistant(b); P.biens.push({ b, i, ex, choix: ex ? (choix["db" + i] || "fusion") : etape(1) ? "creer" : "non" }); });
+  const trouveBien = ref => { const k = cleBien(ref); if (!k) return null;
+    const pb = P.biens.find(x => cleBien(x.b.nom) === k); if (pb) return pb; const ex = S.biens.find(x => cleBien(x.nom) === k); if (ex) return { ex, choix: "fusion" };
+    const pa = P.biens.filter(x => cleBien(x.b.adresse) === k && k.length > 6); if (pa.length === 1) return pa[0]; const ea = parAdresse(ref, S.biens); return ea ? { ex: ea, choix: "fusion" } : null; };
+  const seulBien = () => { const L = P.biens.length ? P.biens : S.biens.length === 1 ? [{ ex: S.biens[0], choix: "fusion" }] : []; return L.length === 1 ? L[0] : null; };
+  R.baux.forEach((l, i) => {
+    const pb = l.bienRef ? trouveBien(l.bienRef) : seulBien();
+    if (!pb) { ign(l.src, "logement pas indiqué"); return; }
+    if (pb.choix === "non") { ign(l.src, "logement pas importé (étape 1 décochée)"); return; }
+    const ex = S.baux.find(x => (memePers(clePers(x.nom), l.cle) || (l.email && x.email && l.email.toLowerCase() === String(x.email).toLowerCase())) && (!pb.ex || x.bienId === pb.ex.id));
+    P.baux.push({ l, i, pb, ex, choix: ex ? (choix["dl" + i] || "fusion") : etape(2) ? "creer" : "non" });
+  });
+  const vus = new Set();
+  const bailDe = p => { const L = P.baux.filter(x => x.choix !== "non" && memePers(clePers(x.l.nom), p.cle)), actif = x => { const de = x.l.dateEntree || "", so = x.l.dateSortie || ""; return (!de || de.slice(0, 7) <= p.mois) && (!so || so.slice(0, 7) >= p.mois); };
+    if (p.cle) { const a = L.filter(actif); if (a.length) return a[0]; if (L.length) return L[0];
+      const e = S.baux.filter(x => memePers(clePers(x.nom), p.cle)); if (e.length) return { ex: e.find(x => (!x.dateSortie || x.dateSortie.slice(0, 7) >= p.mois)) || e[0], choix: "fusion", existant: true }; }
+    if (p.bienRef) { const pb = trouveBien(p.bienRef); if (pb) { const a = P.baux.filter(x => x.choix !== "non" && x.pb === pb && actif(x)); if (a.length === 1) return a[0];
+      const e = pb.ex ? S.baux.filter(x => x.bienId === pb.ex.id && P0(x.dateEntree) <= p.mois && (!x.dateSortie || x.dateSortie.slice(0, 7) >= p.mois)) : []; if (e.length === 1) return { ex: e[0], choix: "fusion", existant: true }; } }
+    return null; };
+  const P0 = d => String(d || "").slice(0, 7);
+  R.pai.forEach(p => {
+    if (!etape(3)) return;
+    const pl = bailDe(p); if (!pl) { ign(p.src, p.nom ? `locataire "${p.nom}" pas trouvé` : "locataire pas indiqué"); return; }
+    if (pl.choix === "ignorer") { ign(p.src, "locataire déjà dans l'appli, laissé tel quel"); return; }
+    if (pl.choix === "non") { ign(p.src, "locataire pas importé (étape 2 décochée)"); return; }
+    if (clos(p.date)) { ign(p.src, `période clôturée (${fds(p.date)})`); return; }
+    const cle = [pl.i ?? pl.ex.id, p.mois, p.date, p.montant].join("|"); if (vus.has(cle)) { ign(p.src, "en double dans le fichier"); return; } vus.add(cle);
+    if (pl.ex && S.paiements.some(x => x.bailId === pl.ex.id && Math.abs(+x.montant - p.montant) < 0.01 && (x.mois === p.mois || x.date === p.date))) { ign(p.src, "déjà dans l'appli"); return; }
+    P.pai.push({ p, pl });
+  });
+  R.dep.forEach(d => {
+    if (!etape(4)) return;
+    const pb = d.bienRef ? trouveBien(d.bienRef) : null; if (d.bienRef && !pb) P.avert.push(`${d.src} : logement "${d.bienRef}" pas trouvé, dépense mise sur l'ensemble.`);
+    if (clos(d.date)) { ign(d.src, `période clôturée (${fds(d.date)})`); return; }
+    const cle = [d.date, d.montant, cleBien(d.libelle)].join("|"); if (vus.has(cle)) { ign(d.src, "en double dans le fichier"); return; } vus.add(cle);
+    if (S.depenses.some(x => x.date === d.date && Math.abs(+x.montant - d.montant) < 0.01 && (!pb || !pb.ex || !x.bienId || x.bienId === pb.ex.id))) { ign(d.src, "déjà dans l'appli"); return; }
+    P.dep.push({ d, pb: pb && pb.choix !== "non" ? pb : null });
+  });
+  return P;
+}
+const plurImp = (n, s, p) => `${n} ${n > 1 ? (p || s + "s") : s}`;
 function importTableur() {
-  modal("Démarrer avec un tableur", `<p class="full note">Tu as déjà tes logements dans Excel, Numbers ou Google Sheets ? Une ligne par logement (et son locataire s'il y en a un). L'appli crée tout d'un coup, tu vérifies avant.</p>
-    <div class="full row"><button type="button" onclick="modeleTableur()">⬇️ Télécharger le modèle</button><button type="button" class="primary" onclick="lireTableur()">📂 Choisir mon fichier</button></div><div class="full" id="impRes"></div>`, () => true, { ok: "Fermer", lecture: true });
+  if (LECTURE) { toast("👀 Tu es en lecture seule : tu ne peux rien importer."); return; }
+  const ia = SB && estProprio() && !MCP;
+  modal("📊 Viens avec tes données", `<div class="full">${grosMsg("ok", "Ton fichier Excel ou l'export de ton ancienne appli", "Tu vois tout avant : rien n'est créé sans ton accord.")}</div>
+    <div class="full imp-choix"><button type="button" class="primary" onclick="lireTableur()">📂 Choisir mon fichier</button><button type="button" onclick="importRentila()">📦 Je viens de Rentila</button><button type="button" onclick="modeleTableur()">⬇️ Le modèle Excel</button></div>
+    ${importAnnulable() ? `<div class="full"><button type="button" class="small" onclick="annulerImport()">↩️ Annuler l'import du ${fds(importAnnulable().le)}</button></div>` : ""}
+    <details class="full pli-mini"><summary>Pourquoi ? Quels fichiers ?</summary><p class="note small">Excel, LibreOffice, Google Sheets (téléchargé en .xlsx ou .csv) ou l'export d'une appli : <b>Rentila</b> (Mon compte › Export du compte › Export format Excel), <b>ImmobilierLoyer</b> (bouton Export de "Loyers et paiements" et de "Charges et frais"), <b>Smovin</b>, Qalimo, BailFacile… (cherche "Exporter"). L'appli reconnaît les colonnes toute seule : logements, locataires, paiements, dépenses. Ce qui est déjà là n'est jamais écrasé.</p></details>
+    <div class="full" id="impRes"></div>`, () => true, { ok: "Fermer", lecture: true });
+  IMPORT_IA = ia;
 }
-async function lireTableur() {
-  const file = await choisirFichier(".xlsx,.xls,.ods,.csv,.numbers"); if (!file) return;
-  const out = document.getElementById("impRes"); out.innerHTML = `<p class="note">Lecture…</p>`;
+let IMPORT_IA = false;
+function importRentila() {
+  modal("📦 Je viens de Rentila", `<div class="full">${grosMsg("ok", "1 minute dans Rentila, puis ton fichier ici")}</div>
+    <ol class="full imp-etapes"><li>Dans Rentila : <b>Mon compte › Export du compte</b></li><li>Coche <b>Tout sélectionner</b> (biens, locataires, locations, finances)</li><li>Menu "Export du compte" › <b>Export format Excel</b></li></ol>
+    <div class="full imp-choix"><button type="button" class="primary" onclick="lireTableur()">📂 Choisir le fichier exporté</button></div><div class="full" id="impRes"></div>`, () => true, { ok: "Fermer", lecture: true });
+}
+async function lireTableur(fichier) {
+  const file = fichier || await choisirFichier(".xlsx,.xls,.ods,.csv,.tsv,.txt,.numbers"); if (!file) return;
+  const out = document.getElementById("impRes"); if (out) out.innerHTML = `<p class="note">Lecture…</p>`;
   try {
-    const X = await libXlsx(), wb = X.read(await file.arrayBuffer(), { cellDates: true }), rows = X.utils.sheet_to_json(wb.Sheets[wb.SheetNames[0]], { header: 1, raw: true, defval: "" });
-    const hi = rows.findIndex(r => r.filter(x => colImport(x)).length >= 3); if (hi < 0) { out.innerHTML = `<p class="note">⚠️ Je ne reconnais pas les colonnes. Pars du modèle (bouton au-dessus).</p>`; return; }
-    const cols = rows[hi].map(colImport), L = rows.slice(hi + 1).map(r => { const o = {}; cols.forEach((c, i) => { if (c) o[c] = r[i]; }); return o; }).filter(o => o.bien || o.adresse || o.nom);
-    const dt = v => v instanceof Date ? iso(v) : typeof v === "number" ? iso(new Date(Math.round((v - 25569) * 864e5))) : dateTxt(String(v));
-    IMPORT = L.map(o => ({ bien: String(o.bien || o.adresse || "").trim(), adresse: String(o.adresse || "").trim(), cp: String(o.cp || "").trim(), ville: String(o.ville || "").trim(), type: String(o.type || "Appartement").trim(), surface: o.surface || "", meuble: /oui|yes|meubl|x/i.test(String(o.meuble)) ? "meuble" : "vide",
-      nom: String(o.nom || "").trim(), email: String(o.email || "").trim(), tel: String(o.tel || "").trim(), dateEntree: o.dateEntree ? dt(o.dateEntree) : "", loyerHC: nombreTxt(o.loyerHC) || "", charges: nombreTxt(o.charges) || 0, depot: nombreTxt(o.depot) || "", jourPaiement: +o.jourPaiement || 5 }));
-    const nb = new Set(IMPORT.map(x => x.bien)).size, nl = IMPORT.filter(x => x.nom).length;
-    out.innerHTML = `<p class="calc">Trouvé : <b>${nb} logement${nb > 1 ? "s" : ""}</b> et <b>${nl} locataire${nl > 1 ? "s" : ""}</b>.</p><ul class="todo plat">${IMPORT.slice(0, 30).map(x => `<li><span class="tx">${esc(x.bien)}${x.nom ? " · " + esc(x.nom) : ""}<small>${x.loyerHC ? eur(+x.loyerHC + +x.charges) + "/mois" : "vide"}${x.dateEntree ? " · depuis le " + fds(x.dateEntree) : ""}${x.nom && !x.dateEntree ? " · ⚠️ date d'entrée manquante" : ""}</small></span></li>`).join("")}</ul><div class="row" style="margin-top:10px"><button type="button" class="primary" onclick="validerImport()">Tout créer</button></div>`;
-  } catch (e) { out.innerHTML = `<p class="note">⚠️ Lecture impossible : ${esc(e.message)}</p>`; }
+    const R = preparerImport(await feuillesFichier(file), file.name);
+    if (!R.biens.length && !R.baux.length && !R.pai.length && !R.dep.length) {
+      const html = `${grosMsg("attention", "Je ne reconnais pas les colonnes", R.ign.length ? `${plurImp(R.ign.length, "ligne")} sans loyer ni date lisible.` : "Pars du modèle, ou demande à l'IA.")}<div class="row" style="margin-top:8px"><button type="button" class="primary" onclick="modeleTableur()">⬇️ Le modèle Excel</button>${IMPORT_IA || (SB && estProprio() && !MCP) ? `<button type="button" onclick="closeOverlay();lireTableurIA(IMPORT_FICHIER)">🤖 Faire lire par l'IA</button>` : ""}<button type="button" onclick="lireTableur()">📂 Un autre fichier</button></div>`;
+      IMPORT_FICHIER = file; if (out) out.innerHTML = html; else modal("📊 Import", `<div class="full">${html}</div>`, () => true, { ok: "Fermer", lecture: true }); return;
+    }
+    IMPORT = R; apercuImport();
+  } catch (e) { const m = `<p class="note">⚠️ Lecture impossible : ${esc(e.message || String(e))}</p>`; if (out) out.innerHTML = m; else toast("Lecture impossible : " + (e.message || e)); }
 }
-let IMPORT = [];
-function validerImport() {
-  avecAnnuler(() => { let nb = 0, nl = 0; const ids = {};
-    IMPORT.forEach(x => { let bi = S.biens.find(b => b.nom === x.bien) || (ids[x.bien] && bien(ids[x.bien]));
-      if (!bi) { bi = { id: uid(), nom: x.bien, type: x.type, adresse: x.adresse, cp: x.cp, ville: x.ville, surface: x.surface, meuble: x.meuble, loyerRef: x.loyerHC }; S.biens.push(bi); ids[x.bien] = bi.id; nb++; }
-      if (x.nom && x.loyerHC) { const de = x.dateEntree || iso(TODAY); S.baux.push({ id: uid(), bienId: bi.id, nom: x.nom, email: x.email, tel: x.tel, typeBail: x.meuble === "meuble" ? "meuble" : "vide", dateEntree: de, suiviDepuis: CUR, loyerHC: x.loyerHC, charges: x.charges, chargesMode: "provision", depot: x.depot, jourPaiement: x.jourPaiement, revisable: true, irlTrimestre: qLabel(irlEnVigueur(P(de))), irlValeur: irlVal(irlEnVigueur(P(de))), revisions: [] }); suiviInitial(S.baux[S.baux.length - 1]); nl++; } });
-    if (S.demo) S.demo = false;
-    closeOverlay(); save(); render(); toast(`${nb} logement${nb > 1 ? "s" : ""} et ${nl} locataire${nl > 1 ? "s" : ""} créés · loyers suivis à partir de ce mois`); });
+let IMPORT_FICHIER = null;
+function apercuImport() {
+  const R = IMPORT, P = planImport(R), nB = P.biens.filter(x => x.choix === "creer").length, nL = P.baux.filter(x => x.choix === "creer").length, dB = P.biens.filter(x => x.ex), dL = P.baux.filter(x => x.ex);
+  const li = (t, s) => `<li><span class="tx">${t}${s ? `<small>${s}</small>` : ""}</span></li>`, max = 6, reste = n => n > max ? `<li><span class="tx"><small>… et ${n - max} autre${n - max > 1 ? "s" : ""}</small></span></li>` : "";
+  const choixDbl = (nom, txt) => `<li class="imp-dbl"><span class="tx">${txt}<small>Déjà dans l'appli</small></span><select name="${nom}" aria-label="Que faire ?"><option value="fusion">Fusionner (compléter)</option><option value="ignorer">Ignorer (ne rien toucher)</option></select></li>`;
+  const etape = (n, titre, nb, corps) => `<section class="full imp-etape"><label class="imp-etape-h"><input type="checkbox" name="e${n}" checked> <b>${n}. ${titre}</b><span class="pill info">${nb}</span></label><ul class="todo plat">${corps}</ul></section>`;
+  const parRaison = {}; P.ign.forEach(x => (parRaison[x.raison] = parRaison[x.raison] || []).push(x.src));
+  const bilan = `<div class="bilan-ia full"><div><b>${nB}</b><small>${nB > 1 ? "logements" : "logement"}</small></div><div><b>${nL}</b><small>${nL > 1 ? "locataires" : "locataire"}</small></div><div><b>${P.pai.length}</b><small>paiement${P.pai.length > 1 ? "s" : ""}</small></div><div><b>${P.dep.length}</b><small>dépense${P.dep.length > 1 ? "s" : ""}</small></div></div>`;
+  const bienNom = pb => pb ? (pb.ex ? pb.ex.nom : pb.b.nom) : "";
+  modal("📊 Ce que je vais importer", `${R.source ? `<div class="full">${grosMsg("ok", "📦 Export Rentila reconnu", "Logements, locataires et finances sont repris.")}</div>` : ""}${bilan}
+    ${P.biens.length ? etape(1, "Logements", plurImp(nB, "nouveau", "nouveaux"), P.biens.filter(x => !x.ex).slice(0, max).map(x => li(esc(x.b.nom), esc([x.b.adresse, [x.b.cp, x.b.ville].filter(Boolean).join(" ")].filter(Boolean).join(", ") || x.b.type))).join("") + reste(P.biens.filter(x => !x.ex).length) + dB.map(x => choixDbl("db" + x.i, `🏠 ${esc(x.ex.nom)}${cleBien(x.ex.nom) !== cleBien(x.b.nom) ? " = " + esc(x.b.nom) : ""}`)).join("")) : ""}
+    ${P.baux.length ? etape(2, "Locataires", plurImp(nL, "nouveau", "nouveaux"), P.baux.filter(x => !x.ex).slice(0, max).map(x => li(esc(x.l.nom), `${esc(bienNom(x.pb))} · ${eur(x.l.loyerHC + x.l.charges)}/mois${x.l.dateEntree ? " · depuis le " + fds(x.l.dateEntree) : " · date d'entrée manquante"}${x.l.dateSortie ? " · parti le " + fds(x.l.dateSortie) : ""}`)).join("") + reste(P.baux.filter(x => !x.ex).length) + dL.map(x => choixDbl("dl" + x.i, `👤 ${esc(x.ex.nom)}${clePers(x.ex.nom) !== x.l.cle ? " = " + esc(x.l.nom) : ""}`)).join("")) : ""}
+    ${R.pai.length ? etape(3, "Paiements de loyer", plurImp(P.pai.length, "paiement"), li(`${eur(P.pai.reduce((s, x) => s + x.p.montant, 0))} reçus`, P.pai.length ? `du ${fds(P.pai.map(x => x.p.date).sort()[0])} au ${fds(P.pai.map(x => x.p.date).sort().pop())} · ne créent aucun impayé` : "rien à ajouter")) : ""}
+    ${R.dep.length ? etape(4, "Dépenses", plurImp(P.dep.length, "dépense"), P.dep.slice(0, 4).map(x => li(`${esc(x.d.libelle || x.d.categorie)} · ${eur(x.d.montant)}`, `${fds(x.d.date)} · ${esc(x.d.categorie)}`)).join("") + (P.dep.length > 4 ? `<li><span class="tx"><small>… et ${P.dep.length - 4} autre${P.dep.length > 5 ? "s" : ""}</small></span></li>` : "")) : ""}
+    ${P.ign.length ? `<details class="full pli-mini"><summary>Pourquoi ${plurImp(P.ign.length, "ligne ignorée", "lignes ignorées")} ?</summary><ul class="note small">${Object.entries(parRaison).map(([r, L]) => `<li><b>${esc(r)}</b> (${L.length}) : ${esc(L.slice(0, 5).join(" · "))}${L.length > 5 ? "…" : ""}</li>`).join("")}</ul></details>` : ""}
+    ${P.avert.length ? `<details class="full pli-mini"><summary>À savoir (${P.avert.length})</summary><ul class="note small">${P.avert.slice(0, 20).map(x => `<li>${esc(x)}</li>`).join("")}</ul></details>` : ""}
+    <details class="full pli-mini"><summary>Colonnes reconnues</summary><ul class="note small">${R.feuilles.map(f => `<li><b>${esc(f.nom)}</b> : ${f.sorte ? esc(f.cols.join(", ")) : "pas reconnue"}</li>`).join("")}</ul></details>`,
+    d => { setTimeout(() => appliquerImport(d), 0); return true; }, { ok: "✓ Tout importer", lecture: true, non: "Un autre fichier", nonF: "closeOverlay();importTableur()" });
+}
+/* Création, dans l'ordre des étapes ; ce qui existe déjà n'est jamais écrasé (seules les cases vides sont complétées) */
+function appliquerImport(d) {
+  if (LECTURE) { toast("👀 Tu es en lecture seule : rien n'a été importé."); return; }
+  const R = IMPORT; if (!R) return;
+  const P = planImport(R, d), J = { le: iso(TODAY), espace: ESPACE || "", fichier: R.fichier, cree: { biens: [], baux: [], paiements: [], depenses: [] }, modifs: [] };
+  const completer = (coll, o, champs) => { const avant = {}; Object.entries(champs).forEach(([k, v]) => { if ((o[k] === undefined || o[k] === "" || o[k] === null) && v !== "" && v !== undefined && v !== null) { avant[k] = o[k] === undefined ? null : o[k]; o[k] = v; } }); if (Object.keys(avant).length) J.modifs.push({ coll, id: o.id, avant, apres: Object.fromEntries(Object.keys(avant).map(k => [k, o[k]])) }); };
+  const idBien = new Map(), idBail = new Map(), nouveaux = [], premierPai = {};
+  P.pai.forEach(x => { if (x.pl.i !== undefined) premierPai[x.pl.i] = [premierPai[x.pl.i], x.p.mois].filter(Boolean).sort()[0]; });
+  P.biens.forEach(x => {
+    if (x.ex) { idBien.set(x, x.ex.id); if (x.choix === "fusion") completer("biens", x.ex, { adresse: x.b.adresse, cp: x.b.cp, ville: x.b.ville, surface: x.b.surface }); return; }
+    if (x.choix !== "creer") return;
+    const b = { id: uid(), nom: x.b.nom, type: x.b.type, adresse: x.b.adresse, cp: x.b.cp, ville: x.b.ville, surface: x.b.surface, meuble: x.b.meuble, loyerRef: x.b.loyerRef }; S.biens.push(b); idBien.set(x, b.id); J.cree.biens.push(b.id);
+  });
+  const ignR = [];
+  P.baux.forEach(x => {
+    const bienId = x.pb.ex && !x.pb.b ? x.pb.ex.id : idBien.get(x.pb);
+    if (x.ex) { idBail.set(x, x.ex.id); if (x.choix === "fusion") completer("baux", x.ex, { email: x.l.email, tel: x.l.tel, depot: x.l.depot }); return; }
+    if (x.choix !== "creer") return;
+    if (!bienId) { ignR.push({ src: x.l.src, raison: "logement pas importé" }); return; }
+    const bi = bien(bienId);
+    let de = x.l.dateEntree; if (!de) de = (premierPai[x.i] || CUR) + "-01";
+    const fin = x.l.dateSortie && x.l.dateSortie < iso(TODAY), suivi = de.slice(0, 7) > CUR ? de.slice(0, 7) : CUR;
+    const nb = { id: uid(), bienId, nom: x.l.nom, email: x.l.email, tel: x.l.tel, typeBail: x.l.typeBail || (bi && bi.meuble === "meuble" ? "meuble" : "vide"), dateEntree: de, suiviDepuis: suivi, loyerHC: String(x.l.loyerHC), charges: String(x.l.charges || 0), chargesMode: "provision", depot: x.l.depot, jourPaiement: String(x.l.jourPaiement || 5), revisable: true, irlTrimestre: qLabel(irlEnVigueur(P_(de))), irlValeur: irlVal(irlEnVigueur(P_(de))), revisions: [], importe: iso(TODAY) };
+    if (x.l.dateSortie) nb.dateSortie = x.l.dateSortie;
+    S.baux.push(nb); idBail.set(x, nb.id); J.cree.baux.push(nb.id); if (!fin) nouveaux.push(nb);
+  });
+  let nP = 0, nD = 0, totP = 0;
+  P.pai.forEach(({ p, pl }) => { const bailId = pl.existant ? pl.ex.id : idBail.get(pl); if (!bailId) { ignR.push({ src: p.src, raison: "locataire pas importé" }); return; }
+    const o = { id: uid(), bailId, mois: p.mois, montant: p.montant, date: p.date, mode: p.mode, importe: iso(TODAY) }; S.paiements.push(o); J.cree.paiements.push(o.id); nP++; totP += p.montant; });
+  P.dep.forEach(({ d: x, pb }) => { const bienId = pb ? (pb.ex && !pb.b ? pb.ex.id : idBien.get(pb) || "") : "";
+    const o = { id: uid(), date: x.date, montant: x.montant, categorie: x.categorie, bienId: bienId || "", libelle: x.libelle, recuperable: false, importe: iso(TODAY) }; S.depenses.push(o); J.cree.depenses.push(o.id); nD++; });
+  nouveaux.forEach(nb => suiviInitial(nb)); // après les paiements : un loyer du mois déjà dans le fichier n'est pas redemandé
+  if (S.demo) S.demo = false;
+  const n = J.cree.biens.length + J.cree.baux.length + nP + nD + J.modifs.length;
+  if (n) { DERNIER_IMPORT = J; try { localStorage.setItem(KEY + "-import", JSON.stringify(J)); } catch (e) {} premierSucces(); save(); }
+  render();
+  rapportImport({ nB: J.cree.biens.length, nL: J.cree.baux.length, nP, totP, nD, nM: J.modifs.length, ign: P.ign.concat(ignR), avert: P.avert, aConfirmer: nouveaux.filter(b => b.moisAConfirmer).map(b => b.id), n });
+}
+const P_ = s => P(s);
+function rapportImport(x) {
+  const parRaison = {}; x.ign.forEach(i => (parRaison[i.raison] = parRaison[i.raison] || []).push(i.src));
+  const fait = [x.nB ? plurImp(x.nB, "logement") : "", x.nL ? plurImp(x.nL, "locataire") : "", x.nP ? plurImp(x.nP, "paiement") : "", x.nD ? plurImp(x.nD, "dépense") : ""].filter(Boolean).join(", ");
+  const titre = x.n ? `${fait || plurImp(x.nM, "fiche complétée", "fiches complétées")} ${x.nB + x.nL + x.nP + x.nD > 1 ? "importés" : "importé"}` : "Rien de nouveau à importer";
+  const txt = (x.nM && fait ? `${plurImp(x.nM, "fiche complétée", "fiches complétées")} (cases vides). ` : "") + (x.ign.length ? `${plurImp(x.ign.length, "ligne ignorée", "lignes ignorées")} : touche "Pourquoi ?".` : "Aucune ligne ignorée.");
+  const q = x.aConfirmer.length;
+  modal(x.n ? "✅ Import terminé" : "📊 Import", `<div class="full">${grosMsg(x.n ? "ok" : "attention", titre, txt)}</div>
+    ${q ? `<div class="full">${grosMsg("attention", `${plurImp(q, "loyer")} de ${fm(CUR)} à confirmer`, "Déjà payé ? Rien n'est compté en retard tant que tu n'as pas répondu.")}<div class="row"><button type="button" class="primary" onclick="closeOverlay();demanderMoisPaye('${x.aConfirmer[0]}')">💶 Répondre : déjà payé ?</button></div></div>` : ""}
+    ${x.ign.length ? `<details class="full pli-mini" id="impPourquoi"><summary>Pourquoi ${plurImp(x.ign.length, "ligne ignorée", "lignes ignorées")} ?</summary><ul class="note small">${Object.entries(parRaison).map(([r, L]) => `<li><b>${esc(r)}</b> (${L.length}) : ${esc(L.slice(0, 8).join(" · "))}${L.length > 8 ? "…" : ""}</li>`).join("")}</ul></details>` : ""}
+    ${x.avert.length ? `<details class="full pli-mini"><summary>À savoir (${x.avert.length})</summary><ul class="note small">${x.avert.slice(0, 20).map(a => `<li>${esc(a)}</li>`).join("")}</ul></details>` : ""}
+    <div class="full imp-choix">${x.n ? `<button type="button" class="primary" onclick="closeOverlay();go('${x.nL ? "locataires" : x.nB ? "biens" : "compta"}')">${x.nL ? "👤 Voir mes locataires" : x.nB ? "🏠 Voir mes logements" : "📒 Voir la compta"}</button><button type="button" onclick="annulerImport()">↩️ Annuler l'import</button>` : `<button type="button" class="primary" onclick="closeOverlay();importTableur()">📂 Un autre fichier</button>`}</div>`,
+    () => true, { ok: "Fermer", lecture: true, okCls: "ghost" });
+}
+function annulerImport() {
+  const J = importAnnulable(); if (!J) { toast("Pas d'import à annuler."); return; }
+  const n = Object.values(J.cree).reduce((s, L) => s + L.length, 0);
+  confirmer(`Annuler l'import du ${fds(J.le)} ? Les ${n} éléments ajoutés sont retirés et les cases complétées remises comme avant. Rien d'autre ne bouge.`, () => {
+    if (LECTURE) { toast("👀 Tu es en lecture seule : rien n'a été modifié."); return; }
+    const clos = it => estClos(it) || (estIS() && exoFige(+String(it.date || "").slice(0, 4)));
+    let gardes = 0;
+    Object.entries(J.cree).forEach(([c, ids]) => { const set = new Set(ids); S[c] = S[c].filter(it => { if (!set.has(it.id)) return true; if ((c === "paiements" || c === "depenses") && clos(it)) { gardes++; return true; } return false; }); });
+    J.modifs.forEach(m => { const o = (S[m.coll] || []).find(x => x.id === m.id); if (!o) return; Object.entries(m.avant).forEach(([k, v]) => { if (o[k] === m.apres[k]) { if (v === null) delete o[k]; else o[k] = v; } }); });
+    DERNIER_IMPORT = null; try { localStorage.removeItem(KEY + "-import"); } catch (e) {}
+    save(); render(); toast(gardes ? `Import annulé · ${plurImp(gardes, "ligne gardée")} : période clôturée depuis` : "Import annulé : tout est comme avant");
+  });
 }
 
 /* ================= Lecture seule (associé qui regarde, comptable) et total de tous les espaces ================= */
