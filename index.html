@@ -1105,13 +1105,14 @@ function save() {
   const changes = [];
   COLLS.forEach(c => {
     const seen = new Set();
-    (S[c] || []).forEach(it => { const p = c + "/" + it.id, j = JSON.stringify(it); seen.add(p); if (synced[p] !== j) { synced[p] = j; changes.push([p, JSON.parse(j)]); } });
-    Object.keys(synced).filter(p => p.startsWith(c + "/") && !seen.has(p)).forEach(p => { delete synced[p]; changes.push([p, null]); });
+    // 3e élément : la version sur laquelle la modif est faite ("base", pour fusionner avec le serveur s'il a changé entre-temps)
+    (S[c] || []).forEach(it => { const p = c + "/" + it.id, j = JSON.stringify(it); seen.add(p); if (synced[p] !== j) { const b = baseDe(p); synced[p] = j; changes.push([p, JSON.parse(j), b]); } });
+    Object.keys(synced).filter(p => p.startsWith(c + "/") && !seen.has(p)).forEach(p => { const b = baseDe(p); delete synced[p]; changes.push([p, null, b]); });
   });
   const mj = JSON.stringify(metaObj());
-  if (synced["meta/main"] !== mj) { synced["meta/main"] = mj; changes.push(["meta/main", JSON.parse(mj)]); }
+  if (synced["meta/main"] !== mj) { const b = baseDe("meta/main"); synced["meta/main"] = mj; changes.push(["meta/main", JSON.parse(mj), b]); }
   if (!changes.length) return;
-  if (SB) { planifierPortails(); planifierAnnonces(); planifierAgenda(); planifierConnecteur(); return ecrireSupabase(changes.map(c => [c[0], c[1], AUTO])); }
+  if (SB) { planifierPortails(); planifierAnnonces(); planifierAgenda(); planifierConnecteur(); return ecrireSupabase(changes.map(c => [c[0], c[1], AUTO, c[2]])); }
   changes.forEach(([path, val]) => {
     writeQueue = writeQueue.then(() => val === null ? DB.doc(path).delete() : DB.doc(path).set(val)).catch(err => {
       if (err && err.code === "invalid_argument") toast("Tu n'as pas le droit de modifier ces données (demande l'accès Éditeur).");
@@ -1119,6 +1120,8 @@ function save() {
     });
   });
 }
+/* Base d'une modif : ce que l'appareil savait du serveur (texte JSON), null = fiche nouvelle, undefined = inconnue (pas de fusion) */
+function baseDe(p) { const v = synced[p]; return v === undefined ? null : v === "" ? undefined : v; }
 /* Plusieurs changements reçus d'un coup (import d'un associé…) : un seul nouvel affichage */
 let RC_T = null;
 function remoteChanged() { if (RC_T) return; RC_T = setTimeout(() => { RC_T = null; remoteChanged0(); }, 60); }
@@ -1244,7 +1247,7 @@ async function ouvrirEspace(id, enFond) {
     // "en cours" = dans la file d'attente, ou écrite par nous il y a moins de 8 s (pas encore arrivée au serveur).
     // Au-delà, la version du serveur gagne : sinon une modif d'un associé ou de Claude sur cette fiche serait ignorée.
     const file = lireFile(), enCours = k => !!file[k] || (ECHOS[k] && ECHOS[k].size && Date.now() - (ECHOS_T[k] || 0) < 8000), vus = new Set();
-    lignes.forEach(l => { const k = l.coll + "/" + l.doc_id; vus.add(k); if (!enCours(k)) appliquerLigne(l); });
+    lignes.forEach(l => { const k = l.coll + "/" + l.doc_id; vus.add(k); if (!enCours(k)) appliquerDistant(l); });
     Object.keys(synced).forEach(k => { if (vus.has(k) || enCours(k) || k === "meta/main") return; const i = k.indexOf("/"), coll = k.slice(0, i), did = k.slice(i + 1); delete synced[k]; S[coll] = (S[coll] || []).filter(x => x.id !== did); });
     APERCU = false;
   } else { const file = lireFile(); lignes.forEach(l => { if (!file[l.coll + "/" + l.doc_id]) appliquerLigne(l); }); appliquerFile(); }
@@ -1254,9 +1257,12 @@ async function ouvrirEspace(id, enFond) {
   SB_CANAL = SB.channel("docs-" + id)
     .on("postgres_changes", { event: "*", schema: "public", table: "docs", filter: "espace_id=eq." + id }, p => {
       if (ESPACE !== id) return;
-      if (p.eventType === "DELETE") { const o = p.old || {}; const k = o.coll + "/" + o.doc_id; if (!(k in synced)) return; delete synced[k]; if (o.coll !== "meta") S[o.coll] = (S[o.coll] || []).filter(x => x.id !== o.doc_id); remoteChanged(); return; }
-      if (p.new && (estMonEcho(p.new.coll + "/" + p.new.doc_id, p.new.data) || enAttente(p.new.coll + "/" + p.new.doc_id))) return;
-      if (appliquerLigne(p.new)) remoteChanged();
+      if (p.eventType === "DELETE") { const o = p.old || {}; const k = o.coll + "/" + o.doc_id; if (!(k in synced)) return; if (ICI.has(k)) { IGNORES.add(k); return; } delete REPORT[k]; delete synced[k]; if (o.coll !== "meta") S[o.coll] = (S[o.coll] || []).filter(x => x.id !== o.doc_id); remoteChanged(); return; }
+      if (!p.new) return; const k = p.new.coll + "/" + p.new.doc_id;
+      if (estMonEcho(k, p.new.data)) return;
+      // une modif de CET onglet attend le serveur : son envoi fusionnera, et on relira la fiche après (pas "enAttente" : la file est commune aux onglets)
+      if (ICI.has(k)) { IGNORES.add(k); return; }
+      if (appliquerDistant(p.new)) remoteChanged();
     }).subscribe();
   MODE = "partage"; if (enFond) remoteChanged(); else render();
   setTimeout(viderFile, 300);
@@ -1947,10 +1953,17 @@ function appliquerLigne(l) {
   const k = l.coll + "/" + l.doc_id, j = JSON.stringify(l.data);
   if (synced[k] === j) return false;
   synced[k] = j;
-  if (l.coll === "meta") { const b = blank(); META_KEYS.forEach(x => { S[x] = l.data[x] !== undefined ? l.data[x] : b[x]; }); synced[k] = JSON.stringify(metaObj()); return true; }
+  // En place (mêmes objets) : un formulaire ouvert qui garde la fiche en mémoire écrit toujours dans la vraie fiche (sinon sa saisie partait dans le vide)
+  if (l.coll === "meta") { const b = blank(); META_KEYS.forEach(x => { const v = l.data[x] !== undefined ? l.data[x] : b[x]; if (estObj(S[x]) && estObj(v)) remplacerEnPlace(S[x], v); else S[x] = v; }); synced[k] = JSON.stringify(metaObj()); return true; }
   const liste = S[l.coll] || (S[l.coll] = []), i = liste.findIndex(x => x.id === l.doc_id);
-  if (i >= 0) liste[i] = l.data; else liste.push(l.data);
+  if (i >= 0 && estObj(liste[i]) && estObj(l.data)) remplacerEnPlace(liste[i], l.data); else if (i >= 0) liste[i] = l.data; else liste.push(l.data);
   return true;
+}
+const estObj = v => !!v && typeof v === "object" && !Array.isArray(v);
+function remplacerEnPlace(cible, src) {
+  Object.keys(cible).forEach(k => { if (!(k in src)) delete cible[k]; });
+  Object.keys(src).forEach(k => { const a = cible[k], v = src[k]; if (estObj(a) && estObj(v) && a !== v) remplacerEnPlace(a, v); else cible[k] = v; });
+  return cible;
 }
 let ECRITURE = Promise.resolve();
 /* Échos : versions que j'ai moi-même écrites. Quand le serveur me les renvoie (temps réel), je les ignore,
@@ -1960,6 +1973,95 @@ const canon = v => Array.isArray(v) ? "[" + v.map(canon).join(",") + "]" : v && 
 const ECHOS_T = {}; // heure de notre dernière écriture de chaque fiche
 function noterEcho(k, v) { const c = canon(v); (ECHOS[k] = ECHOS[k] || new Set()).add(c); ECHOS_T[k] = Date.now(); setTimeout(() => { ECHOS[k] && ECHOS[k].delete(c); }, 120000); }
 const estMonEcho = (k, v) => !!(ECHOS[k] && ECHOS[k].has(canon(v)));
+/* ================= Synchro sans perte : fusion champ par champ =================
+   Chaque modif garde la version du serveur sur laquelle elle a été faite (sa "base", dans la file). Juste avant d'envoyer, on relit
+   le serveur : s'il a changé depuis la base (autre appareil, associé, autre onglet, Claude, copie affichée avant le serveur, appareil
+   resté hors ligne), on fusionne au lieu d'écraser la fiche entière : ce que seul l'autre a changé reste, ce que seul moi ai changé part.
+   Un même champ changé des deux côtés : le plus récent gagne (heure de la saisie contre heure d'écriture sur le serveur ; l'appli toute
+   seule perd toujours), l'autre valeur est notée ("Voir" : la remettre). Les listes de valeurs simples et les listes de fiches avec un id
+   se fusionnent élément par élément. */
+const ICI = new Map(), IGNORES = new Set(); // modifs de CET onglet pas encore confirmées par le serveur ; échos temps réel mis de côté pendant ce temps
+const valSimple = v => v === null || typeof v !== "object";
+function fusionListe(b, m, a, mienGagne, chemin, conflits) {
+  const B = Array.isArray(b) ? b : [];
+  if ([B, m, a].every(L => L.every(valSimple))) { // valeurs simples : ensembles
+    const cb = new Set(B.map(canon)), cm = new Set(m.map(canon)), ajouts = m.filter(x => !cb.has(canon(x))), retraits = new Set(B.filter(x => !cm.has(canon(x))).map(canon));
+    const o = a.filter(x => !retraits.has(canon(x))), vus = new Set(o.map(canon)); ajouts.forEach(x => { if (!vus.has(canon(x))) { vus.add(canon(x)); o.push(x); } }); return o;
+  }
+  const avecId = L => L.every(x => estObj(x) && x.id != null) && new Set(L.map(x => String(x.id))).size === L.length;
+  if ([B, m, a].every(avecId)) { // fiches avec un id : fusion de chaque fiche
+    const ib = new Map(B.map(x => [String(x.id), x])), im = new Map(m.map(x => [String(x.id), x])), ia = new Map(a.map(x => [String(x.id), x])), o = [];
+    [...new Set([...ia.keys(), ...im.keys()])].forEach(id => { const r = fusion3(ib.get(id), im.get(id), ia.get(id), mienGagne, chemin.concat(id), conflits); if (r !== undefined) o.push(r); });
+    return o;
+  }
+  return undefined;
+}
+function fusion3(b, m, a, mienGagne, chemin, conflits) {
+  const cm = canon(m), ca = canon(a);
+  if (cm === ca) return m;
+  const cb = canon(b);
+  if (cm === cb) return a;
+  if (ca === cb) return m;
+  if (estObj(m) && estObj(a)) { const o = {}, bb = estObj(b) ? b : {};
+    new Set([...Object.keys(a), ...Object.keys(m)]).forEach(k => { const r = fusion3(bb[k], m[k], a[k], mienGagne, chemin.concat(k), conflits); if (r !== undefined) o[k] = r; });
+    return o; }
+  if (Array.isArray(m) && Array.isArray(a)) { const r = fusionListe(b, m, a, mienGagne, chemin, conflits); if (r !== undefined) return r; }
+  conflits.push({ chemin, mien: m === undefined ? null : m, autre: a === undefined ? null : a, garde: mienGagne ? "mien" : "autre" });
+  return mienGagne ? m : a;
+}
+/* Ce qui arrive du serveur pendant qu'un formulaire est ouvert (ou qu'on tape) attend sa fermeture : sinon le formulaire, qui montre
+   les anciennes valeurs, les réécrirait par-dessus en enregistrant. S'il enregistre la même fiche, l'envoi fusionne avec le serveur. */
+const REPORT = {}; let REPORT_T = null;
+const saisieOuverte = () => { const a = document.activeElement, o = document.getElementById("overlay"), f = document.getElementById("focus"); return !!((o && !o.hidden) || (f && !f.hidden) || (a && /INPUT|TEXTAREA|SELECT/.test(a.tagName) && document.getElementById("app") && document.getElementById("app").contains(a))); };
+function appliquerDistant(l) {
+  if (!saisieOuverte()) return appliquerLigne(l);
+  REPORT[l.coll + "/" + l.doc_id] = l; if (!REPORT_T) REPORT_T = setInterval(viderReport, 700); return false;
+}
+function viderReport() {
+  if (saisieOuverte()) return; clearInterval(REPORT_T); REPORT_T = null; let n = 0;
+  Object.keys(REPORT).forEach(k => { const l = REPORT[k]; delete REPORT[k]; if (ICI.has(k)) { IGNORES.add(k); return; } if (appliquerLigne(l)) n++; });
+  if (n) remoteChanged();
+}
+/* Valeurs pas gardées (même champ changé sur deux appareils) : gardées ici pour pouvoir les remettre */
+const conflitsCle = esp => "gestion-sci-conflits-" + (esp || ESPACE);
+function lireConflits(esp) { try { const l = JSON.parse(localStorage.getItem(conflitsCle(esp)) || "[]"); return Array.isArray(l) ? l : []; } catch (e) { return []; } }
+function ecrireConflits(l, esp) { try { if (l.length) localStorage.setItem(conflitsCle(esp), JSON.stringify(l.slice(-40))); else localStorage.removeItem(conflitsCle(esp)); } catch (e) {} }
+const CHAMPS_NOMS = { loyerHC: "loyer", charges: "charges", montant: "montant", mode: "mode de paiement", date: "date", nom: "nom", surface: "surface", notes: "notes", adresse: "adresse", ville: "ville", jourPaiement: "jour de paiement", gerant: "gérant", telephone: "téléphone", email: "e-mail", libelle: "libellé", categorie: "catégorie", depot: "dépôt de garantie", pieces: "pièces" };
+function nomFiche(k) {
+  const i = k.indexOf("/"), coll = k.slice(0, i), id = k.slice(i + 1), L = S[coll] || [], x = Array.isArray(L) ? L.find(y => y.id === id) : null;
+  if (coll === "meta") return "⚙️ Réglages";
+  if (coll === "baux") return "👤 " + ((x && x.nom) || "Locataire");
+  if (coll === "biens") return "🏠 " + ((x && x.nom) || "Logement");
+  if (coll === "paiements") { const b = x && bail(x.bailId); return "💶 Loyer" + (b ? " de " + b.nom : "") + (x && x.mois ? " · " + x.mois : ""); }
+  if (coll === "depenses") return "🧾 " + ((x && (x.libelle || x.categorie)) || "Dépense");
+  return "📄 Fiche";
+}
+const valConflit = v => v === undefined || v === null || v === "" ? "(vide)" : typeof v === "object" ? "(plusieurs infos)" : typeof v === "boolean" ? (v ? "oui" : "non") : String(v).slice(0, 60);
+function voirConflits() {
+  const L = lireConflits(); if (!L.length) { toast("Rien à revoir : tout est à jour."); return; }
+  const ligne = (c, i) => { const ch = (c.chemin || []).filter(x => !/^(sci)$/.test(x)), champ = ch.length ? (CHAMPS_NOMS[ch[ch.length - 1]] || ch[ch.length - 1]) : "";
+    if (c.suppr) return `<li class="lr"><span class="tx"><b>${esc(nomFiche(c.k))}</b><small>Tu l'avais supprimé, mais un autre appareil l'a modifié : gardé.</small></span><button type="button" class="small" onclick="conflitSupprimer(${i})">Supprimer quand même</button></li>`;
+    const gardee = c.garde === "mien" ? c.mien : c.autre, autre = c.garde === "mien" ? c.autre : c.mien;
+    return `<li class="lr"><span class="tx"><b>${esc(nomFiche(c.k))}${champ ? " · " + esc(champ) : ""}</b><small>Gardé : ${esc(valConflit(gardee))} · ${c.garde === "mien" ? "l'autre appareil avait" : "tu avais mis"} : ${esc(valConflit(autre))}</small></span><button type="button" class="small primary" onclick="remettreConflit(${i})">${c.garde === "mien" ? "Remettre l'autre" : "Remettre la mienne"}</button></li>`; };
+  modal("⚠️ Modifié sur deux appareils", `<ul class="full lr-list">${L.map(ligne).reverse().join("")}</ul>
+    <details class="pli-mini full"><summary>Pourquoi ?</summary><p class="note">La même info a été changée sur deux appareils (ou par deux associés) avant qu'ils se voient. L'appli garde la plus récente et note l'autre ici. Tout le reste a été gardé des deux côtés.</p></details>`,
+    () => { ecrireConflits([]); }, { lecture: true, ok: "C'est bon, vider la liste" });
+}
+function ficheDe(k) { const i = k.indexOf("/"), coll = k.slice(0, i), id = k.slice(i + 1); return coll === "meta" ? S : (S[coll] || []).find(x => x.id === id) || null; }
+function remettreConflit(i) {
+  const L = lireConflits(), c = L[i]; if (!c) return;
+  const f = ficheDe(c.k); if (!f) { toast("Cette fiche n'existe plus."); L.splice(i, 1); ecrireConflits(L); closeOverlay(); return; }
+  const ch = c.chemin || [], v = c.garde === "mien" ? c.autre : c.mien; let o = f;
+  for (let j = 0; j < ch.length - 1; j++) { if (Array.isArray(o)) o = o.find(x => x && String(x.id) === ch[j]); else { if (!estObj(o[ch[j]])) o[ch[j]] = {}; o = o[ch[j]]; } if (!o) break; }
+  if (o && ch.length) { const k = ch[ch.length - 1]; if (Array.isArray(o)) { const j = o.findIndex(x => x && String(x.id) === k); if (j >= 0 && v) o[j] = v; else if (j >= 0) o.splice(j, 1); else if (v) o.push(v); } else if (v === null) delete o[k]; else o[k] = JSON.parse(JSON.stringify(v)); }
+  L.splice(i, 1); ecrireConflits(L); save(); closeOverlay(); render(); toast("✓ Remis");
+}
+function conflitSupprimer(i) {
+  const L = lireConflits(), c = L[i]; if (!c) return;
+  const j = c.k.indexOf("/"), coll = c.k.slice(0, j), id = c.k.slice(j + 1);
+  if (coll !== "meta") S[coll] = (S[coll] || []).filter(x => x.id !== id);
+  L.splice(i, 1); ecrireConflits(L); save(); closeOverlay(); render(); toast("✓ Supprimé");
+}
 /* ================= Ne rien perdre : file des modifications gardée sur l'appareil =================
    Chaque modification est d'abord notée dans la file (localStorage, par espace), puis envoyée.
    Elle n'en sort que quand le serveur l'a bien reçue. Si ça échoue (pas de réseau…), elle reste et repart
@@ -1983,22 +2085,76 @@ function seDeconnecter() {
 }
 function ecrireSupabase(changes) {
   const esp = ESPACE, t = Date.now() * 1000 + (FILE_SEQ++ % 1000), f = lireFile(esp);
-  changes.forEach(([p, v, a]) => { f[p] = { v, t, a: !!a }; if (v !== null) noterEcho(p, v); }); ecrireFile(f, esp);
+  // la base d'une fiche déjà en attente reste celle de la 1re modif (le serveur n'a encore rien reçu depuis)
+  // h = heure de la saisie (gardée quand la même modif repart plus tard : appareil resté hors ligne), pour savoir qui est le plus récent
+  changes = changes.map(([p, v, a, b]) => { const e = f[p], base = e ? e.b : b, h = (e && e.h && canon(e.v) === canon(v)) ? e.h : Date.now();
+    f[p] = { v, t, a: !!a, b: base, h }; ICI.set(p, t); delete REPORT[p]; if (v !== null) noterEcho(p, v); return [p, v, a, base, h]; });
+  ecrireFile(f, esp);
   ECRITURE = ECRITURE.then(async () => {
     if (navigator.onLine === false) throw new Error("hors ligne");
     const pasRevenu = []; // le serveur a ignoré l'écriture (mois ou exercice clôturé) : la ligne ne revient pas dans sa réponse
+    // Avant d'écrire : le serveur a-t-il changé depuis la base de chaque modif ? Si oui, fusion champ par champ (jamais la fiche entière écrasée)
+    const fe = lireFile(esp), lire = s => { if (s === undefined) return undefined; if (s === null) return null; try { return JSON.parse(s); } catch (e) { return undefined; } };
+    const baseEnvoi = ([p, , , b]) => lire(fe[p] && fe[p].b !== undefined ? fe[p].b : b);
+    // seulement ce qui attend encore avec CETTE modif : déjà envoyé par un autre envoi (retour du réseau, autre onglet) ou remplacé par une modif plus récente → rien
+    const actifs = changes.filter(([p]) => fe[p] && fe[p].t === t), aVerifier = actifs.filter(c => baseEnvoi(c) !== undefined), srv = {};
+    for (let i = 0; i < aVerifier.length; i += 150) {
+      const ids = [...new Set(aVerifier.slice(i, i + 150).map(([p]) => p.slice(p.indexOf("/") + 1)))];
+      const r = await SB.from("docs").select("coll, doc_id, data, maj_le").eq("espace_id", esp).in("doc_id", ids); if (r.error) throw r.error;
+      (r.data || []).forEach(x => { srv[x.coll + "/" + x.doc_id] = x; });
+    }
+    const fusions = [], conflitsLot = [], ecrit = {}, avantFusion = {};
+    const lot0 = actifs.map(c => { const [p, v, a, , h] = c, b = baseEnvoi(c); if (b === undefined) return [p, v, a];
+      const s = srv[p], sd = s ? s.data : null, cs = canon(sd);
+      if (cs === canon(b) || cs === canon(v)) return [p, v, a];
+      if (v === null) { // je supprime une fiche modifiée ailleurs entre-temps : pas de suppression toute seule, on la garde et on demande
+        if (!a) conflitsLot.push({ k: p, suppr: true, chemin: [], autre: null, garde: "autre" });
+        fusions.push({ p, v: sd }); ecrit[p] = sd; return null; }
+      if (sd === null) return [p, v, a]; // supprimée ailleurs pendant que je la modifiais : ma modif la remet (rien ne se perd)
+      const mienGagne = !a && (h || t / 1000) > (Date.parse(s.maj_le) || 0), cf = [];
+      const m = fusion3(b, v, sd, mienGagne, [], cf);
+      if (!a) cf.forEach(x => conflitsLot.push({ k: p, ...x }));
+      noterEcho(p, m); fusions.push({ p, v: m }); avantFusion[p] = v; return [p, m, a]; }).filter(Boolean);
     for (const auto of [false, true]) {
-      const lot = changes.filter(c => !!c[2] === auto);
+      const lot = lot0.filter(c => !!c[2] === auto);
       const aEcrire = lot.filter(c => c[1] !== null).map(([p, v]) => { const [coll, doc_id] = p.split("/"); return { espace_id: esp, coll, doc_id, data: v, maj_le: new Date().toISOString() }; });
       const aSuppr = lot.filter(c => c[1] === null).map(([p]) => p.split("/"));
-      for (let i = 0; i < aEcrire.length; i += 200) { const morceau = aEcrire.slice(i, i + 200), r = await SB.from("docs").upsert(morceau).select("coll, doc_id").setHeader("x-auto", auto ? "1" : "0"); if (r.error) throw r.error;
-        if (Array.isArray(r.data)) { const ok = new Set(r.data.map(x => x.coll + "/" + x.doc_id)); morceau.forEach(x => { const k = x.coll + "/" + x.doc_id; if (!ok.has(k)) pasRevenu.push({ k, v: x.data, a: auto }); }); } }
+      for (let i = 0; i < aEcrire.length; i += 200) { const morceau = aEcrire.slice(i, i + 200), r = await SB.from("docs").upsert(morceau).select("coll, doc_id, data").setHeader("x-auto", auto ? "1" : "0"); if (r.error) throw r.error;
+        const ok = Array.isArray(r.data) ? new Map(r.data.map(x => [x.coll + "/" + x.doc_id, x.data])) : null;
+        morceau.forEach(x => { const k = x.coll + "/" + x.doc_id; if (ok && !ok.has(k)) { pasRevenu.push({ k, v: x.data, a: auto }); return; } ecrit[k] = k in avantFusion ? avantFusion[k] : x.data;
+          // le serveur a lui-même corrigé la fiche (ex. exercice figé remis dans les réglages) : l'écran prend sa version
+          const rv = ok && ok.get(k); if (rv !== undefined && canon(rv) !== canon(x.data)) { noterEcho(k, rv); const fz = fusions.find(z => z.p === k); if (fz) fz.v = rv; else fusions.push({ p: k, v: rv }); } }); }
       for (const [coll, doc_id] of aSuppr) { const r = await SB.from("docs").delete().match({ espace_id: esp, coll, doc_id }).select("coll, doc_id").setHeader("x-auto", auto ? "1" : "0"); if (r.error) throw r.error;
-        if (Array.isArray(r.data) && !r.data.length) pasRevenu.push({ k: coll + "/" + doc_id, v: null, a: auto, suppr: true }); }
+        if (Array.isArray(r.data) && !r.data.length) pasRevenu.push({ k: coll + "/" + doc_id, v: null, a: auto, suppr: true }); else ecrit[coll + "/" + doc_id] = null; }
     }
     if (pasRevenu.length) await refusServeur(esp, pasRevenu, t);
-    // bien reçu : on retire de la file, sauf ce qui a été modifié de nouveau entre-temps
-    const g = lireFile(esp); changes.forEach(([p]) => { if (g[p] && g[p].t <= t) delete g[p]; }); ecrireFile(g, esp);
+    const refuse = new Set(pasRevenu.map(x => x.k)); // refusé par le serveur (période clôturée) : refusServeur a déjà remis l'écran comme le serveur
+    // bien reçu : on retire de la file, sauf ce qui a été modifié de nouveau entre-temps. Sa base devient la version d'ici qu'on vient
+    // d'envoyer (avant fusion) : la modif suivante est faite dessus, et l'envoi suivant refusionnera avec ce que l'autre avait changé.
+    const g = lireFile(esp), plusRecent = {};
+    const local = {}; actifs.forEach(([p, v]) => { local[p] = v; });
+    changes.forEach(([p]) => { if (g[p] && g[p].t > t && p in local && canon(g[p].v) === canon(local[p])) { delete g[p]; ICI.delete(p); } // la même modif renvoyée (retour du réseau) : déjà faite
+      else if (g[p] && g[p].t > t) { plusRecent[p] = true; if (p in ecrit) g[p].b = ecrit[p] === null ? null : JSON.stringify(ecrit[p]); } else if (g[p]) delete g[p]; if ((ICI.get(p) || 0) <= t) ICI.delete(p); });
+    ecrireFile(g, esp);
+    if (esp !== ESPACE) return;
+    // à l'écran : le résultat de la fusion (ce que le serveur a maintenant)
+    let n = 0;
+    fusions.forEach(({ p, v }) => { if (plusRecent[p] || ICI.has(p) || refuse.has(p)) return; const i = p.indexOf("/"), coll = p.slice(0, i), did = p.slice(i + 1);
+      if (v === null) return;
+      const avant = synced[p]; synced[p] = ""; if (appliquerDistant({ coll, doc_id: did, data: JSON.parse(JSON.stringify(v)) })) n++; else if (avant === undefined) delete synced[p]; else synced[p] = avant; });
+    // échos temps réel mis de côté pendant l'envoi (un autre a pu écrire juste après nous) : on relit ces fiches
+    const relire = changes.map(c => c[0]).filter(p => IGNORES.has(p) && !ICI.has(p) && !plusRecent[p]);
+    if (relire.length) { relire.forEach(p => IGNORES.delete(p));
+      try { const r = await SB.from("docs").select("coll, doc_id, data").eq("espace_id", esp).in("doc_id", [...new Set(relire.map(p => p.slice(p.indexOf("/") + 1)))]);
+        if (!r.error && ESPACE === esp) { const vus = new Set(); (r.data || []).forEach(l => { const k = l.coll + "/" + l.doc_id; if (!relire.includes(k) || ICI.has(k)) return; vus.add(k); if (appliquerDistant(l)) n++; });
+          relire.filter(k => !vus.has(k) && !ICI.has(k) && k in synced && !k.startsWith("meta/")).forEach(k => { const i = k.indexOf("/"), coll = k.slice(0, i), did = k.slice(i + 1); delete synced[k]; S[coll] = (S[coll] || []).filter(x => x.id !== did); n++; }); } } catch (e) {}
+    }
+    const cfl = conflitsLot.filter(c => !refuse.has(c.k));
+    if (cfl.length) {
+      const le = new Date().toISOString(); ecrireConflits([...lireConflits(esp), ...cfl.map(c => ({ ...c, le }))], esp);
+      if (!pasRevenu.some(x => !x.a)) toastActions(cfl.every(c => c.suppr) ? "⚠️ Pas supprimé : un autre appareil venait de le modifier." : "⚠️ Aussi modifié sur un autre appareil : le plus récent est gardé.", [["Voir", "voirConflits()"]]);
+    }
+    if (n) { try { localStorage.setItem(KEY, JSON.stringify(S)); } catch (e) {} remoteChanged(); }
   }).catch(e => {
     if (e && /droit|permission|denied|policy|RLS/i.test(e.message || "")) toast("Tu n'as pas le droit de modifier ces données.");
     else if (Date.now() - FILE_TOAST > 30000) { FILE_TOAST = Date.now(); toast("📴 Pas de connexion : tes modifs sont gardées sur ce téléphone et partiront toutes seules."); }
@@ -2009,14 +2165,14 @@ function ecrireSupabase(changes) {
 /* Renvoie ce qui attend (retour du réseau, retour dans l'appli, ouverture) */
 function viderFile() {
   if (!SB || !ESPACE || MODE !== "partage" || LECTURE || navigator.onLine === false) return;
-  const ch = Object.entries(lireFile()).map(([p, e]) => [p, e.v, !!e.a]);
+  const ch = Object.entries(lireFile()).map(([p, e]) => [p, e.v, !!e.a, e.b]);
   if (ch.length) ecrireSupabase(ch);
 }
 /* À l'ouverture : les modifs en attente passent par-dessus les données en ligne */
 function appliquerFile() {
   Object.entries(lireFile()).forEach(([k, e]) => { const i = k.indexOf("/"), coll = k.slice(0, i), did = k.slice(i + 1);
     if (e.v === null) { delete synced[k]; if (coll !== "meta") S[coll] = (S[coll] || []).filter(x => x.id !== did); }
-    else { synced[k] = ""; appliquerLigne({ coll, doc_id: did, data: e.v }); } });
+    else { synced[k] = ""; appliquerLigne({ coll, doc_id: did, data: e.v }); } ICI.set(k, e.t || 0); });
 }
 /* ================= Refus du serveur : mois ou exercice clôturé (supabase/cloture.sql, exercices_figes.sql) =================
    Le serveur ignore l'écriture sans erreur (le reste du lot passe). On le voit à sa réponse : la ligne ne revient pas.
