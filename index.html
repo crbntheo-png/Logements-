@@ -10199,12 +10199,12 @@ async function ouvrirPv(y) {
   if (SB && ESPACE && sigsPvEnLigne(y).length) return ouvrirPvSigne(y);
   const o = optionsPv(y); if (!o) { pvAG(y); return; }
   docPvAG(y, o); const g = agInfos(y) || {};
-  if (g.pvSur && Object.keys(g.pvSur.sigs || {}).length) { const emp = await sha256hex(CURDOC.base);
+  if (g.pvSur && Object.keys(g.pvSur.sigs || {}).length) { const emp = await sha256hex(CURDOC.baseBrut || CURDOC.base);
     if (emp === g.pvSur.emp) { CURDOC.sigs = Object.assign({}, g.pvSur.sigs); CURDOC.range = !!(g.pvSigne && g.pvSigne.empreinteTexte === emp && Object.keys(g.pvSigne.signataires || []).length >= Object.keys(CURDOC.sigs).length); appliquerSignatures(); }
     else toast("Le procès-verbal a changé depuis les signatures : à signer de nouveau."); }
 }
 async function garderSigsPv() {
-  const y = CURDOC && CURDOC.o.agPv; if (!y || LECTURE) return; const emp = await sha256hex(CURDOC.base);
+  const y = CURDOC && CURDOC.o.agPv; if (!y || LECTURE) return; const emp = await sha256hex(CURDOC.baseBrut || CURDOC.base);
   const sigs = Object.fromEntries(Object.entries(CURDOC.sigs).filter(([, g]) => !g.distance));
   S.sci.ag = Object.assign({}, S.sci.ag, { [y]: Object.assign({}, agInfos(y) || {}, { pvSur: { emp, sigs } }) }); save();
 }
@@ -10235,14 +10235,14 @@ async function envoyerPvDistance(i) {
   const y = CURDOC && CURDOC.o.agPv, x = signataires().find(s => s.i === i); if (!y || !x) return;
   if (!SB || !ESPACE) { toast("La signature à distance marche dans l'appli connectée : ici, fais signer sur ce téléphone."); return; }
   try {
-    const jeton = b64url(crypto.getRandomValues(new Uint8Array(32))), h = await sha256hex(jeton), base = CURDOC.base, emp = await sha256hex(base);
+    const jeton = b64url(crypto.getRandomValues(new Uint8Array(32))), h = await sha256hex(jeton), base = CURDOC.baseBrut || CURDOC.base, emp = await sha256hex(base);
     const sigs = Object.fromEntries(Object.entries(CURDOC.sigs).filter(([k]) => +k !== i));
     const r = await SB.from("signatures_distance").insert({ espace_id: ESPACE, bail_id: "ag-" + y, bien_id: null, titre: `Procès-verbal de l'assemblée générale (comptes ${y})`, base_html: base, empreinte: emp, sigs, index_locataire: i, nom_locataire: x.nom, jeton_hash: h }).select("id").single();
     if (r.error) throw r.error;
     const g = agInfos(y) || {}; S.sci.ag = Object.assign({}, S.sci.ag, { [y]: Object.assign({}, g, { pvLiens: Object.assign({}, g.pvLiens, { [r.data.id]: jeton }) }) }); save();
     SIGD = [{ id: r.data.id, bail_id: "ag-" + y, titre: `Procès-verbal de l'assemblée générale (comptes ${y})`, statut: "attente", index_locataire: i, nom_locataire: x.nom, cree_le: new Date().toISOString() }, ...(SIGD || [])]; chargerSignaturesDistance();
     apercuPvDistance(x.nom, y, jeton, "✅ Lien prêt");
-  } catch (e) { toast("Envoi impossible : " + (e.message || e)); }
+  } catch (e) { noterErreur("PV à distance : " + (e.message || e)); toast(/jeton_hash|column|schema/i.test(String(e.message || e)) ? "La signature à distance arrive très bientôt : en attendant, fais signer sur ce téléphone." : "Envoi impossible pour l'instant : réessaie, ou fais signer sur ce téléphone."); }
 }
 function rappelPvDistance(id) {
   const x = (SIGD || []).find(z => z.id === id), y = x && +String(x.bail_id).slice(3), j = x && ((agInfos(y) || {}).pvLiens || {})[id];
@@ -12411,7 +12411,7 @@ async function envoyerSignatureDistance(bt) {
       const r0 = await SB.from("portails_locataire").insert({ jeton_hash: h, espace_id: ESPACE, bail_id: b.id, donnees: donneesPortail(b) }); if (r0.error) throw r0.error;
       b.portail = jeton; delete PORTAIL_PUBLIE[b.id]; save();
     }
-    const base = CURDOC.base, emp = await sha256hex(base), sigs = Object.fromEntries(Object.entries(CURDOC.sigs).filter(([i]) => +i !== loc.i));
+    const base = CURDOC.baseBrut || CURDOC.base, emp = await sha256hex(base), sigs = Object.fromEntries(Object.entries(CURDOC.sigs).filter(([i]) => +i !== loc.i));
     const r = await SB.from("signatures_distance").insert({ espace_id: ESPACE, bail_id: b.id, bien_id: b.bienId, titre: (CURDOC.o.titre || "Document").replace(/\s*–\s*à relire avant signature/i, ""), base_html: base, empreinte: emp, sigs, index_locataire: loc.i, nom_locataire: b.nom }).select("id").single();
     if (r.error) throw r.error;
     CURDOC.sigDistance = true; chargerSignaturesDistance();
@@ -12435,7 +12435,7 @@ async function ouvrirSigneDistance(id) {
   const x = r.data, emp = await sha256hex(x.base_html);
   if (emp !== x.empreinte) { toast("⚠️ Le document a été modifié depuis l'envoi : signature refusée."); return; }
   showDoc(sansScript(x.base_html), { titre: x.titre, bailId: x.bail_id, bienId: x.bien_id });
-  CURDOC.base = sansScript(x.base_html); CURDOC.sigs = Object.assign({}, x.sigs || {}, { [x.index_locataire]: Object.assign({}, x.signature, { ref: x.empreinte.slice(0, 10) }) });
+  CURDOC.base = sansScript(x.base_html); CURDOC.baseBrut = x.base_html; CURDOC.sigs = Object.assign({}, x.sigs || {}, { [x.index_locataire]: Object.assign({}, x.signature, { ref: x.empreinte.slice(0, 10) }) });
   CURDOC.sigDistance = true; CURDOC.sigDistanceId = x.id; CURDOC.range = false; appliquerSignatures(); panneauSignature();
 }
 /* ---- Papiers envoyés par le locataire depuis son espace (attestation d'assurance, entretien du chauffage) ---- */
