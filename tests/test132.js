@@ -84,11 +84,11 @@ let ok = 0, ko = 0; const t = (c, m) => { c ? ok++ : ko++; console.log((c ? 'OK 
   // 10. À faire : quittances une seule fois, bouton dans la carte
   await p.evaluate(() => { location.hash = '#afaire'; }); await att(500);
   const af = await p.evaluate(() => { const q = [...document.querySelectorAll('details.grp-t')].find(d => /quittances à envoyer/.test(d.querySelector('summary').innerText));
-    return { banniere: [...document.querySelectorAll('.q-banner')].filter(x => /quittances/.test(x.innerText)).length, carte: !!q, bouton: !!(q && q.querySelector('summary button.primary')), vieux: /bouton en haut/.test(document.getElementById('app').innerText), n: (document.getElementById('app').innerText.match(/Envoyer les \d+ quittances/g) || []).length }; });
+    return { banniere: [...document.querySelectorAll('.q-banner')].filter(x => /quittances/.test(x.innerText)).length, carte: !!q, bouton: !!(q && q.parentElement.matches('.grp-w') && q.parentElement.querySelector(':scope > .grp-go')), vieux: /bouton en haut/.test(document.getElementById('app').innerText), n: (document.getElementById('app').innerText.match(/Envoyer les \d+ quittances/g) || []).length }; });
   if (af.carte) { t(af.bouton && !af.banniere && af.n === 1, `À faire : un seul "Envoyer les quittances", dans la carte (bandeau ${af.banniere}, boutons ${af.n})`); }
   else t(af.banniere <= 1 && af.n <= 1, 'À faire : pas de quittances en double');
   t(!af.vieux, 'À faire : plus de "bouton en haut"');
-  if (af.carte) { await p.click('details.grp-t summary button.primary'); await att(400); t(await p.evaluate(() => !document.getElementById('overlay').hidden || !!document.querySelector('.toast:not([hidden])')), 'À faire : le bouton de la carte lance l\'envoi (aperçu ou message)'); await p.evaluate(() => { try { closeOverlay(); } catch (e) {} }); await att(); }
+  if (af.carte) { await p.click('.grp-w > .grp-go'); await att(400); t(await p.evaluate(() => !document.getElementById('overlay').hidden || !!document.querySelector('.toast:not([hidden])')), 'À faire : le bouton de la carte lance l\'envoi (aperçu ou message)'); await p.evaluate(() => { try { closeOverlay(); } catch (e) {} }); await att(); }
 
   // 360 px : rien ne dépasse
   await p.setViewportSize({ width: 360, height: 780 });

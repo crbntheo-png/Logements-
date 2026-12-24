@@ -35,7 +35,7 @@ const UA = 'Mozilla/5.0 (iPhone; CPU iPhone OS 17_0 like Mac OS X) AppleWebKit/6
     await p.evaluate(() => { MODE = 'partage'; MCP = null; S = blank(); S.biens = []; S.baux = []; S.sci.forme = ''; S.sci.nom = ''; save(); location.hash = 'locataires'; render(); }); await att(500);
     const fc = await p.evaluate(() => [...document.querySelectorAll('.forme-choix button')].map(x => x.className.trim()));
     t(fc.length === 2 && fc[0] === fc[1] && !/primary/.test(fc[0]), `${W} accueil vide : "Avec une SCI" et "En mon nom" au même niveau (${JSON.stringify(fc)})`);
-    t(await p.evaluate(() => document.getElementById('brandName').textContent === 'Gestion locative' && document.title === 'Gestion locative'), `${W} sans nom d'espace : "Gestion locative" en haut et dans l'onglet`);
+    t(await p.evaluate(() => document.getElementById('brandName').textContent === 'Gestion locative' && /(^| · )Gestion locative$/.test(document.title)), `${W} sans nom d'espace : "Gestion locative" en haut et dans l'onglet (après le nom de la page)`);
     t(!(await p.evaluate(() => !!document.querySelector('.banner.install'))), `${W} pas de bandeau d'installation avant un premier succès`);
 
     // 3. Mode "en mon nom"
