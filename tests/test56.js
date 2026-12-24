@@ -2,6 +2,7 @@
 // quittances (PDF), son bail ; ne voit pas l'autre locataire ; signale un problème avec photo ; le propriétaire le voit dans
 // À faire, ouvre la photo, "C'est réglé" ; mise à jour automatique ; lien désactivé = plus d'accès ; tables fermées à l'anonyme.
 const { chromium } = require('playwright');
+const menage = require('./menage');
 const http = require('http'), fs = require('fs'), path = require('path');
 const DIST = path.join(__dirname, '..', 'dist');
 const types = { '.html': 'text/html', '.js': 'application/javascript', '.png': 'image/png', '.webmanifest': 'application/manifest+json' };
@@ -17,6 +18,7 @@ const OUT = __dirname + '/shots56'; fs.mkdirSync(OUT, { recursive: true });
   await p.goto('http://localhost:8099/'); await p.waitForTimeout(1200);
   await p.evaluate(async () => { const r = await SB.auth.signInWithPassword({ email: 'test-a@gestion-test.fr', password: 'TestMotDePasse-2026!' }); await apresConnexion(r.data.user); });
   await p.waitForTimeout(1500); await p.evaluate(() => { MODE = 'nouvel-espace'; render(); }); await p.fill('#esp_nom', 'Test espace locataire'); await p.click('#esp_btn'); await p.waitForTimeout(2000);
+  menage(await p.evaluate(() => ESPACE)); // supprimé à la fin même si le test plante (tests/menage.js)
   await p.evaluate(async () => {
     const m0 = addM(CUR, -2);
     S.sci.nom = 'SCI Test Portail'; S.sci.iban = 'FR76 3000 6000 0112 3456 7890 189'; S.sci.telephone = '06 00 00 00 00';

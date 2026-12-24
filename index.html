@@ -1974,7 +1974,7 @@ function ecrireSupabase(changes) {
       for (const [coll, doc_id] of aSuppr) { const r = await SB.from("docs").delete().match({ espace_id: esp, coll, doc_id }).select("coll, doc_id").setHeader("x-auto", auto ? "1" : "0"); if (r.error) throw r.error;
         if (Array.isArray(r.data) && !r.data.length) pasRevenu.push({ k: coll + "/" + doc_id, v: null, a: auto, suppr: true }); }
     }
-    if (pasRevenu.length) await refusServeur(esp, pasRevenu);
+    if (pasRevenu.length) await refusServeur(esp, pasRevenu, t);
     // bien reçu : on retire de la file, sauf ce qui a été modifié de nouveau entre-temps
     const g = lireFile(esp); changes.forEach(([p]) => { if (g[p] && g[p].t <= t) delete g[p]; }); ecrireFile(g, esp);
   }).catch(e => {
@@ -2003,13 +2003,15 @@ function appliquerFile() {
 const refusCle = esp => "gestion-sci-refus-" + (esp || ESPACE);
 function lireRefus(esp) { try { const l = JSON.parse(localStorage.getItem(refusCle(esp)) || "[]"); return Array.isArray(l) ? l : []; } catch (e) { return []; } }
 function ecrireRefus(l, esp) { try { if (l.length) localStorage.setItem(refusCle(esp), JSON.stringify(l.slice(-50))); else localStorage.removeItem(refusCle(esp)); } catch (e) {} }
-async function refusServeur(esp, L) {
+async function refusServeur(esp, L, t) {
   try {
     let serveur = null; // ce que le serveur a vraiment pour ces fiches
     try { const r = await SB.from("docs").select("coll, doc_id, data").eq("espace_id", esp).in("doc_id", [...new Set(["main", ...L.map(x => x.k.slice(x.k.indexOf("/") + 1))])]);
       if (!r.error && Array.isArray(r.data)) { serveur = {}; r.data.forEach(x => { serveur[x.coll + "/" + x.doc_id] = x.data; }); } } catch (e) {}
     // ce téléphone ne savait peut-être pas que l'exercice est clôturé : on relit les réglages (s'ils n'attendent pas d'envoi) et la clôture des mois
-    if (esp === ESPACE && serveur && serveur["meta/main"] && !enAttente("meta/main")) appliquerLigne({ coll: "meta", doc_id: "main", data: serveur["meta/main"] });
+    // (des réglages envoyés dans CE lot ne comptent pas comme "en attente" : le serveur vient de les recevoir, et a pu y remettre un exercice figé)
+    const fm = lireFile(esp)["meta/main"];
+    if (esp === ESPACE && serveur && serveur["meta/main"] && (!fm || (t && fm.t <= t))) { synced["meta/main"] = ""; appliquerLigne({ coll: "meta", doc_id: "main", data: serveur["meta/main"] }); }
     if (esp === ESPACE) try { await relireCloture(); } catch (e) {}
     // une suppression sans ligne en retour : refusée seulement si la fiche est toujours là
     const vrais = L.filter(x => !x.suppr || (serveur && serveur[x.k] !== undefined));
@@ -3263,7 +3265,7 @@ function cartePoint(s) {
     <div class="pt-acts">${actsTache(t).map(([l, f], k) => btn(l, f, k ? "" : "primary")).join("")}${t.done ? btn("✓ C'est fait", `marquerFait('${t.key}');pointSuivant(true)`) : ""}${passer}</div>`;
 }
 async function pointLoyer(b, m) { await encaisser(b, m); pointSuivant(true); }
-async function pointQuittances() { await envoyerToutesQuittances(); pointSuivant(true); }
+async function pointQuittances() { const n = await envoyerToutesQuittances(); if (n !== null) pointSuivant(!!n); }
 
 /* ================= 🔎 Recherche universelle ================= */
 function ouvrirRecherche() {
@@ -9971,6 +9973,7 @@ function envoyerToutesQuittances() {
     if (!liste.length) { toast("Aucune quittance à envoyer."); return fin(0); }
     if (!peutEnvoyer()) { if (SB && !GMAIL) { toast("Pour envoyer les quittances d'ici, branche d'abord ton Gmail."); reglage("gmail"); } else toast("Tu ne peux pas envoyer d'e-mails depuis cet espace (lecture seule)."); return fin(0); }
     const avec = liste.filter(e => emailDe(e.b)), sans = liste.filter(e => !emailDe(e.b)), avant = avec.map(e => emailDe(e.b));
+    let valide = false;
     const ligne = (e, i) => `<li class="q-lot"><label class="chk" style="display:flex;gap:10px;align-items:center;flex:1"><input type="checkbox" name="q${i}" checked onchange="majBoutonQuittances()"><span class="tx"><b>${esc(nomCourt(e.b.nom))}</b> · ${fm(e.m)} · ${eur(e.du)}<small>${esc(bienLabel(bien(e.b.bienId)))}</small></span></label>
       <div class="q-mail"><input type="email" name="m${i}" value="${esc(emailDe(e.b))}" aria-label="Adresse e-mail de ${esc(e.b.nom)}" autocomplete="off"><button type="button" class="small ghost" onclick="quittance('${e.b.id}','${e.m}')">Voir</button></div></li>`;
     modal(`Quittances à envoyer (${liste.length})`, `
@@ -9979,18 +9982,25 @@ function envoyerToutesQuittances() {
       ${sans.length ? `<div class="full"><h3>Sans adresse e-mail (${sans.length})</h3><ul class="todo">${sans.map(e => `<li><span class="tx"><b>${esc(nomCourt(e.b.nom))}</b> · ${fm(e.m)} · ${eur(e.du)}<small>Ajoute son e-mail sur sa fiche, ou donne-lui le PDF</small></span><button type="button" class="small" onclick="telechargerQuittance('${e.b.id}','${e.m}')">Télécharger le PDF</button></li>`).join("")}</ul></div>` : ""}
       ${avec.length ? `<p class="full drive-avant">⚠️ Un e-mail envoyé ne peut pas être annulé.</p>` : ""}`,
       d => {
-        if (!avec.length) return;
+        if (!avec.length) { valide = true; setTimeout(() => fin(0), 0); return; }
         const choix = [];
         for (let i = 0; i < avec.length; i++) { if (!d["q" + i]) continue; const m = String(d["m" + i] || "").trim();
           if (!/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(m)) { toast(`Adresse e-mail à corriger pour ${nomCourt(avec[i].b.nom)}.`); return false; }
           choix.push([avec[i], m]); }
         if (!choix.length) { toast("Rien de coché."); return false; }
+        valide = true;
         // seule une adresse vraiment modifiée est gardée sur la fiche (un locataire peut avoir plusieurs mois dans la liste)
         choix.forEach(([e, m]) => { const i = avec.indexOf(e); if (m !== avant[i]) { if (estTutelle(e.b)) e.b.payeur.email = m; else e.b.email = m; } });
         setTimeout(async () => { let n = 0; toast(`Envoi de ${choix.length} quittance${choix.length > 1 ? "s" : ""}…`);
           for (const [e, m] of choix) { if (await envoyerQuittanceValidee(e.b.id, e.m, m)) n++; else break; }
           toast(n === choix.length ? `✓ ${n} quittance${n > 1 ? "s" : ""} envoyée${n > 1 ? "s" : ""}` : `${n} envoyée${n > 1 ? "s" : ""}, ${choix.length - n} non envoyée${choix.length - n > 1 ? "s" : ""} (réessaie plus tard)`); fin(n); }, 50);
       }, { ok: avec.length ? `Oui, envoyer ${avec.length > 1 ? "les " + avec.length : "la quittance"}` : "Fermer" });
+    // Fenêtre fermée sans valider (✕, Annuler, retour, "Voir" qui ouvre la quittance) : la promesse se termine (null = rien envoyé, pas fait),
+    // sinon le "Point du mois" qui attend ici restait bloqué pour toujours.
+    const f = document.getElementById("mform"), ov = document.getElementById("overlay");
+    if (!f || !ov) return fin(null);
+    const obs = new MutationObserver(() => { if (!valide && !f.isConnected) { obs.disconnect(); fin(null); } else if (valide) obs.disconnect(); });
+    obs.observe(ov, { childList: true, subtree: true, attributes: true, attributeFilter: ["hidden"] });
   });
 }
 function majBoutonQuittances() {
@@ -13205,9 +13215,50 @@ function download(name, content, type) {
 function exportJSON() { S.lastExport = new Date().toISOString(); save(); download(`sauvegarde-${slug(S.sci.nom || "sci")}-${iso(TODAY)}.json`, JSON.stringify(S, null, 1), "application/json"); render(); }
 document.getElementById("importFile").addEventListener("change", ev => {
   const f = ev.target.files[0]; if (!f) return; const r = new FileReader();
-  r.onload = () => { try { const d = JSON.parse(r.result); if (!d.biens || !d.baux) throw 0; confirmer(`Remplacer les données de cet appareil par la sauvegarde "${f.name}" ?`, () => { S = Object.assign(blank(), d); save(); render(); toast("Sauvegarde ouverte"); }); } catch (e) { toast("Ce fichier n'est pas une sauvegarde de l'appli."); } ev.target.value = ""; };
+  r.onload = () => { try { const d = JSON.parse(r.result); if (!d || !Array.isArray(d.biens) || !Array.isArray(d.baux)) throw 0;
+    const ou = SB && ESPACE ? `toutes les données de l'espace "${(ESPACES.find(e => e.id === ESPACE) || {}).nom || S.sci.nom || ""}" (en ligne, pour tous ses membres)` : "les données de cet appareil";
+    confirmer(`Remplacer ${ou} par la sauvegarde "${f.name}" ? Ce qui a été ajouté depuis cette sauvegarde disparaîtra (tu pourras annuler juste après).`, () => restaurerSauvegarde(d)); } catch (e) { toast("Ce fichier n'est pas une sauvegarde de l'appli."); } ev.target.value = ""; };
   r.readAsText(f);
 });
+/* Rouvrir une sauvegarde (fichier téléchargé ou copie du lundi en .json.txt).
+   Ce qui est clôturé pour de bon ne bouge pas, même avec une vieille sauvegarde (même règle que le serveur, supabase/exercices_figes.sql) :
+   exercices figés et bilan de départ, paiements et dépenses de ces années, lignes d'amortissement jusqu'à la dernière, FEC et archive.
+   Les mois clôturés sont gardés par save() (garderClotures) ; le serveur vérifie encore derrière (refusServeur). Bouton "Annuler" dans le message. */
+const anneeOp = it => { const x = String((it && (it.date || it.mois)) || ""); return /^\d{4}/.test(x) ? +x.slice(0, 4) : null; };
+function restaurerSauvegarde(d) {
+  avecAnnuler(() => {
+    const avant = S, nv = Object.assign(blank(), JSON.parse(JSON.stringify(d)));
+    nv.sci = Object.assign(blank().sci, nv.sci && typeof nv.sci === "object" ? nv.sci : {});
+    COLLS.forEach(c => { if (!Array.isArray(nv[c])) nv[c] = []; });
+    // liens privés de cet espace (connecteur Claude, agenda) : ceux d'aujourd'hui, jamais ceux de la sauvegarde (vieux lien ou autre espace)
+    ["connecteurJeton", "agendaJeton"].forEach(k => { if (avant.sci && avant.sci[k]) nv.sci[k] = avant.sci[k]; else delete nv.sci[k]; });
+    // mois clôturés sans compte en ligne (dans les réglages) : on protège ce que CET appareil avait déjà clôturé ; une sauvegarde
+    // rouverte sur un appareil neuf remet tout (puis sa clôture). Une vieille sauvegarde ne rouvre jamais un mois.
+    const clotAvant = String((avant.sci && avant.sci.cloture) || ""), clotApres = [clotAvant, String(nv.sci.cloture || "")].sort().pop();
+    if (!SB) { if (clotAvant) nv.sci.cloture = clotAvant; else delete nv.sci.cloture; }
+    const ex = (avant.sci && avant.sci.exercices && typeof avant.sci.exercices === "object") ? avant.sci.exercices : {}, figes = Object.keys(ex).filter(k => /^\d{4}$/.test(k)).map(Number);
+    let gardes = 0;
+    if (figes.length) {
+      const ne = nv.sci.exercices && typeof nv.sci.exercices === "object" ? nv.sci.exercices : {};
+      Object.keys(ex).forEach(k => { ne[k] = ex[k] && typeof ex[k] === "object" ? Object.assign({}, ne[k] && typeof ne[k] === "object" ? ne[k] : {}, ex[k]) : ex[k]; });
+      nv.sci.exercices = ne; if ("ouverture" in avant.sci) nv.sci.ouverture = avant.sci.ouverture;
+      const max = Math.max(...figes), fige = (c, it) => { const y = anneeOp(it); return y !== null && (c === "immos" ? y <= max : figes.includes(y)); };
+      const idsFiges = new Set(Object.values(ex).flatMap(v => v && typeof v === "object" ? [v.fichierId, v.archiveId] : []).filter(Boolean));
+      ["paiements", "depenses", "immos", "fichiers"].forEach(c => {
+        const garder = it => c === "fichiers" ? idsFiges.has(it.id) : fige(c, it), actuels = new Map((avant[c] || []).map(it => [it.id, it]));
+        const L = [];
+        nv[c].forEach(it => { const a = actuels.get(it.id); if (a && garder(a)) return; if (garder(it)) { gardes++; if (a) L.push(a); return; } L.push(it); });
+        (avant[c] || []).filter(garder).forEach(a => { const s = nv[c].find(x => x.id === a.id); if (!s || JSON.stringify(s) !== JSON.stringify(a)) gardes++; L.push(a); });
+        nv[c] = L;
+      });
+    }
+    S = nv; if (MODE === "partage") gardes += garderClotures(); // mois clôturés : remis comme avant (un seul message ci-dessous)
+    save();
+    if (!SB && clotApres && S.sci.cloture !== clotApres) { S.sci.cloture = clotApres; save(); }
+    render();
+    toast(gardes ? `Sauvegarde ouverte. 🔒 ${gardes} ligne${gardes > 1 ? "s" : ""} d'une période clôturée gardée${gardes > 1 ? "s" : ""} comme avant.` : "Sauvegarde ouverte");
+  });
+}
 function exportCSV(y) {
   const q = v => `"${String(v ?? "").replace(/"/g, '""')}"`, n = v => String(r2(v)).replace(".", ",");
   const rows = [["Date", "Sens", "Bien", "Catégorie", "Libellé", "Locataire", "Montant"]];

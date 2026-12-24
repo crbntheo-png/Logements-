@@ -92,12 +92,16 @@ python3 tests/sql.py "select 1"  # requête SQL sur Supabase (via le jeton d'adm
 ```
 
 Appliquer un fichier SQL : `python3 tests/sql.py supabase/banque.sql`.
+
+Rouvrir une sauvegarde (Réglages › Sauvegarde et import, `restaurerSauvegarde`) : remplace tout (avec compte : tout l'espace en ligne, c'est dit dans la confirmation), bouton Annuler juste après. Ce qui est clôturé ne bouge pas, comme sur le serveur (`supabase/exercices_figes.sql`) : exercices figés et bilan de départ, paiements et dépenses de ces années, amortissements jusqu'à la dernière, FEC et archive, mois clôturés (`garderClotures`) ; le serveur vérifie encore derrière (`refusServeur`, qui relit aussi les réglages pour réapprendre l'exercice figé). Les liens privés (connecteur Claude, agenda) restent ceux d'aujourd'hui. La copie du lundi (fonction `sauvegarde`, en .json.txt) a le même contenu et se rouvre pareil.
 Publier une fonction serveur : `sh tests/deploy_fn.sh envoyer-gmail` (ou `drive`, `notifier`, `sauvegarde`).
 
 ## Les tests (Playwright, déjà installé dans les sessions Claude Code en ligne)
 
 | Test | Vérifie |
 |---|---|
+| `tests/test2.js` | Mode local (faux stockage) : quittances (aucun e-mail tout seul après un encaissement ; envoi groupé : fenêtre de vérification, fermée sans valider = rien envoyé et la promesse se termine, "Oui, envoyer les N" = N e-mails avec PDF, pas de double envoi), révision, bail, relance, PDF, mobile |
+| `tests/test150.js` | Sauvegarde et restauration : A (mode local) télécharger → tout vider → rouvrir = mêmes données (champs récents compris), Annuler, copie du lundi en .json.txt, vieille sauvegarde face à un exercice figé et des mois clôturés (gardés, message 🔒) ; B (vraie base, après `python3 build.py`) verrou serveur des exercices figés (refus affiché, rien perdu), aperçu de la copie du lundi sans envoi. `node tests/test150.js local` = partie A seule |
 | `tests/test5.js` | Toutes les pages, téléphone clair/sombre et ordinateur, sans débordement ni erreur (mode local) |
 | `tests/test9.js` | Vraie base : isolement entre espaces, invitations, temps réel entre associés |
 | `tests/test15.js`, `tests/test25.js` | Versements partiels, plan de rattrapage, message au locataire |
@@ -177,6 +181,7 @@ Publier une fonction serveur : `sh tests/deploy_fn.sh envoyer-gmail` (ou `drive`
 | `tests/test151.js` | Audit téléphone débutant n° 2 (24/12), mode local, 390 et 360 px, sombre, date fixée au 20/04/2027 (SCI à l'IS de test138) : fiche du locataire courte (tâches regroupées, 3 visibles, le reste replié), fiche du logement (occupant et loyer avant "Fiche remplie"), Résumé IS ("Entrées − sorties" qui mène au résultat des comptes), carte Comptes (Compte de résultat et Bilan sous "Plus", contribution à 0 en une ligne, AG juste dessous), consigne de "Déclarer" courte, boutons "Préparer la convocation" / "Voir le rapport", vente sans gros bouton vert, espace locataire (6 mois de quittances puis replié), replis ≥ 44 px, boîte de question sombre |
 
 Les tests « vraie base » utilisent deux comptes de test (`test-a@gestion-test.fr`, `test-b@gestion-test.fr`) et suppriment leurs espaces à la fin. Ils créent toujours **leur propre espace** (le compte peut en garder d'autres, laissés par un test interrompu) et leurs dates suivent la date du jour (`CUR`, `addM`), jamais une date fixe (test32 et test71 cassaient en décembre à cause de dates figées en novembre).
+Ménage des comptes de test : `node tests/nettoyer_test.js` liste les espaces laissés par des tests interrompus (propriétaire et tous les membres en @gestion-test.fr, nom de test, créés il y a plus d'une heure) ; `--supprimer` les supprime. Un test qui crée un espace l'inscrit avec `menage(id)` (`tests/menage.js`) : il est supprimé à la sortie même si le test plante (déjà dans test17, 32, 49, 56, 71, 77, 115, 150). Deux tests lancés en même temps sur `test-a` (autre session) peuvent se gêner (ex. test32 qui rouvre un autre espace) : relancer seul.
 Après chaque changement : `node tests/test5.js` au minimum, puis `./deploy.sh`.
 
 ## Travailler depuis un autre compte Claude sans connecteur GitHub

@@ -1,5 +1,6 @@
 // Ouverture instantanée (copie gardée sur l'appareil) contre la vraie base Supabase, comptes de test uniquement
 const { chromium } = require('playwright');
+const menage = require('./menage');
 const http = require('http'), fs = require('fs'), path = require('path');
 const DIST = path.join(__dirname, '..', 'dist');
 const types = { '.html': 'text/html', '.js': 'application/javascript', '.png': 'image/png', '.webmanifest': 'application/manifest+json' };
@@ -16,7 +17,7 @@ let ok = 0, ko = 0; const verif = (nom, c) => { c ? ok++ : ko++; console.log((c 
   await A.waitForTimeout(800);
   // toujours un espace neuf (le compte de test peut en avoir d'autres, laissés par d'autres tests), supprimé à la fin
   await A.evaluate(() => { MODE = 'nouvel-espace'; render(); }); await A.fill('#esp_nom', 'SCI Test cache'); await A.click('#esp_btn'); await A.waitForTimeout(1500);
-  const esp = await A.evaluate(() => ESPACE);
+  const esp = menage(await A.evaluate(() => ESPACE)); // supprimé à la fin même si le test plante (tests/menage.js)
   // dates relatives au jour du test : entrée il y a 11 mois, suivie depuis le mois dernier (le loyer du mois dernier est attendu)
   const MP = await A.evaluate(() => addM(CUR, -1));
   await A.evaluate(MP => { S.biens.push({ id: 'c1', nom: 'Studio cache', type: 'Studio', meuble: 'vide' }); S.baux.push({ id: 'cl1', bienId: 'c1', nom: 'Léa Cache', typeBail: 'vide', dateEntree: addM(CUR, -11) + '-01', suiviDepuis: MP, loyerHC: '500', charges: '20', jourPaiement: '5' }); save(); render(); }, MP);

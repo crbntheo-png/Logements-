@@ -17,6 +17,7 @@ const FAKE = `
   const mcp = { callTool: async (srv, tool, input) => { window.__mails.push({ srv, tool, to: input.to, subject: input.subject, att: input.attachments[0].filename, len: input.attachments[0].content.length, b64: input.attachments[0].content }); return { payload: { id: 'x' } }; } };
   window.claude = { use: async n => n === 'db' ? db : n === 'mcp' ? mcp : n === 'downloads' ? { save: async r => { window.__dl = r.filename; return { status: 'saved' }; } } : null };
 })();`;
+const KO = [];
 (async () => {
   const b = await chromium.launch();
   const p = await b.newPage({ viewport: { width: 1280, height: 900 } });
@@ -35,13 +36,39 @@ const FAKE = `
   // A payé for Sarah previous month late
   const sid = await p.evaluate(() => S.baux[3].id);
   await p.evaluate(id => encaisser(id, addM(CUR, -1)), sid); await p.waitForTimeout(800);
-  console.log('MAILS', JSON.stringify(await p.evaluate(() => window.__mails.map(m => ({ to: m.to, subject: m.subject, att: m.att, len: m.len })))));
+  // règle : aucun e-mail ne part tout seul (encaisser propose seulement "Envoyer la quittance")
+  const mails0 = await p.evaluate(() => window.__mails.length);
+  console.log('MAILS après encaissement (attendu 0)', mails0); if (mails0) KO.push('un e-mail est parti sans aperçu ni confirmation');
+  console.log('quittance flag (attendu vide)', await p.evaluate(id => S.quittances[id + '|' + addM(CUR, -1)], sid));
+  // envoi groupé : fenêtre de vérification ; fermée sans valider → la promesse se termine (null), rien n'est envoyé
+  await p.evaluate(() => { window.__lot = envoyerToutesQuittances(); }); await p.waitForTimeout(300);
+  const titre = await p.evaluate(() => (document.querySelector('#overlay .mh h2') || {}).textContent || '');
+  const nAvec = await p.evaluate(() => document.querySelectorAll('#mform .lot-q input[type=checkbox]').length);
+  console.log('FENETRE', titre, '· avec e-mail :', nAvec); if (!/Quittances à envoyer/.test(titre) || !nAvec) KO.push('fenêtre d\'envoi groupé absente');
+  await p.screenshot({ path: `${out}/lot-quittances.png` });
+  await p.click('#overlay .mh button'); // ✕
+  const annule = await Promise.race([p.evaluate(() => window.__lot), new Promise(r => setTimeout(() => r('BLOQUÉ'), 3000))]);
+  console.log('ANNULÉ →', annule, '· mails', await p.evaluate(() => window.__mails.length));
+  if (annule !== null) KO.push('fermer la fenêtre ne termine pas l\'envoi groupé (' + annule + ')');
+  if (await p.evaluate(() => window.__mails.length)) KO.push('e-mail envoyé alors que la fenêtre a été fermée');
+  // cette fois on valide : "Oui, envoyer les N"
+  await p.evaluate(() => { window.__lot = envoyerToutesQuittances(); }); await p.waitForTimeout(300);
+  await p.click('#mform button.primary');
+  const envoyees = await Promise.race([p.evaluate(() => window.__lot), new Promise(r => setTimeout(() => r('BLOQUÉ'), 20000))]);
+  const mails = await p.evaluate(() => window.__mails.map(m => ({ to: m.to, subject: m.subject, att: m.att, len: m.len })));
+  console.log('ENVOYÉES', envoyees, 'MAILS', JSON.stringify(mails));
+  if (envoyees !== nAvec || mails.length !== nAvec) KO.push(`envoi groupé : ${envoyees} renvoyé, ${mails.length} e-mails pour ${nAvec} cochés`);
+  if (mails.some(m => !/\.pdf$/.test(m.att) || m.len < 1000)) KO.push('quittance PDF absente ou vide');
   const b64 = await p.evaluate(() => window.__mails[0] && window.__mails[0].b64);
   if (b64) fs.writeFileSync(out + '/quittance-mail.pdf', Buffer.from(b64, 'base64'));
-  console.log('quittance flag', await p.evaluate(id => S.quittances[id + '|' + addM(CUR, -1)], sid));
-  // bulk send
-  await p.evaluate(() => envoyerToutesQuittances()); await p.waitForTimeout(1500);
-  console.log('MAILS after bulk', await p.evaluate(() => window.__mails.length));
+  console.log('quittance flag après envoi', await p.evaluate(id => S.quittances[id + '|' + addM(CUR, -1)], sid));
+  // plus rien à envoyer pour ces locataires : un 2e envoi groupé ne renvoie pas les mêmes
+  const avant2 = mails.length;
+  await p.evaluate(() => { window.__lot = envoyerToutesQuittances(); }); await p.waitForTimeout(300);
+  const reste = await p.evaluate(() => document.querySelectorAll('#mform .lot-q input[type=checkbox]').length);
+  await p.evaluate(() => closeOverlay()); await Promise.race([p.evaluate(() => window.__lot), new Promise(r => setTimeout(r, 3000))]);
+  console.log('RESTE après envoi (attendu 0 avec e-mail)', reste); if (reste) KO.push('quittances déjà envoyées reproposées');
+  if (await p.evaluate(() => window.__mails.length) !== avant2) KO.push('e-mail envoyé en double');
   // revisions tasks
   await p.evaluate(() => location.hash = 'afaire'); await p.waitForTimeout(300);
   await p.screenshot({ path: `${out}/afaire.png`, fullPage: true });
@@ -74,5 +101,8 @@ const FAKE = `
   await m.screenshot({ path: `${out}/mobile.png`, fullPage: true });
   console.log('MOBILE sw', await m.evaluate(() => document.documentElement.scrollWidth), 'MODE', await m.evaluate(() => MODE));
   console.log('ERRORS', errs);
+  if (errs.length) KO.push('erreurs JS : ' + errs.join(' | '));
   await b.close();
-})();
+  console.log(KO.length ? 'ÉCHEC test2 : ' + KO.join(' ; ') : 'test2 OK');
+  process.exit(KO.length ? 1 : 0);
+})().catch(e => { console.error(e); process.exit(1); });
