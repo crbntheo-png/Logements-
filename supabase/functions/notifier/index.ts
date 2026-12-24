@@ -193,10 +193,11 @@ Deno.serve(async (req) => {
     return rep({ ok: true });
   }
   if (corps.signature && !seulUser) {
-    const { data: d } = await admin.from("signatures_distance").select("id, espace_id, titre, signature").eq("id", corps.signature).maybeSingle();
+    const { data: d } = await admin.from("signatures_distance").select("id, espace_id, titre, signature, bail_id").eq("id", corps.signature).maybeSingle();
     if (!d) return rep({ ok: true, rien: true });
-    const nom = (d.signature && d.signature.nom) || "Ton locataire", titre = `✍️ ${nom} a signé`, texte = `« ${d.titre} » : ouvre l'appli pour ranger le PDF signé.`;
-    await alerter(admin, d.espace_id, "signature", { titre, texte, url: "./#afaire", tag: "sig-" + d.id }, { titre, texte: `${nom} a signé « ${d.titre} » depuis son espace locataire.\n\nOuvre l'appli pour ranger le PDF signé : ${APP}/#afaire` });
+    const ag = /^ag-\d{4}$/.test(d.bail_id || ""); // PV d'assemblée signé par un associé avec son lien privé
+    const nom = (d.signature && d.signature.nom) || (ag ? "Un associé" : "Ton locataire"), titre = `✍️ ${nom} a signé`, texte = ag ? `« ${d.titre} » : ouvre l'appli pour ranger le PV signé dans le registre.` : `« ${d.titre} » : ouvre l'appli pour ranger le PDF signé.`;
+    await alerter(admin, d.espace_id, "signature", { titre, texte, url: "./#afaire", tag: "sig-" + d.id }, { titre, texte: ag ? `${nom} a signé « ${d.titre} » avec son lien privé.\n\nOuvre l'appli pour ranger le PV signé dans le registre : ${APP}/#afaire` : `${nom} a signé « ${d.titre} » depuis son espace locataire.\n\nOuvre l'appli pour ranger le PDF signé : ${APP}/#afaire` });
     return rep({ ok: true });
   }
   if (corps.candidature && !seulUser) {
