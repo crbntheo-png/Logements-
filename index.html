@@ -522,7 +522,7 @@ button.suite, button.dpe-chip { text-align: left !important; justify-content: fl
 .rel-ex .rel-loyer td { background: #dcfae6; font-weight: 700; } .rel-ex-n { margin: 6px 0 0; font-size: 11px; color: #067647; font-weight: 700; }
 .rel-ok { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 4px; font-size: .92rem; }
 .gros-fichier { display: flex; justify-content: center; width: 100%; padding: 16px; font-size: 1.02rem; cursor: pointer; }
-.pose-q { display: flex; align-items: center; gap: 10px; width: 100%; margin: 4px 0 14px; padding: 13px 16px; border-radius: 14px; border: 1px solid var(--line); background: var(--surface); color: var(--muted); font: inherit; text-align: left; cursor: pointer; min-height: 48px; } .pose-q span:last-child { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; } .q-ex { display: flex; flex-wrap: wrap; gap: 6px; margin: 8px 0; } .q-ici { margin: 18px 0 8px; } .q-ici .pose-q { margin: 0; } .q-ici .pose-q span:last-child { white-space: normal; } .q-ici .q-ex { margin: 8px 0 0; } .q-ici .chip { white-space: normal; height: auto; min-height: 44px; padding: 8px 14px; text-align: left; line-height: 1.25; max-width: 100%; } .q-moi { margin: 4px 0 6px auto; max-width: 85%; width: fit-content; background: var(--surface-2); border-radius: 12px; padding: 8px 12px; font-weight: 600; } .q-rep { background: var(--accent-soft, rgba(0,0,0,.04)); border-radius: 12px; padding: 12px 14px; margin: 8px 0; } .q-rep p { margin: 0 0 8px; line-height: 1.45; }
+.pose-q { display: flex; align-items: center; gap: 10px; width: 100%; margin: 4px 0 14px; padding: 13px 16px; border-radius: 14px; border: 1px solid var(--line); background: var(--surface); color: var(--muted); font: inherit; text-align: left; cursor: pointer; min-height: 48px; } .pose-q span:last-child { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; } .q-ex { display: flex; flex-wrap: wrap; gap: 6px; margin: 8px 0; } .q-ici { margin: 18px 0 8px; } .q-ici .pose-q { margin: 0; } .q-ici .pose-q span:last-child { white-space: normal; } .q-ici .q-ex { margin: 8px 0 0; } .q-ici .chip { white-space: normal; height: auto; min-height: 44px; padding: 8px 14px; text-align: left; line-height: 1.25; max-width: 100%; } .q-moi { margin: 4px 0 6px auto; max-width: 85%; width: fit-content; background: var(--surface-2); border-radius: 12px; padding: 8px 12px; font-weight: 600; } .q-rep { background: var(--accent-soft, rgba(0,0,0,.04)); border-radius: 12px; padding: 12px 14px; margin: 8px 0; } .q-rep p { margin: 0 0 8px; line-height: 1.45; } .q-acts { display: flex; flex-direction: column; gap: 8px; margin-top: 10px; } .q-acts button { width: 100%; min-height: 48px; font-size: 1rem; font-weight: 600; text-align: left; justify-content: flex-start; white-space: normal; }
 .suivi-bien h3 { margin: 14px 0 6px; font-size: .9rem; color: var(--muted); } .sb-stats { display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; } .sb-s { background: var(--bg, rgba(0,0,0,.03)); border-radius: 12px; padding: 10px; display: flex; flex-direction: column; gap: 2px; min-width: 0; } .sb-s b { font-size: 1.05rem; overflow-wrap: anywhere; } .sb-s span { font-size: .8rem; color: var(--muted); } .sb-s small { font-size: .72rem; color: var(--muted); } .sb-s.bad b { color: var(--bad); } .sb-s.ok b { color: var(--ok, inherit); } .sb-s.warn b { color: var(--accent); } .sb-dates { list-style: none; margin: 0; padding: 0; } .sb-dates li { display: flex; gap: 10px; padding: 6px 0; border-top: 1px solid var(--line); font-size: .9rem; } .sb-dates li:first-child { border-top: 0; } .sb-d { flex: none; color: var(--muted); min-width: 74px; }
 .a-completer .acts-c { display: flex; flex-direction: column; align-items: stretch; gap: 4px; flex: none; } .a-completer .pas-besoin { font-size: .8rem; padding: 4px 8px; min-height: 0; color: var(--muted); }
 .a-completer ul.todo li .tx small { display: block; }
@@ -9308,7 +9308,7 @@ function contextePage(ctx) {
     try { o.ce_qui_manque_pour_des_comptes_justes = estIS() ? manquesComptes(an).map(m => txt(m[0])) : []; } catch (e) {}
     return o;
   }
-  if (ctx.page === "afaire") return { page: "liste À faire", toutes_les_taches: taches().filter(t => !t.done || t.prio !== "info").slice(0, 40).map(t => ({ quoi: txt(t.t), detail: txt(t.d).slice(0, 160), ...(t.pq ? { pourquoi: txt([].concat(t.pq).join(" ")).slice(0, 400) } : {}), date: t.date ? iso(t.date) : "", priorite: t.prio === "urgent" ? "urgent" : t.prio === "soon" ? "bientôt" : "à surveiller" })) };
+  if (ctx.page === "afaire") return { page: "liste À faire", toutes_les_taches: taches().filter(t => !t.done || t.prio !== "info").slice(0, 40).map(t => ({ cle: t.key, quoi: txt(t.t), detail: txt(t.d).slice(0, 160), ...(t.pq ? { pourquoi: txt([].concat(t.pq).join(" ")).slice(0, 400) } : {}), date: t.date ? iso(t.date) : "", priorite: t.prio === "urgent" ? "urgent" : t.prio === "soon" ? "bientôt" : "à surveiller" })) };
   return { page: String(ctx.page) };
 }
 /* Ce que l'assistant reçoit : un résumé des données de l'espace (jamais de document, jamais de code). La page d'où vient la question en premier. */
@@ -9328,7 +9328,7 @@ function contexteEspace() {
       return { id: b.id, nom: b.nom, logement_id: b.bienId, type_bail: TYPES_BAIL[b.typeBail] || b.typeBail, entree: b.dateEntree, sortie: b.dateSortie || "", loyer_hc: l.hc, charges: l.ch, depot: +b.depot || 0, paye_le: +b.jourPaiement || 1, email: b.email ? "oui" : "non", assurance_jusqu_au: b.assuranceFin || "", doit: detteBail(b), mois_en_retard: ret.map(e => ({ mois: e.m, reste: e.reste, statut: e.statut })), etalement: b.plan ? { par_mois: +b.plan.mensualite || 0 } : null,
         revision: rv ? { statut: rv.statut, date: iso(rv.anniv), indice: rv.idx || "IRL", nouveau_loyer_hc: rv.nouveau || "" } : null }; }),
     anciens_locataires: S.baux.filter(b => b.dateSortie && P(b.dateSortie) < TODAY).slice(0, 15).map(b => ({ nom: b.nom, logement_id: b.bienId, parti_le: b.dateSortie, depot_rendu: b.depotRestitue || "", doit_encore: detteBail(b) })),
-    a_faire: taches().filter(t => !t.done || t.prio !== "info").slice(0, 25).map(t => ({ quoi: txt(t.t), detail: txt(t.d).slice(0, 220), date: t.date ? iso(t.date) : "", urgent: t.prio === "urgent" })),
+    a_faire: taches().filter(t => !t.done || t.prio !== "info").slice(0, 25).map(t => ({ cle: t.key, quoi: txt(t.t), detail: txt(t.d).slice(0, 220), date: t.date ? iso(t.date) : "", urgent: t.prio === "urgent" })),
     annee: { annee: y, loyers_attendus: r2(du), loyers_recus: r2(recu), depenses_par_categorie: deps, taxes_foncieres: (S.taxes || []).filter(t => t.annee >= y - 1).map(t => ({ logement_id: t.bienId, annee: t.annee, total: t.total })) },
   };
 }
@@ -9348,12 +9348,46 @@ async function demanderReponse(q) {
   zone.innerHTML = `<p class="q-moi">${esc(q)}</p><p class="note"><span class="spin" aria-hidden="true"></span> Je regarde tes données…</p>`; if (btn) btn.disabled = true;
   try {
     const r = await fnIA({ action: "question", espace: ESPACE, question: q, contexte: contexteQuestion(IA.qctx) });
-    zone.innerHTML = `<p class="q-moi">${esc(q)}</p><div class="q-rep"><p>${esc(r.reponse)}</p>${(r.boutons || []).length ? `<div class="row">${r.boutons.map((b, i) => `<button type="button" class="small ${i ? "" : "primary"}" onclick="closeOverlay();go('${esc(b.page)}')">${esc(b.texte)}</button>`).join("")}</div>` : ""}</div>`;
+    IA.qacts = actionsQ(r);
+    zone.innerHTML = `<p class="q-moi">${esc(q)}</p><div class="q-rep"><p>${esc(r.reponse)}</p>${IA.qacts.length ? `<div class="q-acts">${IA.qacts.map((x, i) => `<button type="button" class="${i ? "" : "primary"}" data-qa="${esc(x.a)}" onclick="faireActionQ(${i})">${esc(x.t)}</button>`).join("")}</div>` : ""}</div>`;
     const t = document.querySelector("#mform [name=q]"); if (t) { t.value = ""; t.placeholder = "Une autre question ?"; }
   } catch (e) { zone.innerHTML = `<p class="q-moi">${esc(q)}</p>` + (e.raison ? blocageQ(e.message) : `<p class="note">⚠️ ${esc(e.message)}</p><div class="row"><button type="button" class="small primary" onclick="demanderReponse(${esc(JSON.stringify(String(q)))})">Réessayer</button></div>`); }
   finally { if (btn) btn.disabled = false; }
   zone.scrollIntoView({ block: "start", behavior: "smooth" });
 }
+/* Boutons sous la réponse : l'IA choisit dans une liste FERMÉE ({a, cible}) ; ici on revérifie chaque action (locataire, logement, tâche
+   qui existent, relance seulement s'il y a un retard, révision seulement si elle est prête) et c'est l'appli qui écrit le bouton et ce qu'il fait.
+   Jamais de code ni d'adresse venant de l'IA. Une relance ouvre l'aperçu de la lettre : rien n'est envoyé sans la personne.
+   Serveur ancien (seulement "boutons" = une page) : on les traduit en actions et on les vérifie pareil. */
+const PAGES_Q = { afaire: "📋 Voir ce qu'il y a à faire", loyers: "💶 Voir les loyers du mois", compta: "📊 Ouvrir la compta", biens: "🏠 Voir mes logements", docs: "📁 Voir les documents", reglages: "⚙️ Ouvrir les réglages", locataires: "🏠 Revenir à l'accueil" };
+function actionQ(x) {
+  const a = String((x && x.a) || ""), c = String((x && (x.cible != null ? x.cible : x.bail || x.bien || x.key || x.h)) || "").trim();
+  if (!c) return null;
+  if (a === "page") return PAGES_Q[c] ? { a, t: PAGES_Q[c], run: () => go(c) } : null;
+  if (a === "tache") { const t = taches().find(t => t.key === c), act = t && actsTache(t)[0]; if (!act || !act[1]) return null;
+    const titre = sansHtml(t.t).replace(/\s+/g, " ").trim(), court = titre.length > 48 ? titre.slice(0, 46).replace(/\s+\S*$/, "") + "…" : titre;
+    return { a, t: `${sansHtml(act[0]).trim()} : ${court}`, run: () => new Function(act[1])() }; }
+  if (["relance", "fiche_bail", "revision"].includes(a)) {
+    const b = bail(c); if (!b) return null; const pn = prenomBrut(b.nom) || b.nom;
+    if (a === "fiche_bail") return { a, t: `👤 Voir la fiche de ${pn}`, run: () => go("bail-" + b.id) };
+    if (a === "relance") { const e = echeancesBail(b).find(e => e.statut === "retard"); return e ? { a, t: `✉️ Relancer ${pn}`, run: () => relance(b.id, e.m) } : null; }
+    const rv = revInfo(b); return rv && rv.statut === "pret" && b.revisable !== false ? { a, t: `📈 Augmenter le loyer de ${pn}`, run: () => revision(b.id) } : null;
+  }
+  if (["fiche_bien", "edit_bien", "prix_achat"].includes(a)) {
+    const bi = bien(c); if (!bi) return null;
+    if (a === "fiche_bien") return { a, t: `🏠 Voir ${bi.nom}`, run: () => go("bien-" + bi.id) };
+    if (a === "prix_achat") return prixAchatDe(bi) ? null : { a, t: "💶 Ajouter le prix d'achat", run: () => ouvrirPrixAchat(bi.id) };
+    return { a, t: `✏️ Compléter ${bi.nom}`, run: () => editBien(bi.id) };
+  }
+  return null;
+}
+function actionsQ(r) {
+  const L = Array.isArray(r && r.actions) ? r.actions : ((r && r.boutons) || []).map(b => { const p = String((b && b.page) || ""), m = /^(bail|bien)-(.+)$/.exec(p); return m ? { a: m[1] === "bail" ? "fiche_bail" : "fiche_bien", cible: m[2] } : { a: "page", cible: p }; });
+  const out = [], vus = new Set();
+  for (const x of L.slice(0, 8)) { let v = null; try { v = actionQ(x); } catch (e) {} if (v && !vus.has(v.t)) { vus.add(v.t); out.push(v); } if (out.length >= 3) break; }
+  return out;
+}
+function faireActionQ(i) { const x = (IA.qacts || [])[i]; if (!x) return; closeOverlay(); x.run(); }
 /* Plus de questions aujourd'hui (ou ce mois-ci) : on le dit, et on propose la suite en un geste (jamais d'impasse) */
 function blocageQ(msg) {
   const c = IA.credits || {};
