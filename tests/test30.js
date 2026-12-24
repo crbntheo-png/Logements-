@@ -14,6 +14,7 @@ const ok = [], ko = []; const check = (c, m) => (c ? ok : ko).push(m);
     p.on('pageerror', e => errs.push(name + ':' + e.message)); p.on('console', m => m.type() === 'error' && !/Failed to load resource/.test(m.text()) && errs.push(name + ':' + m.text()));
     await p.addInitScript(FAKE);
     await p.route('**/jspdf.umd.min.js', r => r.fulfill({ path: __dirname + '/vendor/jspdfpkg/package/dist/jspdf.umd.min.js', contentType: 'application/javascript' }));
+    await p.route('**/xlsx/0.18.5/xlsx.full.min.js', r => r.fulfill({ path: __dirname + '/vendor/xlsxpkg/package/dist/xlsx.full.min.js', contentType: 'application/javascript' }));
     await p.goto('file://' + path.join(__dirname, '..', 'index.html')); await p.waitForTimeout(500);
     await p.evaluate(() => { S = demo(); save(); render(); }); await p.waitForTimeout(300);
     const shot = async (n, full = false) => { await p.waitForTimeout(250); await p.screenshot({ path: `${out}/${name}-${n}.png`, fullPage: full }); const sw = await p.evaluate(() => document.documentElement.scrollWidth); if (sw > vp.width) errs.push(`${name}-${n} overflow ${sw}`); };
@@ -77,7 +78,7 @@ const ok = [], ko = []; const check = (c, m) => (c ? ok : ko).push(m);
     await p.evaluate(async () => { const X = await libXlsx(); const ws = X.utils.aoa_to_sheet([COLS_IMPORT.map(c => c[1]), ['Studio Gare', '1 rue de la Gare', '75010', 'Paris', 'Studio', 20, 'oui', 'Lou Test', 'lou@test.fr', '0611223344', '01/03/2025', 700, 50, 1400, 5], ['Parking', '1 rue de la Gare', '75010', 'Paris', 'Parking / garage', '', 'non', '', '', '', '', '', '', '', '']]); const wb = X.utils.book_new(); X.utils.book_append_sheet(wb, ws, 'a'); window.__xlsx = X.write(wb, { type: 'array', bookType: 'xlsx' }); });
     await p.evaluate(() => { window.choisirFichier = () => Promise.resolve(new File([window.__xlsx], 'a.xlsx')); importTableur(); }); await p.waitForTimeout(200); await p.evaluate(() => lireTableur()); await p.waitForTimeout(800);
     await shot('13-import'); const nb0 = await p.evaluate(() => [S.biens.length, S.baux.length]);
-    await p.click('text=Tout créer'); await p.waitForTimeout(300); const nb1 = await p.evaluate(() => [S.biens.length, S.baux.length, (S.baux.find(x => x.nom === 'Lou Test') || {}).dateEntree]);
+    await p.click('#overlay button:has-text("Tout importer")'); await p.waitForTimeout(300); const nb1 = await p.evaluate(() => [S.biens.length, S.baux.length, (S.baux.find(x => x.nom === 'Lou Test') || {}).dateEntree]);
     check(nb1[0] === nb0[0] + 2 && nb1[1] === nb0[1] + 1 && nb1[2] === '2025-03-01', name + ' : import Excel ' + JSON.stringify([nb0, nb1]));
     // Agenda
     const ics = await p.evaluate(() => { exportAgenda(); return window.__dl.c; });
