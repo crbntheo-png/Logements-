@@ -6405,7 +6405,7 @@ function pageReglages() {
     ${fld(lib("Gérant (signe les documents)", "Ton nom (signe les documents)"), "gerant", s.gerant)}${fld("Ville de signature (\"Fait à…\")", "ville", s.ville)}
     ${fld("Téléphone", "telephone", s.telephone)}${fld(lib("E-mail de la SCI (reçoit une copie de chaque envoi)", "Ton e-mail (reçoit une copie de chaque envoi)"), "email", s.email, "email")}
     ${fld("IBAN pour les loyers", "iban", s.iban, "text", "full")}
-    <label class="fl chk full"><input type="checkbox" name="ibanEspace" ${s.ibanEspace ? "checked" : ""}> Montrer cet IBAN dans l'espace de mes locataires</label>
+    <label class="fl chk full"><input type="checkbox" name="ibanMasque" ${s.ibanMasque ? "checked" : ""}> Masquer mon IBAN dans l'espace locataire</label>
     <p class="note full">✉️ Quittances : prêtes dès que le loyer est reçu. Rien ne part sans que tu aies vu l'aperçu et confirmé l'envoi.</p>
     ${sel("Régime fiscal", "regime", s.regime, [["IR", "Impôt sur le revenu (IR)"], ["IS", "Impôt sur les sociétés (IS)"]], "sci-seul")}
     ${sel("SCI familiale ?", "familiale", s.familiale ? "1" : "0", [["0", "Non, entre amis (bail 6 ans)"], ["1", "Oui, en famille (bail 3 ans)"]], "sci-seul")}
@@ -7685,7 +7685,7 @@ function saveSci(f) {
   d.contacts = (d.contacts || "").split("\n").map(l => l.split(";")).filter(x => x[0].trim()).map(([n, r, e]) => ({ nom: n.trim(), role: (r || "").trim(), email: (e || "").trim() }));
   const nouveauDrive = idDrive(d.drive); delete d.drive; if (nouveauDrive && nouveauDrive !== driveRacine()) { d.driveGenId = ""; d.driveDossiers = [{ id: nouveauDrive, nom: "" }]; DOCS = { etat: "vide", fichiers: [], dossiers: {} }; } d.driveId = nouveauDrive || S.sci.driveId || "";
   d.archiveDrive = d.archiveDrive !== "0";
-  d.ibanEspace = !!d.ibanEspace;
+  d.ibanMasque = !!d.ibanMasque; // IBAN montré aux locataires comme avant, sauf si on coche "Masquer"
   Object.assign(S.sci, d); save(); render(); toast("Enregistré");
 }
 
@@ -8011,7 +8011,7 @@ function donneesPortail(b) {
   const paiements = (S.paiements || []).filter(p => p.bailId === b.id && p.date && +p.montant > 0 && (!b.suiviDepuis || !p.mois || p.mois >= b.suiviDepuis)).sort((x, y) => String(y.date).localeCompare(String(x.date))).slice(0, 36)
     .map(p => ({ date: p.date, montant: r2(+p.montant), m: p.mois || "", mode: MODE_PAIE[p.mode] || "" }));
   const docs = (S.fichiers || []).filter(f => f.bailId === b.id && f.chemin && !f.ancienId && /^(Bail|État des lieux)$/.test(f.cat)).slice(-30).map(f => ({ nom: f.nom, cat: f.cat, date: f.date || "", chemin: f.chemin }));
-  const ibanOk = !!(S.sci.ibanEspace && S.sci.iban), cp = b.coordProposees;
+  const ibanOk = !!(S.sci.iban && !S.sci.ibanMasque), cp = b.coordProposees;
   return { v: 2, maj: new Date().toISOString(), locataire: b.nom, bailleur: estPerso() ? (S.sci.gerant || S.sci.nom || "") : (S.sci.nom || ""), contact: { tel: S.sci.telephone || "", email: S.sci.email || "" },
     logement: adresseBien(bi), loyer: { hc: +b.loyerHC || 0, charges: +b.charges || 0, jour: +b.jourPaiement || 1 }, iban: ibanOk ? S.sci.iban : "", titulaire: ibanOk ? (S.sci.nom || S.sci.gerant || "") : "",
     dette, impayes, refRetard: dette > 0 ? refVirement(b, "") : "", plan: pl && !pl.fait ? { mensualite: +pl.mensualite, fin: pl.fin } : null,
@@ -8052,7 +8052,7 @@ async function ouvrirPortail(bailId) {
     <label class="fl full">Son lien (personnel)<input id="portail_lien" readonly value="${esc(lien)}"></label>
     <div class="full row"><button type="button" class="primary" onclick="copierTexte(document.getElementById('portail_lien').value)">Copier le lien</button>${navigator.share ? `<button type="button" id="portail_partager">Envoyer (WhatsApp, SMS…)</button>` : ""}<a class="btn" href="${esc(lien)}" target="_blank" rel="noopener">Voir ce qu'il voit</a></div>
     <p class="full note">Tout se met à jour tout seul quand tu modifies quelque chose dans l'appli.</p>
-    ${S.sci.iban ? `<label class="fl chk full"><input type="checkbox" id="portail_iban" ${S.sci.ibanEspace ? "checked" : ""} onchange="S.sci.ibanEspace=this.checked;save();toast(this.checked?'✓ Ton IBAN est affiché dans les espaces de tes locataires':'✓ Ton IBAN n\\'est plus affiché')"> Montrer mon IBAN dans son espace</label>` : ""}
+    ${S.sci.iban ? `<label class="fl chk full"><input type="checkbox" id="portail_iban" ${S.sci.ibanMasque ? "checked" : ""} onchange="S.sci.ibanMasque=this.checked;save();toast(this.checked?'✓ Ton IBAN est masqué dans les espaces de tes locataires':'✓ Ton IBAN est de nouveau affiché')"> Masquer mon IBAN dans l'espace locataire</label>` : ""}
     <div class="full"><button type="button" class="danger small" id="portail_off">Désactiver ce lien</button></div>`, () => true, { ok: "Fermer", lecture: true,
     after: () => {
       const pt = document.getElementById("portail_partager"); if (pt) pt.onclick = () => navigator.share({ title: "Votre espace locataire", text: msg }).catch(() => {});

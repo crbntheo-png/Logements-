@@ -1,5 +1,5 @@
 // Espace locataire v2 : ce qu'il doit (ou "Vous êtes à jour ✓"), tout pour payer (montant, date, référence du virement ;
-// IBAN seulement si le propriétaire l'a choisi, éteint par défaut), ses paiements, toutes ses quittances d'un geste (.zip),
+// IBAN montré comme avant, sauf si le propriétaire coche "Masquer"), ses paiements, toutes ses quittances d'un geste (.zip),
 // sa prochaine révision et la fin de son bail ; nouvel e-mail / téléphone envoyé au propriétaire, qui valide (ou refuse)
 // en un geste dans "À faire" : rien n'est remplacé sans lui. Un locataire ne voit rien d'un autre. 390 px, aucune erreur.
 // Mode local (FAKE de test2) ; le serveur est simulé ; la fonction serveur est vérifiée sur son code (même bail que le jeton).
@@ -36,7 +36,7 @@ let ok = 0, ko = 0; const t = (c, m) => { c ? ok++ : ko++; console.log((c ? 'OK 
   const D2 = await p.evaluate(() => JSON.parse(JSON.stringify(donneesPortail(bail('l2')))));
   t(D1.dette === 1040 && D1.impayes.map(x => x.m).join() === '2026-11,2026-12', 'Steve : doit 1 040 € (novembre et décembre) ' + JSON.stringify([D1.dette, D1.impayes]));
   t(D1.prochain && D1.prochain.m === '2027-01' && D1.prochain.ref === 'LOYER 01-2027 STEVE MARTIN' && D1.refRetard === 'LOYER RETARD STEVE MARTIN', 'référence du virement courte, sans accent, avec son nom ' + JSON.stringify([D1.prochain, D1.refRetard]));
-  t(D1.iban === '' && D2.iban === '' && !JSON.stringify(D1).includes('FR76'), 'IBAN pas publié par défaut (case éteinte)');
+  t(D1.iban === 'FR76 3000 4000 0500 0012 3456 789' && D1.titulaire === 'SCI Test' && D2.iban === D1.iban, 'IBAN publié comme avant tant que "Masquer" n\'est pas coché');
   t(D1.revision && D1.revision.date === '2027-03-01' && D1.fin && D1.fin.type === 'renouv' && D1.fin.date === '2031-03-01', 'Steve (bail vide de 6 ans, SCI) : révision le 1er mars 2027, renouvellement le 1er mars 2031 ' + JSON.stringify([D1.revision, D1.fin]));
   t(D2.revision && D2.revision.date === '2027-06-15' && D2.fin && D2.fin.date === '2027-06-15', 'Anne (meublé) : révision et renouvellement le 15 juin 2027 ' + JSON.stringify([D2.revision, D2.fin]));
   t(D1.paiements.length === 2 && D1.paiements[0].date === '2026-10-06' && D2.paiements.length === 6 && D2.paiements.some(x => x.mode === 'Chèque'), 'historique des paiements (du plus récent au plus ancien, moyen de paiement)');
@@ -49,32 +49,33 @@ let ok = 0, ko = 0; const t = (c, m) => { c ? ok++ : ko++; console.log((c ? 'OK 
     window.appelLocataire = async c => { window.__appels.push(c); if (c.action === 'coordonnees') { window.__dep.push({ id: 900 + window.__dep.length, type: 'autre', nom: 'Nouvelles coordonnées ' + JSON.stringify({ email: c.email, tel: c.tel }), statut: 'nouveau', cree_le: new Date().toISOString() }); return { ok: true }; }
       return { ok: true, donnees: don, docs: [], demandes: [], a_signer: [], depots: window.__dep }; };
     window.__dep = depots || []; MODE = 'locataire'; LOC = { etat: 'ok', donnees: don, docs: [], demandes: [], a_signer: [], depots: window.__dep }; render(); }, [don, depots]);
-  await tenant(D1); await p.waitForTimeout(300);
+  await p.evaluate(() => { S.sci.ibanMasque = true; });
+  const D1m = await p.evaluate(() => JSON.parse(JSON.stringify(donneesPortail(bail('l1')))));
+  t(D1m.iban === '' && D1m.titulaire === '' && !JSON.stringify(D1m).includes('FR76'), '"Masquer mon IBAN" coché : plus publié');
+  await tenant(D1m); await p.waitForTimeout(300);
   let v = await p.evaluate(() => { const pg = document.querySelector('.loc-page'), situ = document.querySelector('#loc_situ');
     const n = x => x.replace(/[\u00a0\u202f]/g, ' ');
     return { premier: pg.children[0].id, situ: n(situ.innerText), txt: n(pg.innerText), sw: document.documentElement.scrollWidth, copier: [...situ.querySelectorAll('button')].map(x => x.innerText) }; });
   await p.screenshot({ path: out + '/steve.png', fullPage: true });
   t(v.premier === 'loc_situ' && /Reste à payer : 1 040,00 €/.test(v.situ) && /novembre 2026/i.test(v.situ) && /décembre 2026/i.test(v.situ), 'Steve : ce qu\'il doit en premier, mois par mois');
-  t(/Pour payer/.test(v.situ) && /LOYER RETARD STEVE MARTIN/.test(v.situ) && !/LOYER 01-2027/.test(v.situ) && /À payer maintenant[\s\S]*1 040,00 €/.test(v.situ) && /Prochain loyer/.test(v.situ) && /5 janvier 2027/.test(v.situ) && !/IBAN/.test(v.situ), 'pour payer : montant, date, référence du retard (pas d\'IBAN) ' + JSON.stringify(v.copier));
+  t(/Pour payer/.test(v.situ) && /LOYER RETARD STEVE MARTIN/.test(v.situ) && !/LOYER 01-2027/.test(v.situ) && /À payer maintenant[\s\S]*1 040,00 €/.test(v.situ) && /Prochain loyer/.test(v.situ) && /5 janvier 2027/.test(v.situ) && !/IBAN/.test(v.situ), 'pour payer : montant, date, référence du retard (IBAN masqué) ' + JSON.stringify(v.copier));
   t(/Prochaine révision du loyer\s*possible à partir du 1 mars 2027/i.test(v.txt.replace(/\n/g, ' ')) || /Prochaine révision du loyer[\s\S]*1(er)? mars 2027/.test(v.txt), 'sa prochaine révision');
   t(/Renouvellement du bail[\s\S]*1(er)? mars 2031[\s\S]*sauf congé/.test(v.txt), 'la fin de son bail (renouvellement tout seul, sauf congé)');
   t(/Mes paiements/.test(v.txt) && /520,00 €[\s\S]*reçu le 6 octobre 2026/.test(v.txt), 'ses paiements');
   t(v.sw <= 390, '390 px : rien ne dépasse (' + v.sw + ')');
   // IBAN : seulement quand le propriétaire coche la case
-  await p.evaluate(() => { MODE = window.__mode; S.sci.ibanEspace = true; });
-  const D1i = await p.evaluate(() => JSON.parse(JSON.stringify(donneesPortail(bail('l1')))));
-  t(D1i.iban === 'FR76 3000 4000 0500 0012 3456 789' && D1i.titulaire === 'SCI Test', 'case cochée : IBAN et titulaire publiés');
-  await tenant(D1i); await p.waitForTimeout(200);
+  await p.evaluate(() => { MODE = window.__mode; delete S.sci.ibanMasque; });
+  await tenant(D1); await p.waitForTimeout(200);
   v = await p.evaluate(() => document.querySelector('#loc_situ').innerText);
   t(/IBAN pour le virement[\s\S]*FR76 3000[\s\S]*au nom de SCI Test/.test(v), 'son espace montre l\'IBAN avec un bouton Copier');
-  await p.evaluate(() => { MODE = window.__mode; S.sci.ibanEspace = false; });
+  await p.evaluate(() => { MODE = window.__mode; });
   // Réglages : la case existe, éteinte par défaut
   await p.evaluate(() => { location.hash = 'reglages'; view.rgl = { sci: true }; render(); });
-  v = await p.evaluate(() => { const c = document.querySelector('#fSci input[name=ibanEspace]'); return c ? { coche: c.checked, lab: c.closest('label').innerText.trim() } : null; });
-  t(v && !v.coche && /Montrer cet IBAN dans l'espace de mes locataires/.test(v.lab), 'Réglages : case "Montrer cet IBAN…" éteinte par défaut');
-  await p.evaluate(() => { document.querySelector('#fSci input[name=ibanEspace]').checked = true; saveSci(document.getElementById('fSci')); });
-  t(await p.evaluate(() => S.sci.ibanEspace === true && S.sci.iban === 'FR76 3000 4000 0500 0012 3456 789'), 'cochée puis Enregistrer : retenu, IBAN inchangé');
-  await p.evaluate(() => { S.sci.ibanEspace = false; save(); location.hash = ''; });
+  v = await p.evaluate(() => { const c = document.querySelector('#fSci input[name=ibanMasque]'); return c ? { coche: c.checked, lab: c.closest('label').innerText.trim() } : null; });
+  t(v && !v.coche && /Masquer mon IBAN dans l'espace locataire/.test(v.lab), 'Réglages : case "Masquer mon IBAN dans l\'espace locataire", pas cochée par défaut');
+  await p.evaluate(() => { document.querySelector('#fSci input[name=ibanMasque]').checked = true; saveSci(document.getElementById('fSci')); });
+  t(await p.evaluate(() => S.sci.ibanMasque === true && donneesPortail(bail('l1')).iban === '' && S.sci.iban === 'FR76 3000 4000 0500 0012 3456 789'), 'cochée puis Enregistrer : masqué, IBAN gardé dans Réglages');
+  await p.evaluate(() => { S.sci.ibanMasque = false; save(); location.hash = ''; });
   // 3. Anne : à jour, toutes ses quittances d'un geste
   await tenant(D2); await p.waitForTimeout(300);
   v = await p.evaluate(() => ({ situ: document.querySelector('#loc_situ').innerText, coche: !!document.querySelector('#loc_situ .gros-msg.ok > b svg.ic'), zip: document.querySelector('#loc_zip') && document.querySelector('#loc_zip').innerText, h: document.querySelector('#loc_zip') && Math.round(document.querySelector('#loc_zip').getBoundingClientRect().height), quitt: document.querySelectorAll('#loc_quitt button').length }));
