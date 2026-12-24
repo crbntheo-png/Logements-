@@ -6009,7 +6009,7 @@ function tacheGmbi() {
 const espaceRecent = () => { if (!SB || !ESPACE) return false; const e = (ESPACES || []).find(x => x.id === ESPACE); return !!e && (!e.cree_le || daysBetween(new Date(e.cree_le), TODAY) < 30); };
 function commentGmbi() {
   const lien = estPerso() ? "https://cfspart.impots.gouv.fr/" : "https://cfspro.impots.gouv.fr/", key = "gmbi-" + TODAY.getFullYear();
-  modal("Déclaration d'occupation", `<ol class="full">
+  modal("Déclaration d'occupation", `<p class="full note">C'est quoi ?${cq("gmbi")}</p><ol class="full">
     <li>Ouvre ${estPerso() ? "ton espace particulier" : "l'espace professionnel de la SCI"} sur impots.gouv.</li>
     <li>Va dans « Biens immobiliers » (Gérer mes biens immobiliers).</li>
     <li>Pour chaque logement de la liste, indique qui l'occupe et depuis quand.</li></ol>
@@ -6938,7 +6938,7 @@ function editBien(id) {
     ${sel("Classe DPE", "dpe", b.dpe || "", [["", "—"], ...["A", "B", "C", "D", "E", "F", "G"].map(x => [x, x])])}${fld("DPE valable jusqu'au", "dpeValidite", b.dpeValidite, "date")}
     ${fld("Numéro du DPE (13 caractères, en haut du DPE)", "dpeNumero", b.dpeNumero, "text", "full", 'maxlength="13" autocapitalize="characters" spellcheck="false" placeholder="ex : 2350E1960061Z"')}
     ${fld("Année de construction", "annee", b.annee, "number")}${fld("Loyer indicatif HC (€)", "loyerRef", b.loyerRef, "number")}
-    ${fld("Échéance assurance PNO", "pnoEcheance", b.pnoEcheance, "date")}${fld("Prix d'achat, frais compris (€)", "prixAchat", b.prixAchat, "number")}
+    ${fld(`<span>Échéance assurance PNO${cq("pno")}</span>`, "pnoEcheance", b.pnoEcheance, "date")}${fld("Prix d'achat, frais compris (€)", "prixAchat", b.prixAchat, "number")}
     ${fld("Diagnostic électricité valable jusqu'au", "diagElecFin", b.diagElecFin, "date")}${fld("Diagnostic gaz valable jusqu'au", "diagGazFin", b.diagGazFin, "date")}
     ${b.immeuble ? "" : fld("Tantièmes dans l'immeuble (facultatif, sert à répartir taxe et prix)", "tantiemes", b.tantiemes, "number", "full")}
     ${sel("Chauffage", "chauffage", b.chauffage || "", [["", "—"], ...ENERGIES])}${sel("Eau chaude", "eauChaude", b.eauChaude || "", [["", "—"], ...ENERGIES])}
@@ -10225,7 +10225,7 @@ async function opsReleveFichier(f) {
 }
 function lancerRevueReleve(ops) {
   RELEVE = rapprocher(ops);
-  if (!RELEVE.length && ops.length && !fait("rel-" + CUR)) { S.faits["rel-" + CUR] = iso(TODAY); save(); render(); }
+  if (!RELEVE.length && ops.length && !fait("rel-" + CUR)) { S.faits["rel-" + CUR] = iso(TODAY); saveAuto(); render(); }
   if (!RELEVE.length) { toastActions(ops.length ? "✓ Tout ce relevé est déjà dans l'appli." : "Aucune opération trouvée dans ce relevé.", ops.length ? [] : [["Voir le bon document", "importerReleve()"]]); return; }
   setTimeout(revueReleve, 30);
 }
@@ -12641,7 +12641,7 @@ function annonce(bienId) {
   const bi = bien(bienId), dernier = S.baux.filter(b => b.bienId === bienId).sort((a, b) => b.dateEntree.localeCompare(a.dateEntree))[0], l = dernier ? loyerAt(dernier, CUR) : { hc: +bi.loyerRef || 0, ch: 0 };
   const meuble = bi.meuble === "meuble";
   modal(`Annonce — ${esc(bi.nom)}`, `${bi.dpe === "G" ? `<div class="full">${grosMsg("stop", "DPE G : location interdite", "Depuis le 1er janvier 2025, un logement classé G ne peut pas être loué à un nouveau locataire. Fais d'abord les travaux, puis refais le DPE.")}</div>` : ""}${fld("Loyer hors charges (€)", "hc", bi.annonce && bi.annonce.hc || l.hc, "number")}${fld("Charges (€)", "ch", bi.annonce && bi.annonce.ch || l.ch, "number")}
-    ${sel("Charges", "mode", meuble ? "forfait" : "provision", [["provision", "Provision (régularisée chaque année)"], ["forfait", "Forfait"]])}${fld("Disponible le", "dispo", bi.annonce && bi.annonce.dispo || iso(TODAY), "date")}
+    ${sel(`<span>Charges${cq("provision")}</span>`, "mode", meuble ? "forfait" : "provision", [["provision", "Provision (régularisée chaque année)"], ["forfait", "Forfait"]])}${fld("Disponible le", "dispo", bi.annonce && bi.annonce.dispo || iso(TODAY), "date")}
     ${fld("Dépenses d'énergie estimées par an (sur le DPE)", "energie", bi.annonce && bi.annonce.energie || "", "text", "full", 'placeholder="Entre 900 € et 1 250 €"')}
     ${area("Quelques mots sur le logement (lumière, quartier, transports…)", "plus", bi.annonce && bi.annonce.plus || "")}`,
     d => { const bi = bien(bienId); bi.annonce = d; setTimeout(() => texteAnnonce(bienId), 60); }, { ok: "Écrire l'annonce" });
