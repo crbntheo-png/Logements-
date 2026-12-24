@@ -7855,7 +7855,7 @@ function appliquerSignatures() {
     const k = bloc.children[+i]; if (!k) return;
     k.querySelectorAll(".small").forEach(x => { if (/^signature/i.test(x.textContent.trim())) x.remove(); });
     const d = new Date(g.quand);
-    k.insertAdjacentHTML("beforeend", `<span class="small sig-l">${g.lu ? "Lu et approuvé. " : ""}${g.distance ? "Signé à distance (espace locataire)" : "Signé sur écran"} par ${esc(g.nom)} le ${d.toLocaleDateString("fr-FR")} à ${d.toLocaleTimeString("fr-FR", { hour: "2-digit", minute: "2-digit" })}${g.ref ? ` · réf. ${esc(g.ref)}` : ""}</span><img class="sig-img" alt="Signature de ${esc(g.nom)}" src="${g.img}" data-w="${g.w}" data-h="${g.h}">`);
+    k.insertAdjacentHTML("beforeend", `<span class="small sig-l">${g.lu ? "Lu et approuvé. " : ""}${g.distance ? "Signé à distance (espace locataire)" : "Signé sur écran"} par ${esc(g.nom)} le ${d.toLocaleDateString("fr-FR")} à ${d.toLocaleTimeString("fr-FR", { hour: "2-digit", minute: "2-digit" })}${g.ref ? ` · réf. ${esc(g.ref)}` : ""}</span><img class="sig-img" alt="Signature de ${esc(g.nom)}" src="${imgSig(g.img)}" data-w="${+g.w || 300}" data-h="${+g.h || 100}">`);
   });
   CURDOC.html = t.innerHTML;
   const p = document.getElementById("paper"); if (p) p.innerHTML = CURDOC.html;
@@ -12268,8 +12268,8 @@ async function ouvrirSigneDistance(id) {
   const r = await SB.from("signatures_distance").select("*").eq("id", id).single(); if (r.error) { toast(r.error.message); return; }
   const x = r.data, emp = await sha256hex(x.base_html);
   if (emp !== x.empreinte) { toast("⚠️ Le document a été modifié depuis l'envoi : signature refusée."); return; }
-  showDoc(x.base_html, { titre: x.titre, bailId: x.bail_id, bienId: x.bien_id });
-  CURDOC.base = x.base_html; CURDOC.sigs = Object.assign({}, x.sigs || {}, { [x.index_locataire]: Object.assign({}, x.signature, { ref: x.empreinte.slice(0, 10) }) });
+  showDoc(sansScript(x.base_html), { titre: x.titre, bailId: x.bail_id, bienId: x.bien_id });
+  CURDOC.base = sansScript(x.base_html); CURDOC.sigs = Object.assign({}, x.sigs || {}, { [x.index_locataire]: Object.assign({}, x.signature, { ref: x.empreinte.slice(0, 10) }) });
   CURDOC.sigDistance = true; CURDOC.sigDistanceId = x.id; CURDOC.range = false; appliquerSignatures(); panneauSignature();
 }
 /* ---- Papiers envoyés par le locataire depuis son espace (attestation d'assurance, entretien du chauffage) ---- */
@@ -12335,11 +12335,17 @@ function demanderPapierEspace(bailId, papier) {
 }
 
 /* ---- Côté locataire : lire et signer ---- */
-const sansScript = h => String(h || "").replace(/<script[\s\S]*?<\/script>/gi, "").replace(/ on[a-z]+="[^"]*"/gi, "");
+// HTML venu de la base (document à signer, écrit par un membre de l'espace) : nettoyé dans un document inerte avant affichage (sécurité)
+const sansScript = h => { const d = new DOMParser().parseFromString(String(h || ""), "text/html");
+  d.querySelectorAll("script,iframe,frame,object,embed,link,meta,base,form,animate,set,noscript,template").forEach(x => x.remove());
+  d.body.querySelectorAll("*").forEach(x => [...x.attributes].forEach(a => { const n = a.name.toLowerCase(), v = a.value.replace(/[\s\u0000-\u001f]/g, "").toLowerCase();
+    if (n.startsWith("on") || n === "srcdoc" || (/^(href|src|xlink:href|action|formaction|poster|background)$/.test(n) && /^(javascript|vbscript|data:(?!image\/(png|jpe?g|webp|gif);))/.test(v))) x.removeAttribute(a.name); }));
+  return d.body.innerHTML; };
+const imgSig = s => /^data:image\/(png|jpeg);base64,[A-Za-z0-9+/=]+$/.test(String(s || "")) ? s : "";
 function lireASigner(id) {
   const x = (LOC.a_signer || []).find(y => y.id === id); if (!x) return;
   const t = document.createElement("div"); t.innerHTML = sansScript(x.base_html);
-  const bloc = t.querySelector(".sign"); if (bloc) Object.entries(x.sigs || {}).forEach(([i, g]) => { const k = bloc.children[+i]; if (k && g && g.img) k.insertAdjacentHTML("beforeend", `<span class="small sig-l">Signé par ${esc(g.nom)}</span><img class="sig-img" alt="" src="${g.img}">`); });
+  const bloc = t.querySelector(".sign"); if (bloc) Object.entries(x.sigs || {}).forEach(([i, g]) => { const k = bloc.children[+i]; if (k && g && g.img) k.insertAdjacentHTML("beforeend", `<span class="small sig-l">Signé par ${esc(g.nom)}</span><img class="sig-img" alt="" src="${imgSig(g.img)}">`); });
   const ov = document.getElementById("overlay");
   ov.innerHTML = `<div class="docwrap"><div class="docbar"><div class="row"><button class="icon-btn fermer" onclick="closeOverlay()" aria-label="Fermer">✕</button><b class="doc-t">${esc(x.titre)}</b></div><div class="row"><button class="primary" onclick="padSignatureLocataire('${x.id}')">✍️ Signer</button></div></div>
     <div class="paper" id="paper">${t.innerHTML}</div><div class="loc-signer"><button class="primary big" onclick="padSignatureLocataire('${x.id}')">✍️ J'ai lu, je signe</button></div></div>`;
