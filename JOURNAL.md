@@ -87,6 +87,12 @@ Payant, seulement si les demandes d'intégration le justifient : Bridge/Powens (
 
 ## Historique
 
+### 24/12/2026 (suite) : réglages serveur appliqués (accord de Théo)
+- supabase/signature_associe.sql appliqué (colonne jeton_hash) ; fonctions locataire (v10) et notifier (v29) déployées : signature du PV d'AG à distance active.
+- supabase/securite_20261224.sql appliqué : espaces_renommer = éditeur seulement, colonne nom seulement ; invitations_annuler = éditeur ou invité ; sigd_modifier = statut range / annule seulement ; TRUNCATE et schéma net retirés à anon / authenticated (0 droit TRUNCATE restant vérifié).
+- Code de connexion par e-mail : valable 10 min (mailer_otp_exp 3600 → 600), toujours 6 chiffres.
+- test76 16 OK, test77 12 OK après application ; aucune erreur remontée.
+
 ### 24/12/2026 : fiabilité, audit téléphone n°2, PV signé au doigt, sécurité (en ligne le 24/12 après accord de Théo)
 - Fiabilité (0291198) : envoi groupé des quittances qui ne finissait jamais si on fermait la fenêtre (Point du mois bloqué) ; restaurerSauvegarde garde les périodes clôturées ; 13 espaces de test supprimés (tests/nettoyer_test.js, tests/menage.js) ; test2 / test150.
 - Audit téléphone n°2 (352d0d3) : 16 corrections (fiche locataire 7 047 → 3 254 px, mode sombre de l'assistant, Résumé IS "Entrées − sorties", Compta moins chargée, cibles 44 px…). test151.
