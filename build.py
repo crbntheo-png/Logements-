@@ -191,7 +191,7 @@ self.addEventListener("notificationclick", e => {{
   e.waitUntil(clients.matchAll({{ type: "window", includeUncontrolled: true }}).then(l => {{ const c = l.find(x => x.url.startsWith(self.registration.scope)); if (c) {{ c.navigate(url).catch(() => {{}}); return c.focus(); }} return clients.openWindow(url); }}));
 }});
 """)
-    open(os.path.join(DIST, "_headers"), "w").write("/manifest.webmanifest\n  Content-Type: application/manifest+json\n/sw.js\n  Cache-Control: no-cache\n/index.html\n  Cache-Control: no-cache\n/version.json\n  Cache-Control: no-store\n/\n  Cache-Control: no-cache\n")
+    open(os.path.join(DIST, "_headers"), "w").write("/manifest.webmanifest\n  Content-Type: application/manifest+json\n/sw.js\n  Cache-Control: no-cache\n/index.html\n  Cache-Control: no-cache\n/version.json\n  Cache-Control: no-store\n/\n  Cache-Control: no-cache\n/*\n  X-Content-Type-Options: nosniff\n  X-Frame-Options: DENY\n  Referrer-Policy: strict-origin-when-cross-origin\n")
     page_confidentialite(open(os.path.join(ICI, "index.html"), encoding="utf-8").read())
     print("dist/ prêt :", sorted(os.listdir(DIST)))
 
