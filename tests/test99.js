@@ -28,9 +28,10 @@ let KO = 0; const ok = (n, v) => { console.log((v ? '  ✓ ' : '  ✗ ') + n); i
     await p.click('#app .pose-q'); await p.waitForTimeout(300);
     ok('fenêtre avec exemples de questions', await p.locator('#mform .q-ex .chip').count() === 4);
     await p.locator('#mform .q-ex .chip').first().click();
-    ok('un exemple remplit la question', /Qui me doit/.test(await p.inputValue('#mform [name=q]')));
-    await p.click('#mform > .full.row button.primary');
-    await p.waitForSelector('#q_rep .q-rep, #q_rep .note:not(:has(.spin))', { timeout: 90000 });
+    // Toucher un exemple pose directement la question (plus besoin d'appuyer sur "Demander")
+    await p.waitForTimeout(300);
+    ok('un exemple pose directement la question', /Qui me doit/.test(await p.evaluate(() => (document.querySelector('#q_rep .q-moi') || {}).textContent || '')));
+    await p.waitForSelector('#q_rep .q-rep, #q_rep .note:not(:has(.spin))', { timeout: 90000 }).catch(async e => { console.log('    #q_rep =', await p.evaluate(() => (document.querySelector('#q_rep') || {}).innerHTML || 'ABSENT')); throw e; });
     const rep = await p.evaluate(() => ({ t: (document.querySelector('#q_rep') || {}).innerText || '', btns: [...document.querySelectorAll('#q_rep .q-acts button')].map(x => x.dataset.qa + ' ' + x.textContent.trim()), acts: (IA.qacts || []).map(x => x.a) }));
     console.log('    Réponse :', rep.t.replace(/\s+/g, ' ').slice(0, 400)); console.log('    Boutons :', rep.btns.join(' | '));
     ok('réponse reçue', /Paul/.test(rep.t));
