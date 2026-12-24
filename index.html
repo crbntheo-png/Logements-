@@ -10259,8 +10259,8 @@ async function ouvrirPvSigne(y) {
   if (g.pvSur && g.pvSur.emp === emp) Object.assign(sigs, g.pvSur.sigs);
   ok.forEach(x => { Object.entries(x.sigs || {}).forEach(([k, v]) => { if (!sigs[k]) sigs[k] = v; }); if (x.statut === "signe" && x.signature) sigs[x.index_locataire] = Object.assign({}, x.signature, { ref: emp.slice(0, 10) }); });
   const o = optionsPv(y) || {};
-  showDoc(base, { titre: `Assemblée générale ${y}`, fichier: `PV-AG-${slug(S.sci.nom || "SCI")}-${y}`, agPv: y });
-  CURDOC.sigs = sigs; CURDOC.range = false; CURDOC.pvDistIds = ok.filter(x => x.statut === "signe").map(x => x.id); appliquerSignatures(); panneauSignature(L.length > ok.length ? "Un ancien lien concerne une autre version du PV : il n'est pas pris." : "");
+  showDoc(sansScript(base), { titre: `Assemblée générale ${y}`, fichier: `PV-AG-${slug(S.sci.nom || "SCI")}-${y}`, agPv: y }); // affiché nettoyé (rangée écrite par un membre)
+  CURDOC.baseBrut = base; CURDOC.sigs = sigs; CURDOC.range = false; CURDOC.pvDistIds = ok.filter(x => x.statut === "signe").map(x => x.id); appliquerSignatures(); panneauSignature(L.length > ok.length ? "Un ancien lien concerne une autre version du PV : il n'est pas pris." : "");
   return o;
 }
 async function rangerPvSigne(bt) {
@@ -10268,7 +10268,7 @@ async function rangerPvSigne(bt) {
   if (!sg[0]) { toast("Le gérant, président de séance, signe d'abord (obligatoire)."); return; }
   if (bt) { bt.disabled = true; bt.textContent = "Rangement…"; }
   try {
-    const embT = await sha256hex(CURDOC.base), q = new Date(), hm = q.toLocaleTimeString("fr-FR", { hour: "2-digit", minute: "2-digit" });
+    const embT = await sha256hex(CURDOC.baseBrut || CURDOC.base), q = new Date(), hm = q.toLocaleTimeString("fr-FR", { hour: "2-digit", minute: "2-digit" }); // embT : empreinte du texte signé (brut, comme à distance)
     const liste = L.filter(x => sg[x.i]).map(x => ({ role: x.role, nom: sg[x.i].nom, quand: sg[x.i].quand, distance: !!sg[x.i].distance })), manque = L.filter(x => !sg[x.i]).map(x => x.nom || x.role);
     const html = CURDOC.html + `<p class="small">Signatures électroniques simples (tracé au doigt sur écran${liste.some(x => x.distance) ? ", ou à distance par lien privé" : ""}). Empreinte SHA-256 du texte signé : ${embT}. Rangé le ${q.toLocaleDateString("fr-FR")} à ${hm}.${manque.length ? ` Pas encore signé par : ${manque.map(esc).join(", ")}.` : ""}</p>`;
     const doc = await pdfDe(html, []), blob = doc.output("blob"), emp = await empreinteOctets(blob);
@@ -12502,11 +12502,13 @@ function demanderPapierEspace(bailId, papier) {
 
 /* ---- Côté locataire : lire et signer ---- */
 // HTML venu de la base (document à signer, écrit par un membre de l'espace) : nettoyé dans un document inerte avant affichage (sécurité)
-const sansScript = h => { const d = new DOMParser().parseFromString(String(h || ""), "text/html");
-  d.querySelectorAll("script,iframe,frame,object,embed,link,meta,base,form,animate,set,noscript,template").forEach(x => x.remove());
+const sansScript1 = h => { const d = new DOMParser().parseFromString(String(h || ""), "text/html");
+  d.querySelectorAll("script,iframe,frame,object,embed,link,meta,base,form,animate,set,noscript,template,math").forEach(x => x.remove());
   d.body.querySelectorAll("*").forEach(x => [...x.attributes].forEach(a => { const n = a.name.toLowerCase(), v = a.value.replace(/[\s\u0000-\u001f]/g, "").toLowerCase();
     if (n.startsWith("on") || n === "srcdoc" || (/^(href|src|xlink:href|action|formaction|poster|background)$/.test(n) && /^(javascript|vbscript|data:(?!image\/(png|jpe?g|webp|gif);))/.test(v))) x.removeAttribute(a.name); }));
   return d.body.innerHTML; };
+/* Nettoyé jusqu'à ce que le résultat ne bouge plus (le navigateur peut remettre en forme un HTML piégé : "mutation XSS") ; 4 tours au plus, sinon rien */
+const sansScript = h => { let a = String(h || ""); for (let i = 0; i < 4; i++) { const n = sansScript1(a); if (n === a) return a; a = n; } return ""; };
 const imgSig = s => /^data:image\/(png|jpeg);base64,[A-Za-z0-9+/=]+$/.test(String(s || "")) ? s : "";
 function lireASigner(id) {
   const x = (LOC.a_signer || []).find(y => y.id === id); if (!x) return;
@@ -12558,7 +12560,7 @@ async function demarrerSignataire() {
 /* le document avec les signatures déjà faites, dans les bonnes cases */
 function htmlAvecSigs(base, sigs) {
   const t = document.createElement("div"); t.innerHTML = sansScript(base); const C = casesSig(t);
-  Object.entries(sigs || {}).forEach(([i, g]) => { const k = C[+i]; if (k && g && g.img) k.insertAdjacentHTML("beforeend", `<span class="small sig-l">Signé par ${esc(g.nom)}</span><img class="sig-img" alt="" src="${esc(g.img)}">`); });
+  Object.entries(sigs || {}).forEach(([i, g]) => { const k = C[+i]; if (k && g && g.img) k.insertAdjacentHTML("beforeend", `<span class="small sig-l">Signé par ${esc(g.nom)}</span><img class="sig-img" alt="" src="${imgSig(g.img)}">`); });
   return t.innerHTML;
 }
 function pageSignataire() {
