@@ -2,6 +2,7 @@
 // le locataire envoie sa photo/PDF depuis son espace, le document arrive dans le logement, À faire "🛡️ X a envoyé son
 // attestation" (IA / Voir / C'est bon) à la place de la demande, "C'est bon" enregistre la date de fin.
 const { chromium } = require('playwright');
+const menage = require('./menage');
 const http = require('http'), fs = require('fs'), path = require('path');
 const DIST = path.join(__dirname, '..', 'dist');
 const types = { '.html': 'text/html', '.js': 'application/javascript', '.png': 'image/png', '.webmanifest': 'application/manifest+json' };
@@ -16,6 +17,7 @@ const OUT = __dirname + '/shots73';
   await p.goto('http://localhost:8099/'); await p.waitForTimeout(1200);
   await p.evaluate(async () => { const r = await SB.auth.signInWithPassword({ email: 'test-a@gestion-test.fr', password: 'TestMotDePasse-2026!' }); await apresConnexion(r.data.user); });
   await p.waitForTimeout(1500); await p.evaluate(() => { MODE = 'nouvel-espace'; render(); }); await p.fill('#esp_nom', 'Test assurance'); await p.click('#esp_btn'); await p.waitForTimeout(2000);
+  menage(await p.evaluate(() => ESPACE)); // supprimé à la fin même si le test plante (tests/menage.js)
   const ESP = await p.evaluate(() => ESPACE);
   await p.evaluate(async () => { S.sci.nom = 'SCI Test';
     S.biens.push({ id: 'b1', nom: 'Studio', adresse: '1 rue des Lilas', cp: '35000', ville: 'Rennes' });

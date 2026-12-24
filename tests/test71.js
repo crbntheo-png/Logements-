@@ -3,6 +3,7 @@
 // Les mois suivent la date du jour : "novembre" = le mois en cours, "octobre" = le mois dernier (le premier qu'on peut clôturer),
 // "septembre" = le mois d'avant (les noms gardés dans les messages viennent du premier jour où le test a été écrit, en novembre).
 const { chromium } = require('playwright');
+const menage = require('./menage');
 const http = require('http'), fs = require('fs'), path = require('path');
 const DIST = path.join(__dirname, '..', 'dist');
 const types = { '.html': 'text/html', '.js': 'application/javascript', '.png': 'image/png', '.webmanifest': 'application/manifest+json' };
@@ -16,6 +17,7 @@ const attendre = ms => new Promise(r => setTimeout(r, ms));
   await p.goto('http://localhost:8099/'); await p.waitForTimeout(1200);
   await p.evaluate(async () => { const r = await SB.auth.signInWithPassword({ email: 'test-a@gestion-test.fr', password: 'TestMotDePasse-2026!' }); await apresConnexion(r.data.user); });
   await p.waitForTimeout(1500); await p.evaluate(() => { MODE = 'nouvel-espace'; render(); }); await p.fill('#esp_nom', 'Test clôture'); await p.click('#esp_btn'); await p.waitForTimeout(2000);
+  menage(await p.evaluate(() => ESPACE)); // supprimé à la fin même si le test plante (tests/menage.js)
   const M = await p.evaluate(() => ({ nov: CUR, oct: addM(CUR, -1), sep: addM(CUR, -2), lOct: fm(addM(CUR, -1)), lSep: fm(addM(CUR, -2)) }));
   console.log('mois du test :', JSON.stringify(M));
   await p.evaluate(async M => {

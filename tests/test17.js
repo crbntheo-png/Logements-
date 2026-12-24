@@ -1,4 +1,5 @@
 const { chromium } = require('playwright');
+const menage = require('./menage');
 const http = require('http'), fs = require('fs'), path = require('path'), { execSync } = require('child_process');
 const DIST = require('path').join(__dirname, '..', 'dist'), GTP = '1be09613-be2e-49f7-85ca-583ebecc723c';
 const sql = q => execSync(`python3 ${__dirname}/sql.py ${JSON.stringify(q)}`, { env: process.env }).toString();
@@ -14,6 +15,7 @@ const srv = http.createServer((q, r) => { let f = path.join(DIST, decodeURICompo
   await p.waitForTimeout(1200);
   if (await p.evaluate(() => MODE) !== 'nouvel-espace') await p.evaluate(() => { MODE = 'nouvel-espace'; render(); });
   await p.fill('#esp_nom', 'Copie GTP'); await p.click('#esp_btn'); await p.waitForTimeout(1500);
+  menage(await p.evaluate(() => ESPACE)); // supprimé à la fin même si le test plante (tests/menage.js)
   const E = await p.evaluate(() => ESPACE);
   sql(`insert into docs (espace_id, coll, doc_id, data) select '${E}', coll, doc_id, data from docs where espace_id='${GTP}' on conflict (espace_id, coll, doc_id) do update set data = excluded.data; insert into banque select '${E}', tx_id, date, montant, libelle, compte from banque where espace_id='${GTP}'; insert into banque_comptes select '${E}', compte_id, nom, solde, maj_le from banque_comptes where espace_id='${GTP}'; insert into banque_liens (espace_id, derniere_synchro) values ('${E}', now());`);
   await p.reload(); await p.waitForTimeout(4000);

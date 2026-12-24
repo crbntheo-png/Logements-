@@ -2,6 +2,7 @@
 // Assistant une question à la fois, photo jointe (rangée + reliée), "Pas de facture", "Comment l'obtenir ?", message tout prêt,
 // commentaires, facture reçue reliée au paiement (pas de doublon), boîte à documents, À faire, pack comptable (.zip).
 const { chromium, devices } = require('playwright');
+const menage = require('./menage');
 const http = require('http'), fs = require('fs'), path = require('path');
 const DIST = path.join(__dirname, '..', 'dist');
 const types = { '.html': 'text/html', '.js': 'application/javascript', '.png': 'image/png', '.webmanifest': 'application/manifest+json' };
@@ -26,6 +27,7 @@ function pdf(lignes) {
   await p.goto('http://localhost:8099/'); await p.waitForTimeout(1200);
   await p.evaluate(async () => { const r = await SB.auth.signInWithPassword({ email: 'test-a@gestion-test.fr', password: 'TestMotDePasse-2026!' }); await apresConnexion(r.data.user); });
   await p.waitForTimeout(1500); await p.evaluate(() => { MODE = 'nouvel-espace'; render(); }); await p.fill('#esp_nom', 'Test factures'); await p.click('#esp_btn'); await p.waitForTimeout(2000);
+  menage(await p.evaluate(() => ESPACE)); // supprimé à la fin même si le test plante (tests/menage.js)
   const ESP = await p.evaluate(() => ESPACE);
   try {
     const Y = await p.evaluate(async () => { await chargerMembres(); const Y = TODAY.getFullYear(), m = String(TODAY.getMonth() + 1).padStart(2, '0'), j = n => `${Y}-${m}-${String(n).padStart(2, '0')}`;

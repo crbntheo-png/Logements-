@@ -1,5 +1,6 @@
 // IA : lire un vrai bail PDF et remplir la fiche du locataire (bouton du formulaire, et depuis la carte de l'IA / Drive partagé)
 const { chromium } = require('playwright');
+const menage = require('./menage');
 const http = require('http'), fs = require('fs'), path = require('path');
 const DIST = path.join(__dirname, '..', 'dist');
 const types = { '.html': 'text/html', '.js': 'application/javascript', '.png': 'image/png', '.webmanifest': 'application/manifest+json' };
@@ -26,6 +27,7 @@ const BAIL = `<html><body style="font-family:serif;font-size:12pt;line-height:1.
   await p.goto('http://localhost:8099/'); await p.waitForTimeout(1200);
   await p.evaluate(async () => { const r = await SB.auth.signInWithPassword({ email: 'test-a@gestion-test.fr', password: 'TestMotDePasse-2026!' }); await apresConnexion(r.data.user); });
   await p.waitForTimeout(1500); await p.evaluate(() => { MODE = 'nouvel-espace'; render(); }); await p.fill('#esp_nom', 'Test bail IA'); await p.click('#esp_btn'); await p.waitForTimeout(2000);
+  menage(await p.evaluate(() => ESPACE)); // supprimé à la fin même si le test plante (tests/menage.js)
   await p.evaluate(() => { S.biens.push({ id: 'b41', nom: '41 Beauchamps', adresse: '41 rue de Beauchamps', cp: '35000', ville: 'Rennes', meuble: 'vide' }, { id: 'b43', nom: '43 Beauchamps', adresse: '43 rue de Beauchamps', cp: '35000', ville: 'Rennes', meuble: 'vide' }); save(); go('locataires'); render(); });
   // 1. Bouton du formulaire
   await p.evaluate(() => editBail(null)); await p.waitForTimeout(300);
