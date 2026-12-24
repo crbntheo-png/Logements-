@@ -22,8 +22,8 @@ let ok = 0, ko = 0; const t = (c, m) => { c ? ok++ : ko++; console.log((c ? 'OK 
     S.biens.push({ id: 'b1', nom: 'Studio', adresse: '1 rue des Lilas', cp: '35000', ville: 'Rennes', chauffage: 'Individuel électrique' },
       { id: 'b2', nom: 'T2', adresse: '2 rue des Roses', cp: '35000', ville: 'Rennes', chauffage: 'Individuel électrique' });
     const base = { typeBail: 'vide', loyerHC: '500', charges: '20', jourPaiement: '5', revisions: [], assuranceFin: '2027-09-30' };
-    S.baux.push({ ...base, id: 'l1', bienId: 'b1', nom: 'Steve Martin', email: 'steve@ancien.fr', telephone: '0600000001', dateEntree: '2025-03-01', suiviDepuis: '2026-09' },
-      { ...base, id: 'l2', bienId: 'b2', nom: 'Anne Durand', email: 'anne@secret.fr', telephone: '0699999999', typeBail: 'meuble', loyerHC: '610', dateEntree: '2025-06-15', suiviDepuis: '2026-07' });
+    S.baux.push({ ...base, id: 'l1', bienId: 'b1', nom: 'Steve Martin', email: 'steve@ancien.fr', tel: '0600000001', dateEntree: '2025-03-01', suiviDepuis: '2026-09' },
+      { ...base, id: 'l2', bienId: 'b2', nom: 'Anne Durand', email: 'anne@secret.fr', tel: '0699999999', typeBail: 'meuble', loyerHC: '610', dateEntree: '2025-06-15', suiviDepuis: '2026-07' });
     // Steve : septembre et octobre payés, novembre pas payé, décembre pas payé (en retard depuis le 5)
     S.paiements.push({ id: 'p1', bailId: 'l1', mois: '2026-09', montant: 520, date: '2026-09-04', mode: 'virement' }, { id: 'p2', bailId: 'l1', mois: '2026-10', montant: 520, date: '2026-10-06', mode: 'virement' });
     // Anne : tout payé de juillet à décembre
@@ -49,7 +49,7 @@ let ok = 0, ko = 0; const t = (c, m) => { c ? ok++ : ko++; console.log((c ? 'OK 
     window.appelLocataire = async c => { window.__appels.push(c); if (c.action === 'coordonnees') { window.__dep.push({ id: 900 + window.__dep.length, type: 'autre', nom: 'Nouvelles coordonnées ' + JSON.stringify({ email: c.email, tel: c.tel }), statut: 'nouveau', cree_le: new Date().toISOString() }); return { ok: true }; }
       return { ok: true, donnees: don, docs: [], demandes: [], a_signer: [], depots: window.__dep }; };
     window.__dep = depots || []; MODE = 'locataire'; LOC = { etat: 'ok', donnees: don, docs: [], demandes: [], a_signer: [], depots: window.__dep }; render(); }, [don, depots]);
-  await p.evaluate(() => { S.sci.ibanMasque = true; });
+  await p.evaluate(() => { S.sci.ibanMasque = true; save(); });
   const D1m = await p.evaluate(() => JSON.parse(JSON.stringify(donneesPortail(bail('l1')))));
   t(D1m.iban === '' && D1m.titulaire === '' && !JSON.stringify(D1m).includes('FR76'), '"Masquer mon IBAN" coché : plus publié');
   await tenant(D1m); await p.waitForTimeout(300);
@@ -110,11 +110,11 @@ let ok = 0, ko = 0; const t = (c, m) => { c ? ok++ : ko++; console.log((c ? 'OK 
   const autres = await ownerTasks();
   t(JSON.stringify(autres.filter(k => !k.startsWith('coord-'))) === JSON.stringify(tachesAvant), 'les autres tâches n\'ont pas bougé');
   await p.evaluate(() => validerCoord('l1', true));
-  v = await p.evaluate(() => ({ email: bail('l1').email, tel: bail('l1').telephone, cp: bail('l1').coordProposees, t: taches().some(x => x.key.startsWith('coord-')), anne: bail('l2').email }));
+  v = await p.evaluate(() => ({ email: bail('l1').email, tel: bail('l1').tel, cp: bail('l1').coordProposees, t: taches().some(x => x.key.startsWith('coord-')), anne: bail('l2').email }));
   t(v.email === 'steve@nouveau.fr' && v.tel === '0600000001' && !v.cp && !v.t && v.anne === 'anne@secret.fr', 'validé en un geste : fiche mise à jour, tâche partie, Anne inchangée');
   // refus : la fiche ne bouge pas
   await p.evaluate(() => { rangerDepot({ id: 950, bail_id: 'l2', type: 'autre', nom: 'Nouvelles coordonnées {"email":"","tel":"07 11 22 33 44"}', chemin: '', statut: 'nouveau', cree_le: '2026-12-12T09:00:00Z' }); });
-  v = await p.evaluate(() => { const x = taches().find(t => t.key.startsWith('coord-l2-')); validerCoord('l2', false); return { t: x && x.t, tel: bail('l2').telephone, cp: bail('l2').coordProposees }; });
+  v = await p.evaluate(() => { const x = taches().find(t => t.key.startsWith('coord-l2-')); validerCoord('l2', false); return { t: x && x.t, tel: bail('l2').tel, cp: bail('l2').coordProposees }; });
   t(/Anne Durand a changé son téléphone/.test(v.t || '') && v.tel === '0699999999' && !v.cp, 'refusé : sa fiche ne change pas ' + JSON.stringify(v));
   // coordonnées invalides ou vides : ignorées
   await p.evaluate(() => rangerDepot({ id: 951, bail_id: 'l2', type: 'autre', nom: 'Nouvelles coordonnées {"email":"pas-un-mail","tel":"<script>"}', chemin: '', cree_le: '2026-12-12T09:00:00Z' }));
