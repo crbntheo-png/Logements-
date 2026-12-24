@@ -7,6 +7,8 @@ const { chromium } = require('playwright');
 const menage = require('./menage');
 const http = require('http'), fs = require('fs'), path = require('path');
 const DIST = path.join(__dirname, '..', 'dist');
+// le test tourne sur dist/ : on le refait s'il est plus vieux que index.html (sinon on teste l'ancienne appli : 7 OK / 16 KO, "lireConflits is not defined")
+try { if (!fs.existsSync(path.join(DIST, 'index.html')) || fs.statSync(path.join(DIST, 'index.html')).mtimeMs < fs.statSync(path.join(__dirname, '..', 'index.html')).mtimeMs) { console.log('dist/ plus vieux que index.html : python3 build.py'); require('child_process').execFileSync('python3', ['build.py'], { cwd: path.join(__dirname, '..'), stdio: 'ignore' }); } } catch (e) { console.log('build.py impossible :', e.message); }
 const types = { '.html': 'text/html', '.js': 'application/javascript', '.png': 'image/png', '.webmanifest': 'application/manifest+json' };
 const PORT = 8154;
 const srv = http.createServer((q, r) => { let f = path.join(DIST, decodeURIComponent(q.url.split('?')[0])); if (f.endsWith('/')) f += 'index.html'; if (!fs.existsSync(f)) { r.writeHead(404); return r.end(); } r.writeHead(200, { 'Content-Type': types[path.extname(f)] || 'text/plain' }); fs.createReadStream(f).pipe(r); }).listen(PORT);
@@ -94,12 +96,12 @@ const attendre = ms => new Promise(r => setTimeout(r, ms));
     await B.goto('about:blank');
     await ecrit(A, () => { S.sci.gerant = 'Paul'; }); await A.evaluate(() => ECRITURE);
     let lacher; const retenu = new Promise(r => { lacher = r; });
-    await B.route(/rest\/v1\/docs\?select=coll%2Cdoc_id%2Cdata&espace_id/, async r => { await retenu; r.continue(); });
+    const RX6 = /rest\/v1\/docs\?select=coll%2Cdoc_id%2Cdata&espace_id/; await B.route(RX6, async r => { await retenu; r.continue(); });
     await B.goto(URL0); await B.waitForTimeout(1500);
     const vieux = await B.evaluate(() => ({ apercu: APERCU, gerant: S.sci.gerant }));
     t(vieux.apercu && vieux.gerant === 'Alice', '6. B affiche d\'abord sa copie (vieille : gérant Alice)');
     await ecrit(B, () => { S.sci.telephone = '0600000000'; }); await B.evaluate(() => ECRITURE);
-    lacher(); await B.waitForTimeout(2500); await B.unroute(/rest\/v1\/docs/);
+    lacher(); await B.waitForTimeout(2500); await B.unroute(RX6);
     s = await serveur();
     t(s['meta/main'].sci.gerant === 'Paul' && s['meta/main'].sci.telephone === '0600000000', '6. la vieille copie ne remet pas "Alice" : gérant ' + s['meta/main'].sci.gerant + ', téléphone ' + s['meta/main'].sci.telephone);
     t(await B.evaluate(() => S.sci.gerant === 'Paul' && S.sci.telephone === '0600000000'), '6. B affiche Paul + son téléphone');
@@ -140,6 +142,16 @@ const attendre = ms => new Promise(r => setTimeout(r, ms));
     await ecrit(A, () => { S.baux.find(x => x.id === 'l1').jourPaiement = '6'; }); await A.evaluate(() => ECRITURE); await A.waitForTimeout(500);
     t(await A.evaluate(n => lireConflits().length === n, avant), '10. changement sans conflit : aucune alerte ajoutée');
     s = await serveur(); t(s['baux/l1'].jourPaiement === '6' && s['baux/l1'].loyerHC === '550', '10. et il part normalement');
+
+    // 11. Réponse du serveur sans la ligne pour un logement (réponse anormale, faux serveur de test157) : le logement ne disparaît pas de l'écran,
+    //     la modif reste en attente et repart ensuite (aucune suppression déduite d'une réponse incomplète)
+    const RX11 = /rest\/v1\/docs\?.*select=coll/; await A.route(RX11, r => r.request().method() === 'POST' ? r.fulfill({ status: 201, contentType: 'application/json', body: '[]' }) : r.continue());
+    const r11 = await A.evaluate(async () => { S.biens.find(x => x.id === 'b1').prixAchat = 150000; save(); await ECRITURE; await new Promise(r => setTimeout(r, 300));
+      return { la: S.biens.some(x => x.id === 'b1' && x.prixAchat === 150000), attente: !!lireFile()['biens/b1'], refus: lireRefus().filter(x => x.k === 'biens/b1').length }; });
+    await A.unroute(RX11);
+    t(r11.la && r11.attente && !r11.refus, '11. réponse sans la ligne : le logement reste à l\'écran, modif en attente (' + JSON.stringify(r11) + ')');
+    await vider(A); s = await serveur();
+    t(s['biens/b1'] && s['biens/b1'].prixAchat === 150000 && await A.evaluate(() => !lireFile()['biens/b1']), '11. elle repart ensuite et arrive au serveur');
   } catch (e) { ko++; console.log('FATAL', e.message); }
   const vraies = errs.filter(e => !/Failed to fetch|NetworkError|net::ERR_INTERNET_DISCONNECTED|WebSocket|Load failed/i.test(e));
   t(!vraies.length, 'aucune erreur JS ' + JSON.stringify(vraies.slice(0, 3)));

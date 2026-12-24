@@ -1980,6 +1980,7 @@ const estMonEcho = (k, v) => !!(ECHOS[k] && ECHOS[k].has(canon(v)));
    Un même champ changé des deux côtés : le plus récent gagne (heure de la saisie contre heure d'écriture sur le serveur ; l'appli toute
    seule perd toujours), l'autre valeur est notée ("Voir" : la remettre). Les listes de valeurs simples et les listes de fiches avec un id
    se fusionnent élément par élément. */
+const REFUSABLES = new Set(["paiements", "depenses", "immos", "fichiers", "meta"]); // ce que le serveur peut ignorer (mois clôturés, exercices figés)
 const ICI = new Map(), IGNORES = new Set(); // modifs de CET onglet pas encore confirmées par le serveur ; échos temps réel mis de côté pendant ce temps
 const valSimple = v => v === null || typeof v !== "object";
 function fusionListe(b, m, a, mienGagne, chemin, conflits) {
@@ -2093,6 +2094,9 @@ function ecrireSupabase(changes) {
   ECRITURE = ECRITURE.then(async () => {
     if (navigator.onLine === false) throw new Error("hors ligne");
     const pasRevenu = []; // le serveur a ignoré l'écriture (mois ou exercice clôturé) : la ligne ne revient pas dans sa réponse
+    // une ligne absente de la réponse pour une collection que le serveur ne refuse jamais (biens, baux…) = réponse anormale, pas un refus :
+    // jamais de fiche retirée de l'écran pour ça ; la modif reste en attente et repartira (aucune suppression déduite d'une réponse incomplète)
+    const nonConfirme = new Set();
     // Avant d'écrire : le serveur a-t-il changé depuis la base de chaque modif ? Si oui, fusion champ par champ (jamais la fiche entière écrasée)
     const fe = lireFile(esp), lire = s => { if (s === undefined) return undefined; if (s === null) return null; try { return JSON.parse(s); } catch (e) { return undefined; } };
     const baseEnvoi = ([p, , , b]) => lire(fe[p] && fe[p].b !== undefined ? fe[p].b : b);
@@ -2121,11 +2125,11 @@ function ecrireSupabase(changes) {
       const aSuppr = lot.filter(c => c[1] === null).map(([p]) => p.split("/"));
       for (let i = 0; i < aEcrire.length; i += 200) { const morceau = aEcrire.slice(i, i + 200), r = await SB.from("docs").upsert(morceau).select("coll, doc_id, data").setHeader("x-auto", auto ? "1" : "0"); if (r.error) throw r.error;
         const ok = Array.isArray(r.data) ? new Map(r.data.map(x => [x.coll + "/" + x.doc_id, x.data])) : null;
-        morceau.forEach(x => { const k = x.coll + "/" + x.doc_id; if (ok && !ok.has(k)) { pasRevenu.push({ k, v: x.data, a: auto }); return; } ecrit[k] = k in avantFusion ? avantFusion[k] : x.data;
+        morceau.forEach(x => { const k = x.coll + "/" + x.doc_id; if (ok && !ok.has(k)) { if (REFUSABLES.has(x.coll)) pasRevenu.push({ k, v: x.data, a: auto }); else nonConfirme.add(k); return; } ecrit[k] = k in avantFusion ? avantFusion[k] : x.data;
           // le serveur a lui-même corrigé la fiche (ex. exercice figé remis dans les réglages) : l'écran prend sa version
           const rv = ok && ok.get(k); if (rv !== undefined && canon(rv) !== canon(x.data)) { noterEcho(k, rv); const fz = fusions.find(z => z.p === k); if (fz) fz.v = rv; else fusions.push({ p: k, v: rv }); } }); }
       for (const [coll, doc_id] of aSuppr) { const r = await SB.from("docs").delete().match({ espace_id: esp, coll, doc_id }).select("coll, doc_id").setHeader("x-auto", auto ? "1" : "0"); if (r.error) throw r.error;
-        if (Array.isArray(r.data) && !r.data.length) pasRevenu.push({ k: coll + "/" + doc_id, v: null, a: auto, suppr: true }); else ecrit[coll + "/" + doc_id] = null; }
+        if (Array.isArray(r.data) && !r.data.length && REFUSABLES.has(coll)) pasRevenu.push({ k: coll + "/" + doc_id, v: null, a: auto, suppr: true }); else ecrit[coll + "/" + doc_id] = null; }
     }
     if (pasRevenu.length) await refusServeur(esp, pasRevenu, t);
     const refuse = new Set(pasRevenu.map(x => x.k)); // refusé par le serveur (période clôturée) : refusServeur a déjà remis l'écran comme le serveur
@@ -2133,13 +2137,14 @@ function ecrireSupabase(changes) {
     // d'envoyer (avant fusion) : la modif suivante est faite dessus, et l'envoi suivant refusionnera avec ce que l'autre avait changé.
     const g = lireFile(esp), plusRecent = {};
     const local = {}; actifs.forEach(([p, v]) => { local[p] = v; });
-    changes.forEach(([p]) => { if (g[p] && g[p].t > t && p in local && canon(g[p].v) === canon(local[p])) { delete g[p]; ICI.delete(p); } // la même modif renvoyée (retour du réseau) : déjà faite
+    changes.forEach(([p]) => { if (nonConfirme.has(p)) { if ((ICI.get(p) || 0) <= t) ICI.delete(p); return; }
+      if (g[p] && g[p].t > t && p in local && canon(g[p].v) === canon(local[p])) { delete g[p]; ICI.delete(p); } // la même modif renvoyée (retour du réseau) : déjà faite
       else if (g[p] && g[p].t > t) { plusRecent[p] = true; if (p in ecrit) g[p].b = ecrit[p] === null ? null : JSON.stringify(ecrit[p]); } else if (g[p]) delete g[p]; if ((ICI.get(p) || 0) <= t) ICI.delete(p); });
     ecrireFile(g, esp);
     if (esp !== ESPACE) return;
     // à l'écran : le résultat de la fusion (ce que le serveur a maintenant)
     let n = 0;
-    fusions.forEach(({ p, v }) => { if (plusRecent[p] || ICI.has(p) || refuse.has(p)) return; const i = p.indexOf("/"), coll = p.slice(0, i), did = p.slice(i + 1);
+    fusions.forEach(({ p, v }) => { if (plusRecent[p] || ICI.has(p) || refuse.has(p) || nonConfirme.has(p)) return; const i = p.indexOf("/"), coll = p.slice(0, i), did = p.slice(i + 1);
       if (v === null) return;
       const avant = synced[p]; synced[p] = ""; if (appliquerDistant({ coll, doc_id: did, data: JSON.parse(JSON.stringify(v)) })) n++; else if (avant === undefined) delete synced[p]; else synced[p] = avant; });
     // échos temps réel mis de côté pendant l'envoi (un autre a pu écrire juste après nous) : on relit ces fiches
