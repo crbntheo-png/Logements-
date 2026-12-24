@@ -11,12 +11,11 @@ Règle pour chaque session :
 
 ## À faire (priorités)
 - [ ] **Relancer `node tests/test99.js` le 25/12** (vraie IA, ~0,03 $) : les fonctions `locataire` v11, `notifier` v30 et `ia` v19 sont déployées le 24/12 soir, mais le compte test avait épuisé ses 5 questions du jour ; la 1re réponse (ancienne page) était juste (Paul 650 €). Vérifier les boutons d'action sous la réponse.
-- [ ] Petits restes de relecture : `lancerRevueReleve` coche le relevé avec `save()` (au lieu de `saveAuto()`) ; la relecture de `ecrireSupabase` peut encore retirer une fiche de l'écran (affichage seulement). Import : vérifier avec un vrai export Rentila ; tableaux "en largeur" non lus (IA proposée).
+- [ ] Import : vérifier avec un vrai export Rentila ; tableaux "en largeur" non lus (IA proposée). (saveAuto du relevé : fait 24/12 ; la relecture de refusServeur ne touche plus que paiements/dépenses clôturés, voulu.)
 - [ ] `supabase/sync_20261224.sql` (écriture conditionnelle côté serveur) : préparé, PAS appliqué, décision à prendre.
 - [ ] Surveiller `erreurs` jusqu'au 26/12 (verrouillage des exercices, ouverture plus rapide).
 
 - [ ] **CRL (Claude, avant mai 2027)** : contribution sur les revenus locatifs (CGI 234 nonies) due par les SCI à l'IS pour les locaux de plus de 15 ans (loyer > 1 830 €/an) : Agon et Beauchamps sans doute concernés ; taux et formulaire à vérifier, puis à coder.
-- [ ] **Serveur (Claude)** : appliquer supabase/exercices_figes.sql (essai d'abord avec un compte de test) ; déployer la fonction ia (action "bilan") si besoin.
 
 - [ ] **GTP (Théo)** : fusionner les 35 doublons (Compta › Dépenses) ; saisir les 2 prêts (bouton "+ Prêt") et le bilan 2025 du comptable ; ventiler les échéances (les 12 326 € d'intérêts 2026 sont bien 100 % intérêts : prêt 01 en différé, intérêts seuls, vérifié par l'expert banque le 14/12) ; classer les entrées de 13 500 € et 6 000 € d'octobre ; créer et partager le dossier Drive "Factures à trier".
 - [ ] **Compta, suites (Claude)** : appliquer `supabase/exercices_figes.sql` (prêt, relu ?) ; déployer la lecture IA d'un bilan (`supabase/functions/ia`, action "bilan", prête) ; CRL (contribution sur les revenus locatifs, IS, locaux de plus de 15 ans) ; option frais d'achat en charges ; annexes 2033-D à G et cases 2065 p.1 ; effacer le texte des factures "rien" après 75 jours. Voir le VERDICT en tête de docs/compta.md.
