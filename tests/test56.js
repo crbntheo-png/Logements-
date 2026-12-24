@@ -21,7 +21,7 @@ const OUT = __dirname + '/shots56'; fs.mkdirSync(OUT, { recursive: true });
   menage(await p.evaluate(() => ESPACE)); // supprimé à la fin même si le test plante (tests/menage.js)
   await p.evaluate(async () => {
     const m0 = addM(CUR, -2);
-    S.sci.nom = 'SCI Test Portail'; S.sci.iban = 'FR76 3000 6000 0112 3456 7890 189'; S.sci.telephone = '06 00 00 00 00';
+    S.sci.nom = 'SCI Test Portail'; S.sci.iban = 'FR76 3000 6000 0112 3456 7890 189'; S.sci.ibanEspace = true; /* IBAN affiché seulement si le propriétaire le choisit (v2) */ S.sci.telephone = '06 00 00 00 00';
     S.biens.push({ id: 'b1', nom: 'Studio', type: 'Studio', adresse: '1 rue des Lilas', cp: '35000', ville: 'Rennes', meuble: 'vide' }, { id: 'b2', nom: 'T2', type: 'T2', adresse: '2 rue', cp: '35000', ville: 'Rennes', meuble: 'vide' });
     S.baux.push({ id: 'l1', bienId: 'b1', nom: 'Jean Dupontel', email: 'jean@exemple.fr', telephone: '0611223344', typeBail: 'vide', dateEntree: m0 + '-01', suiviDepuis: m0, loyerHC: '500', charges: '50', jourPaiement: '5', revisions: [] },
                 { id: 'l2', bienId: 'b2', nom: 'Marie Secretnom', email: 'marie@exemple.fr', typeBail: 'vide', dateEntree: m0 + '-01', suiviDepuis: m0, loyerHC: '900', charges: '0', jourPaiement: '5', revisions: [] });

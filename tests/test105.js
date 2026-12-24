@@ -35,7 +35,7 @@ let KO = 0; const ok = (n, v) => { console.log((v ? '  ✓ ' : '  ✗ ') + n); i
   await p.setInputFiles('#overlay #relfile', OUT + '/facture.pdf'); await p.waitForTimeout(2500);
   ok('une facture : "range-le dans Docs, et donne ici le relevé"', /n'est pas un relevé de banque/.test(await p.evaluate(() => document.getElementById('overlay').innerText)));
   await p.evaluate(() => closeOverlay());
-  ok('tâche du mois : "Donner ton relevé de banque <mois>"', await p.evaluate(() => { const t = taches().find(t => /^rel-/.test(t.key)); return !t || (/Donner ton relevé de banque/.test(t.t) && t.acts.length === 1); }));
+  ok('tâche du mois : "📄 Donne ton relevé de <mois> (1 min)"', await p.evaluate(() => { const t = taches().find(t => /^rel-/.test(t.key)); return !t || (/^📄 Donne ton relevé (de |d.)\S+ \d{4} \(1 min\)$/.test(t.t) && t.acts.length === 1); }));
   // ---- Ranger un papier reçu en un toucher ----
   const ids = await p.evaluate(() => { const bi = S.biens.filter(b => !b.immeuble);
     S.fichiers.push({ id: 'r1', boite: true, nom: 'Facture plombier Agon', type: 'application/pdf', date: iso(TODAY), bienId: '' }, { id: 'r2', boite: true, nom: 'scan_0042', type: 'image/jpeg', date: iso(TODAY), bienId: '' }, { id: 'r3', boite: true, nom: 'Attestation assurance', type: 'application/pdf', date: iso(TODAY), bienId: '' });

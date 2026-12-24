@@ -188,8 +188,8 @@ Deno.serve(async (req) => {
     const { data: d } = await admin.from("depots_locataire").select("id, espace_id, bail_id, type, nom").eq("id", corps.depot).maybeSingle();
     if (!d) return rep({ ok: true, rien: true });
     const { data: pt } = await admin.from("portails_locataire").select("donnees").eq("espace_id", d.espace_id).eq("bail_id", d.bail_id).maybeSingle();
-    const qui = (pt && (pt.donnees as any)?.locataire) || "Un locataire", titre = d.type === "assurance" ? `🛡️ ${qui} a envoyé son attestation d'assurance` : /^Attestation d'entretien du chauffage/.test(d.nom || "") ? `🔥 ${qui} a envoyé l'attestation d'entretien du chauffage` : /^Certificat de ramonage/.test(d.nom || "") ? `🧹 ${qui} a envoyé le certificat de ramonage` : `📎 ${qui} a envoyé un document`;
-    await alerter(admin, d.espace_id, "depot", { titre, texte: d.type === "assurance" ? "Ouvre l'appli : l'IA peut en lire la date de fin." : "Ouvre l'appli pour la vérifier.", url: "./#afaire", tag: "dep-" + d.id }, { titre, texte: `${titre}.\n\nOuvre l'appli : ${APP}/#afaire` });
+    const qui = (pt && (pt.donnees as any)?.locataire) || "Un locataire", titre = d.type === "assurance" ? `🛡️ ${qui} a envoyé son attestation d'assurance` : /^Attestation d'entretien du chauffage/.test(d.nom || "") ? `🔥 ${qui} a envoyé l'attestation d'entretien du chauffage` : /^Certificat de ramonage/.test(d.nom || "") ? `🧹 ${qui} a envoyé le certificat de ramonage` : /^Nouvelles coordonnées/.test(d.nom || "") ? `📇 ${qui} a changé son e-mail ou son téléphone` : `📎 ${qui} a envoyé un document`;
+    await alerter(admin, d.espace_id, "depot", { titre, texte: d.type === "assurance" ? "Ouvre l'appli : l'IA peut en lire la date de fin." : /^Nouvelles coordonnées/.test(d.nom || "") ? "Ouvre l'appli pour valider." : "Ouvre l'appli pour la vérifier.", url: "./#afaire", tag: "dep-" + d.id }, { titre, texte: `${titre}.\n\nOuvre l'appli : ${APP}/#afaire` });
     return rep({ ok: true });
   }
   if (corps.signature && !seulUser) {
