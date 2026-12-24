@@ -2,11 +2,12 @@
 # Prépare ce qu'il faut pour lancer les tests (bibliothèques servies en local + photos d'exemple)
 set -e
 cd "$(dirname "$0")"
-mkdir -p vendor/jspdfpkg vendor/h2c vendor/pdfjs vendor/jszip vendor/xlsxpkg
+mkdir -p vendor/jspdfpkg vendor/h2c vendor/pdfjs vendor/jszip vendor/xlsxpkg vendor/axe
 [ -f vendor/xlsxpkg/package/xlsx.js ] || (cd vendor/xlsxpkg && npm pack -s xlsx@0.18.5 >/dev/null && tar xzf xlsx-0.18.5.tgz)
 [ -f vendor/jszip/package/dist/jszip.min.js ] || (cd vendor/jszip && npm pack -s jszip@3.10.1 >/dev/null && tar xzf jszip-3.10.1.tgz)
 [ -f vendor/jspdfpkg/package/dist/jspdf.umd.min.js ] || (cd vendor/jspdfpkg && npm pack -s jspdf@2.5.1 >/dev/null && tar xzf jspdf-2.5.1.tgz)
 [ -f vendor/pdfjs/pdf.min.js ] || (cd vendor/pdfjs && npm pack -s pdfjs-dist@3.11.174 >/dev/null && tar xzf pdfjs-dist-3.11.174.tgz && cp package/build/pdf.min.js package/build/pdf.worker.min.js .)
+[ -f vendor/axe/package/axe.min.js ] || (cd vendor/axe && npm pack -s axe-core@4.14.1 >/dev/null && tar xzf axe-core-4.14.1.tgz) # test153 (accessibilité)
 [ -f vendor/h2c/package/dist/html2canvas.min.js ] || (cd vendor/h2c && npm pack -s html2canvas@1.4.1 >/dev/null && tar xzf html2canvas-1.4.1.tgz)
 python3 -c "
 from PIL import Image, ImageDraw
