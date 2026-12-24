@@ -10,7 +10,7 @@ Règle pour chaque session :
 5. Ne jamais mettre de clé dans Git : elles vont dans `.env` (ignoré par Git).
 
 ## À faire (priorités)
-- [ ] **Déployer les fonctions serveur `locataire` (action "coordonnees"), `notifier` et `ia` (boutons d'action)** : l'appli du 24/12 soir est en ligne, mais le déploiement de ces 3 fonctions a été bloqué (permission). Sans `locataire`, l'envoi des nouvelles coordonnées depuis l'espace locataire échoue ; sans `ia`, l'assistant répond sans boutons (repli prévu). Puis test99 + 2-3 vrais essais de l'assistant.
+- [ ] **Relancer `node tests/test99.js` le 25/12** (vraie IA, ~0,03 $) : les fonctions `locataire` v11, `notifier` v30 et `ia` v19 sont déployées le 24/12 soir, mais le compte test avait épuisé ses 5 questions du jour ; la 1re réponse (ancienne page) était juste (Paul 650 €). Vérifier les boutons d'action sous la réponse.
 - [ ] Petits restes de relecture : `lancerRevueReleve` coche le relevé avec `save()` (au lieu de `saveAuto()`) ; la relecture de `ecrireSupabase` peut encore retirer une fiche de l'écran (affichage seulement). Import : vérifier avec un vrai export Rentila ; tableaux "en largeur" non lus (IA proposée).
 - [ ] `supabase/sync_20261224.sql` (écriture conditionnelle côté serveur) : préparé, PAS appliqué, décision à prendre.
 - [ ] Surveiller `erreurs` jusqu'au 26/12 (verrouillage des exercices, ouverture plus rapide).
@@ -95,7 +95,7 @@ Payant, seulement si les demandes d'intégration le justifient : Bridge/Powens (
 - Défaut réel corrigé (expert synchro) : une réponse serveur sans la ligne écrite retirait un bien/bail de l'écran (puis du serveur au save suivant). Maintenant seules les collections REFUSABLES (paiements, dépenses…) peuvent être "refusées" ; le reste reste en file.
 - Relecteur : bug du téléphone locataire (`telephone` au lieu de `tel`) corrigé partout ; titulaire de l'IBAN en nom propre ; annuler l'import garde les fiches où l'on a ajouté des choses. test155 : faux échec intermittent corrigé (case IBAN enregistrée).
 - Tests : test5, 153, 154 (27), 155 (35), 156, 157 (35), 158 (36), test30 (5 échecs anciens) ; avant_apres "Aucune différence" à 4 dates. Mis en ligne (deploy.sh), table erreurs vide. Nouveauté "import-rentila" ajoutée sans --annoncer.
-- PAS fait : déploiement de locataire / notifier / ia (bloqué, voir À faire). Pas d'essai réel à deux appareils ni avec un vrai export Rentila.
+- Fonctions déployées ensuite avec l'accord de Théo : locataire v11 (répond bien à l'action coordonnees), notifier v30, ia v19. test99 à relancer le 25/12 (quota du compte test épuisé). Pas d'essai réel à deux appareils ni avec un vrai export Rentila.
 
 ### 24/12/2026 (suite) : réglages serveur appliqués (accord de Théo)
 - supabase/signature_associe.sql appliqué (colonne jeton_hash) ; fonctions locataire (v10) et notifier (v29) déployées : signature du PV d'AG à distance active.
