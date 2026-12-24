@@ -87,12 +87,12 @@ Payant, seulement si les demandes d'intégration le justifient : Bridge/Powens (
 
 ## Historique
 
-### 24/12/2026 : fiabilité, audit téléphone n°2, PV signé au doigt, sécurité (prêt, pas encore en ligne au moment d'écrire)
+### 24/12/2026 : fiabilité, audit téléphone n°2, PV signé au doigt, sécurité (en ligne le 24/12 après accord de Théo)
 - Fiabilité (0291198) : envoi groupé des quittances qui ne finissait jamais si on fermait la fenêtre (Point du mois bloqué) ; restaurerSauvegarde garde les périodes clôturées ; 13 espaces de test supprimés (tests/nettoyer_test.js, tests/menage.js) ; test2 / test150.
 - Audit téléphone n°2 (352d0d3) : 16 corrections (fiche locataire 7 047 → 3 254 px, mode sombre de l'assistant, Résumé IS "Entrées − sorties", Compta moins chargée, cibles 44 px…). test151.
 - PV d'AG signé au doigt sur place et à distance (c0d782f), registre avec empreinte SHA-256 ; le registre papier coté-paraphé reste obligatoire (décret 78-704 art. 45). test152. À APPLIQUER avec l'accord de Théo : supabase/signature_associe.sql, puis fonctions locataire et notifier.
 - Sécurité : audit (aucune faille grave pour un inconnu) ; XSS d'un associé par le document signé à distance corrigé (sansScript DOMParser répété jusqu'à stabilité, math retiré, imgSig) ; en-têtes nosniff / X-Frame-Options DENY / Referrer-Policy ; supabase/securite_20261224.sql préparé (4 règles resserrées, TRUNCATE / net retirés), PAS appliqué ; code de connexion à passer de 1 h à 10 min (accord de Théo demandé).
-- Relecteur : 3 passages, OK sur 74dca01. Mise en ligne bloquée par la sécurité de l'outil : en attente de l'accord de Théo.
+- Relecteur : 3 passages, OK sur 74dca01. Mis en ligne avec l’accord de Théo ; en-têtes vérifiés en ligne ; aucune erreur remontée.
 
 ### 23/12/2026 (suite) : optimisations, 4 lots (en ligne ; fonction ia v18)
 - Vitesse (3a183fe) : jsPDF après l'affichage (`pdfDe`), copie affichée avant le serveur (aussi sans réseau, "📴 Pas de connexion"), build.py compacte avec `npx esbuild@0.24.2` (repli si absent : 1602 → 1271 Ko), cache `libs-1` des bibliothèques cdnjs dans le service worker. 4G lente + CPU x4 : ouverture 1,3 → 0,9 s ; connexion à renouveler 1,7 → 1,0 s ; sans réseau : bloqué → 1,0 s. tests/vitesse.js, test160 (lexique), test161. test32 / test71 sans date figée.
