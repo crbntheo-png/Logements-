@@ -31,14 +31,15 @@ let KO = 0; const ok = (n, v) => { console.log((v ? '  ✓ ' : '  ✗ ') + n); i
     ok('un exemple remplit la question', /Qui me doit/.test(await p.inputValue('#mform [name=q]')));
     await p.click('#mform > .full.row button.primary');
     await p.waitForSelector('#q_rep .q-rep, #q_rep .note:not(:has(.spin))', { timeout: 90000 });
-    const rep = await p.evaluate(() => ({ t: (document.querySelector('#q_rep') || {}).innerText || '', btns: [...document.querySelectorAll('#q_rep button')].map(x => x.getAttribute('onclick')) }));
+    const rep = await p.evaluate(() => ({ t: (document.querySelector('#q_rep') || {}).innerText || '', btns: [...document.querySelectorAll('#q_rep .q-acts button')].map(x => x.dataset.qa + ' ' + x.textContent.trim()), acts: (IA.qacts || []).map(x => x.a) }));
     console.log('    Réponse :', rep.t.replace(/\s+/g, ' ').slice(0, 400)); console.log('    Boutons :', rep.btns.join(' | '));
     ok('réponse reçue', /Paul/.test(rep.t));
     ok('cite le bon montant (650 €) et pas Léa comme débitrice', /650/.test(rep.t) && !/Léa[^.]*doit/.test(rep.t));
-    ok('boutons valides (pages connues)', rep.btns.every(x => /go\('(afaire|biens|docs|compta|loyers|locataires|reglages|bail-l[12]|bien-b[12])'\)/.test(x)));
+    ok('boutons d\'action vérifiés (liste fermée, au plus 3)', rep.btns.length <= 3 && rep.btns.every(x => /^(relance|fiche_bail|revision|fiche_bien|edit_bien|prix_achat|tache|page) /.test(x)));
+    ok('Paul doit 650 € : un bouton pour le relancer ou voir sa fiche', rep.acts.some(a => a === 'relance' || a === 'fiche_bail'));
     ok('envoyé : résumé des données, sans document', !!envoye && envoye.contexte && envoye.contexte.locataires.length === 2 && envoye.contexte.locataires.find(x => x.id === 'l2').doit === 650 && !/fichiers|chemin|url/.test(JSON.stringify(envoye.contexte)));
     ok('quota de questions à part', await p.evaluate(() => IA.credits && IA.credits.q_restantes != null));
-    if (rep.btns.length) { await p.locator('#q_rep button').first().click(); await p.waitForTimeout(400); ok('un bouton ouvre la page et ferme la fenêtre', await p.evaluate(() => document.getElementById('overlay').hidden && location.hash !== '#locataires')); }
+    if (rep.btns.length) { await p.locator('#q_rep .q-acts button').first().click(); await p.waitForTimeout(400); ok('le premier bouton ouvre l\'écran (fiche, ou aperçu de la relance) sans rien envoyer', await p.evaluate(() => location.hash !== '#locataires' || !document.getElementById('overlay').hidden)); }
   } finally { await p.evaluate(async () => { await SB.from('espaces').delete().eq('id', ESPACE); }); }
   ok('aucune erreur', !errs.length); if (errs.length) console.log(errs);
   await b.close(); srv.close(); console.log(KO ? `\n${KO} échec(s)` : '\nTout est bon'); process.exit(KO ? 1 : 0);
