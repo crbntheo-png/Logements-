@@ -1108,17 +1108,18 @@ function remoteChanged0() {
 document.addEventListener("focusout", () => setTimeout(() => { const a = document.activeElement; if (pendingRender && document.getElementById("overlay").hidden && document.getElementById("focus").hidden && !(a && /INPUT|TEXTAREA|SELECT/.test(a.tagName))) { pendingRender = false; render(); } }, 250));
 /* Revenir sur la page où on était : l'appli installée rouvre toujours sur l'accueil (fermeture, mise à jour, actualisation).
    On garde la dernière page (6 h) et l'onglet de Compta ; jamais pour les liens locataire / candidat / partage. */
-function memoriserPage() { try { const h = location.hash; if (/^#[a-z]/.test(h) && !/^#(locataire=|candidature=|partage)/.test(h)) localStorage.setItem("gestion-sci-page", JSON.stringify({ h, t: Date.now(), onglet: view.comptaOnglet || "" })); } catch (e) {} }
+function memoriserPage() { try { const h = location.hash; if (/^#[a-z]/.test(h) && !/^#(locataire=|candidature=|signer=|partage)/.test(h)) localStorage.setItem("gestion-sci-page", JSON.stringify({ h, t: Date.now(), onglet: view.comptaOnglet || "" })); } catch (e) {} }
 function restaurerPage() {
   try { const m = JSON.parse(localStorage.getItem("gestion-sci-page") || "null"); if (!m || Date.now() - m.t > 6 * 3600e3) return;
     if (m.onglet && !view.comptaOnglet) view.comptaOnglet = m.onglet;
     if ((!location.hash || location.hash === "#") && /^#[a-z]/.test(m.h)) history.replaceState(null, "", location.pathname + location.search + m.h); } catch (e) {}
 }
 async function boot() {
-  if (!/^#(locataire=|candidature=|partage)/.test(location.hash)) restaurerPage();
+  if (!/^#(locataire=|candidature=|signer=|partage)/.test(location.hash)) restaurerPage();
   try { const q = new URLSearchParams(location.search); if (/^eb-/.test(q.get("state") || "")) { sessionStorage.setItem("retour-banque", JSON.stringify({ code: q.get("code") || "", state: q.get("state"), erreur: q.get("error_description") || q.get("error") || "" })); history.replaceState(null, "", location.pathname + location.hash); } } catch (e) {}
   if (/^#locataire=/.test(location.hash) && window.APP_SUPABASE) return demarrerLocataire();
   if (/^#candidature=/.test(location.hash) && window.APP_SUPABASE) return demarrerCandidat();
+  if (/^#signer=/.test(location.hash) && window.APP_SUPABASE) return demarrerSignataire();
   if (window.APP_SUPABASE && window.supabase) return bootSupabase();
   let db = null;
   try { db = window.claude && window.claude.use ? await window.claude.use("db") : null; } catch (e) { db = null; }
@@ -2793,7 +2794,11 @@ function taches() {
       acts: [estProprio() ? ["🤖 Lire la date", `traiterDepot('${f.id}','ia')`, "primary"] : null, ["Voir", `traiterDepot('${f.id}','voir')`], ["C'est bon", `traiterDepot('${f.id}','ok')`]].filter(Boolean) });
     else add({ bailId: f.bailId, key: "depv-" + f.id, prio: "soon", date: P(f.date) || TODAY, t: pp === "chauffage" ? `🔥 ${qui} a envoyé l'attestation d'entretien du chauffage` : pp === "ramonage" ? `🧹 ${qui} a envoyé le certificat de ramonage` : `📎 ${qui} a envoyé un document`, d: "Depuis son espace locataire : reçue, à vérifier.",
       acts: [["Voir", `traiterDepot('${f.id}','voir')`, "primary"], ["C'est bon", `traiterDepot('${f.id}','ok')`]] }); });
-  (SIGD || []).forEach(x => { const b = bail(x.bail_id) || {};
+  (SIGD || []).forEach(x => { const b = bail(x.bail_id) || {}, ag = /^ag-(\d{4})$/.exec(x.bail_id || "");
+    if (ag) { const y = +ag[1], nm = esc(x.nom_locataire || "Un associé");
+      if (x.statut === "signe") add({ key: "sigd-" + x.id, prio: "urgent", date: new Date(x.signe_le), t: `✍️ ${nm} a signé le PV de l'assemblée (comptes ${y})`, d: `À distance, ${ilYa(x.signe_le)}. Range le PV signé dans le registre.`, acts: [["Voir et ranger", `ouvrirPvSigne(${y})`, "primary"]] });
+      else if (x.statut === "attente") { const j = daysBetween(new Date(x.cree_le), TODAY); add({ key: "sigd-att-" + x.id + "-" + (j >= 3 ? "r" : ""), prio: j >= 3 ? "soon" : "info", date: new Date(x.cree_le), t: `⏳ Le PV de l'assemblée attend la signature de ${nm}`, d: j >= 3 ? `Lien envoyé il y a ${j} jours : un petit rappel ?` : "Avec son lien privé.", acts: [["📲 Lui rappeler", `rappelPvDistance('${x.id}')`], ["Retirer", `annulerSignatureDistance('${x.id}')`]] }); }
+      return; }
     if (x.statut === "signe") add({ bailId: x.bail_id, key: "sigd-" + x.id, prio: "urgent", date: new Date(x.signe_le), t: `✍️ ${esc(nomCourt(b.nom || x.nom_locataire || "Le locataire"))} a signé « ${esc(x.titre)} »`, d: `À distance, ${ilYa(x.signe_le)}. Range le PDF signé dans le logement.`, acts: [["Voir et ranger le PDF", `ouvrirSigneDistance('${x.id}')`, "primary"]] });
     else if (x.statut === "attente") { const j = daysBetween(new Date(x.cree_le), TODAY); add({ bailId: x.bail_id, key: "sigd-att-" + x.id + "-" + (j >= 3 ? "r" : ""), prio: j >= 3 ? "soon" : "info", date: new Date(x.cree_le), t: `⏳ « ${esc(x.titre)} » attend la signature de ${esc(nomCourt(b.nom || ""))}`, d: j >= 3 ? `Envoyé il y a ${j} jours : un petit rappel ?` : "Dans son espace locataire.", acts: [["📲 Lui rappeler", `rappelSignature('${x.id}')`], ["Retirer", `annulerSignatureDistance('${x.id}')`]] }); }
   });
@@ -3486,6 +3491,7 @@ function render0() {
   const app = document.getElementById("app");
   if (MODE === "locataire") { document.body.classList.add("sans-nav", "mode-locataire"); app.innerHTML = pageLocataire(); return; }
   if (MODE === "candidat") { document.body.classList.add("sans-nav", "mode-locataire"); app.innerHTML = pageCandidat(); return; }
+  if (MODE === "signataire") { document.body.classList.add("sans-nav", "mode-locataire"); app.innerHTML = pageSignataire(); return; }
   document.body.classList.toggle("sans-nav", MODE === "connexion" || MODE === "nouvel-espace" || MODE === "chargement");
   if (MODE === "chargement" || MODE === "connexion" || MODE === "nouvel-espace") { const bs = document.getElementById("brandSub"); if (bs) bs.innerHTML = MODE === "chargement" ? "Chargement…" : ""; }
   if (MODE === "chargement") { app.innerHTML = `<div class="loader" role="status"><span class="spin" aria-hidden="true"></span>Chargement de tes données…</div>`; return; }
@@ -7723,7 +7729,7 @@ function showDoc(html, o = {}) {
   const papier = `<div class="paper" id="paper">${html}</div>`;
   const boite = !o.email ? "" : haut ? `<div class="emailbox haut">${dest}${tons}${actions}${msg}${txt}${objet}${gm}</div>` : `<div class="emailbox">${dest}${objet}${msg}${tons}${txt}${actions}${gm}</div>`;
   ov.innerHTML = `<div class="docwrap"><div class="docbar"><div class="row"><button class="icon-btn fermer" onclick="fermerDoc()" aria-label="Fermer">✕</button><b class="doc-t">${esc(o.titre || "")}</b></div>
-  <div class="row">${/class="sign"/.test(html) ? `<button onclick="panneauSignature()" id="dsigner" aria-label="Signer sur l'écran">✍️<span class="lbl">Signer</span></button>` : ""}<button onclick="telechargerPdf()" aria-label="Télécharger le PDF">${ic("download")}<span class="lbl">PDF</span></button>${peutPartager() ? `<button onclick="partagerPdf()" aria-label="Partager le PDF">${ic("share")}<span class="lbl">Partager</span></button>` : ""}${mail && !haut ? btSend : ""}</div></div>
+  <div class="row">${/class="sign[" ]/.test(html) ? `<button onclick="panneauSignature()" id="dsigner" aria-label="Signer sur l'écran">✍️<span class="lbl">Signer</span></button>` : ""}<button onclick="telechargerPdf()" aria-label="Télécharger le PDF">${ic("download")}<span class="lbl">PDF</span></button>${peutPartager() ? `<button onclick="partagerPdf()" aria-label="Partager le PDF">${ic("share")}<span class="lbl">Partager</span></button>` : ""}${mail && !haut ? btSend : ""}</div></div>
   ${haut ? boite + (o.replie ? `<details class="voir-lettre"><summary>📄 Voir la lettre</summary>${papier}</details>` : papier) : papier + boite}</div>`;
   ov.hidden = false; ov.scrollTop = 0; try { ov.querySelector(".docbar .fermer").focus({ preventScroll: true }); } catch (e) {}
   const deja = o.to && dejaEcrit(o.to); if (deja) ov.querySelector(".docbar").insertAdjacentHTML("afterend", `<div class="deja-ecrit">${grosMsg("attention", `👥 ${esc(deja.qui)} a déjà écrit à ${esc(o.to)} ${ilYa(deja.quand)}`, `« ${esc(deja.objet || "")} ». Vérifie avant d'envoyer, pour ne pas faire de doublon.`)}</div>`);
@@ -7838,24 +7844,26 @@ function fairePdf(html, images = []) {
 /* ================= Signature au doigt (état des lieux, bail, avenant, plan d'apurement) =================
    Chaque colonne du bloc "sign" du document = un signataire. La signature (dessin) est ajoutée au document
    affiché et au PDF, avec le nom, la date et l'heure. Puis le PDF signé est rangé dans les documents du logement. */
+/* Cases de signature : les 2 colonnes du 1er bloc "sign" ; pour un PV d'assemblée, toutes les colonnes des blocs "sign-pv" à la suite
+   (le gérant, président de séance, puis chaque associé qui signe). Une colonne vide n'est pas un signataire. */
+const casesSig = root => { const pv = root.querySelectorAll(".sign-pv"); return pv.length ? [...pv].flatMap(b => [...b.children].slice(0, 2)) : [...((root.querySelector(".sign") || {}).children || [])].slice(0, 2); };
 function signataires() {
   const t = document.createElement("div"); t.innerHTML = CURDOC.base;
-  const bloc = t.querySelector(".sign"); if (!bloc) return [];
   const b = bail(CURDOC.o.bailId) || {};
   const bailleur = estPerso() ? (S.sci.gerant || "") : [S.sci.gerant, S.sci.nom ? "pour " + S.sci.nom : ""].filter(Boolean).join(" ");
-  return [...bloc.children].slice(0, 2).map((k, i) => {
+  return casesSig(t).map((k, i) => ({ k, i })).filter(x => x.k.textContent.trim()).map(({ k, i }) => {
     const role = (k.querySelector("b") || k).textContent.trim() || (i ? "Le locataire" : "Le bailleur");
-    return { i, role, lu: /lu et approuv/i.test(k.textContent), nom: /bailleur/i.test(role) ? bailleur : (b.nom || "") };
+    return { i, role, lu: /lu et approuv/i.test(k.textContent), nom: k.dataset.nom !== undefined ? k.dataset.nom : /bailleur/i.test(role) ? bailleur : (b.nom || ""), distance: k.dataset.distance === "1", associe: k.dataset.associe === "1" };
   });
 }
 function appliquerSignatures() {
   const t = document.createElement("div"); t.innerHTML = CURDOC.base;
-  const bloc = t.querySelector(".sign");
-  if (bloc) Object.entries(CURDOC.sigs).forEach(([i, g]) => {
-    const k = bloc.children[+i]; if (!k) return;
+  const C = casesSig(t);
+  if (C.length) Object.entries(CURDOC.sigs).forEach(([i, g]) => {
+    const k = C[+i]; if (!k) return;
     k.querySelectorAll(".small").forEach(x => { if (/^signature/i.test(x.textContent.trim())) x.remove(); });
     const d = new Date(g.quand);
-    k.insertAdjacentHTML("beforeend", `<span class="small sig-l">${g.lu ? "Lu et approuvé. " : ""}${g.distance ? "Signé à distance (espace locataire)" : "Signé sur écran"} par ${esc(g.nom)} le ${d.toLocaleDateString("fr-FR")} à ${d.toLocaleTimeString("fr-FR", { hour: "2-digit", minute: "2-digit" })}${g.ref ? ` · réf. ${esc(g.ref)}` : ""}</span><img class="sig-img" alt="Signature de ${esc(g.nom)}" src="${imgSig(g.img)}" data-w="${+g.w || 300}" data-h="${+g.h || 100}">`);
+    k.insertAdjacentHTML("beforeend", `<span class="small sig-l">${g.lu ? "Lu et approuvé. " : ""}${g.lien ? "Signé à distance (lien privé)" : g.distance ? "Signé à distance (espace locataire)" : "Signé sur écran"} par ${esc(g.nom)} le ${d.toLocaleDateString("fr-FR")} à ${d.toLocaleTimeString("fr-FR", { hour: "2-digit", minute: "2-digit" })}${g.ref ? ` · réf. ${esc(g.ref)}` : ""}</span><img class="sig-img" alt="Signature de ${esc(g.nom)}" src="${imgSig(g.img)}" data-w="${+g.w || 300}" data-h="${+g.h || 100}">`);
   });
   CURDOC.html = t.innerHTML;
   const p = document.getElementById("paper"); if (p) p.innerHTML = CURDOC.html;
@@ -7870,16 +7878,17 @@ function sigPadHtml(titre, corps) {
   document.body.appendChild(d); return d;
 }
 const bienDuDoc = () => { const b = bail(CURDOC && CURDOC.o.bailId); return b ? b.bienId : (CURDOC && CURDOC.o.bienId) || ""; };
+const rangeableDoc = () => !!(SB && ESPACE && (bienDuDoc() || (CURDOC && CURDOC.o.sciDoc)));
 function panneauSignature(msg) {
-  if (!CURDOC) return;
-  const L = signataires(), n = Object.keys(CURDOC.sigs).length, peutRanger = !!(SB && ESPACE && bienDuDoc());
+  if (!CURDOC) return; if (CURDOC.o.agPv) return panneauSignaturePv(msg);
+  const L = signataires(), n = Object.keys(CURDOC.sigs).length, peutRanger = rangeableDoc(), ouRanger = bienDuDoc() ? "le logement" : "les documents de la SCI";
   const loc = L.find(x => !/bailleur/i.test(x.role)), peutDistance = !!(SB && ESPACE && !LECTURE && CURDOC.o.bailId && bail(CURDOC.o.bailId) && loc && !CURDOC.sigs[loc.i] && !CURDOC.sigDistance);
   const d = sigPadHtml("✍️ Signer sur l'écran", `${msg ? grosMsg("attention", msg, "") : ""}
     <p class="note">Chacun signe avec le doigt, sur ce téléphone. La signature, le nom, la date et l'heure sont ajoutés au PDF.</p>
     <ul class="sig-liste">${L.map(x => { const g = CURDOC.sigs[x.i]; return `<li><span><b>${esc(x.role)}</b>${g ? `<br><span class="small ok">✓ signé par ${esc(g.nom)}</span>` : ""}</span><button type="button" class="${g ? "small" : "primary small"}" onclick="dessinerSignature(${x.i})">${g ? "Refaire" : "✍️ Signer"}</button></li>`; }).join("")}</ul>
-    ${n ? grosMsg("ok", n === L.length ? "✅ Tout le monde a signé" : `${n} signature${n > 1 ? "s" : ""} sur ${L.length}`, peutRanger ? (CURDOC.range ? "Le PDF signé est rangé dans les documents du logement." : "Range le PDF signé dans le logement : sinon, la signature est perdue en fermant le document.") : "Télécharge ou partage le PDF signé : il n'est pas gardé en fermant le document.") : ""}
+    ${n ? grosMsg("ok", n === L.length ? "✅ Tout le monde a signé" : `${n} signature${n > 1 ? "s" : ""} sur ${L.length}`, peutRanger ? (CURDOC.range ? `Le PDF signé est rangé dans ${ouRanger}.` : `Range le PDF signé dans ${ouRanger} : sinon, la signature est perdue en fermant le document.`) : "Télécharge ou partage le PDF signé : il n'est pas gardé en fermant le document.") : ""}
     ${peutDistance ? `<div class="sig-distance"><b>📲 ${esc(nomCourt(bail(CURDOC.o.bailId).nom).split(" ")[0])} n'est pas là ?</b><p class="note">Il signe depuis son espace locataire, sur son téléphone. Gratuit. Tu reçois le PDF signé.</p><button type="button" class="small" id="sigDistance">📲 Lui faire signer à distance</button></div>` : ""}
-    <div class="row" style="justify-content:flex-end">${n && peutRanger && !CURDOC.range ? `<button type="button" class="primary" id="sigRanger">📁 Ranger le PDF signé dans le logement</button>` : ""}<button type="button" onclick="fermerSigPad()">${n ? "Voir le document" : "Fermer"}</button></div>`);
+    <div class="row" style="justify-content:flex-end">${n && peutRanger && !CURDOC.range ? `<button type="button" class="primary" id="sigRanger">📁 Ranger le PDF signé${bienDuDoc() ? " dans le logement" : ""}</button>` : ""}<button type="button" onclick="fermerSigPad()">${n ? "Voir le document" : "Fermer"}</button></div>`);
   const r = d.querySelector("#sigRanger"); if (r) r.onclick = () => rangerPdfSigne(r);
   const sd = d.querySelector("#sigDistance"); if (sd) sd.onclick = () => envoyerSignatureDistance(sd);
 }
@@ -7906,7 +7915,7 @@ function dessinerSignature(i) {
     if (vide) { toast("Signe dans le cadre avec le doigt."); return; }
     const im = rognerSignature(c); if (!im) { toast("Signe dans le cadre avec le doigt."); return; }
     CURDOC.sigs[i] = Object.assign(im, { nom, lu: x.lu, quand: new Date().toISOString() }); CURDOC.range = false;
-    appliquerSignatures(); panneauSignature();
+    appliquerSignatures(); panneauSignature(); if (CURDOC.o.agPv) garderSigsPv();
   };
 }
 /* Coupe le blanc autour du dessin, pour une image nette et légère */
@@ -7921,23 +7930,23 @@ function rognerSignature(c) {
   return { img: o.toDataURL("image/png"), w: o.width, h: o.height };
 }
 async function rangerPdfSigne(bt) {
-  const bienId = bienDuDoc(); if (!bienId || !SB || !ESPACE) return;
+  const bienId = bienDuDoc(); if (!rangeableDoc()) return;
   if (bt) { bt.disabled = true; bt.textContent = "Rangement…"; }
   try {
     const doc = await pdfDe(CURDOC.html, await imagesDoc(CURDOC.o)), blob = doc.output("blob");
-    const chemin = `${ESPACE}/${bienId}/${uid()}.pdf`;
+    const chemin = `${ESPACE}/${bienId || "compta"}/${uid()}.pdf`, emp = await empreinteOctets(blob);
     const up = await SB.storage.from("documents").upload(chemin, new Blob([blob], { type: "application/pdf" }), { contentType: "application/pdf" });
     if (up.error) throw up.error;
-    const t = CURDOC.o.titre || "Document", cat = /état des lieux/i.test(t) ? "État des lieux" : "Bail";
+    const t = CURDOC.o.titre || "Document", cat = !bienId ? "Autre" : /état des lieux/i.test(t) ? "État des lieux" : "Bail";
     const nom = t.replace(/\s*–\s*à relire avant signature/i, "") + " (signé le " + new Date().toLocaleDateString("fr-FR") + ")";
-    S.fichiers.push(Object.assign({ id: uid(), bienId, cat, nom, chemin, type: "application/pdf", taille: blob.size, date: iso(TODAY), signe: true }, qui(CURDOC.o.bailId || "")));
+    S.fichiers.push(Object.assign({ id: uid(), bienId, cat, nom, chemin, type: "application/pdf", taille: blob.size, date: iso(TODAY), signe: true, empreinte: emp }, qui(CURDOC.o.bailId || "")));
     CURDOC.range = true; save();
     if (CURDOC.sigDistanceId) { await SB.from("signatures_distance").update({ statut: "range" }).eq("id", CURDOC.sigDistanceId); SIGD = SIGD.filter(x => x.id !== CURDOC.sigDistanceId); }
-    panneauSignature(); toast("✓ PDF signé rangé dans les documents du logement");
-  } catch (e) { toast("Rangement impossible : " + (e.message || e)); if (bt) { bt.disabled = false; bt.textContent = "📁 Ranger le PDF signé dans le logement"; } }
+    panneauSignature(); toast(bienId ? "✓ PDF signé rangé dans les documents du logement" : "✓ PDF signé rangé dans les documents de la SCI");
+  } catch (e) { toast("Rangement impossible : " + (e.message || e)); if (bt) { bt.disabled = false; bt.textContent = "📁 Ranger le PDF signé"; } }
 }
 function fermerDoc() {
-  if (CURDOC && Object.keys(CURDOC.sigs || {}).length && !CURDOC.range && SB && ESPACE && bienDuDoc() && !CURDOC.avertiFermer) { CURDOC.avertiFermer = true; panneauSignature("⚠️ La signature n'est pas encore rangée"); return; }
+  if (CURDOC && Object.keys(CURDOC.sigs || {}).length && !CURDOC.range && (rangeableDoc() || CURDOC.o.agPv) && !CURDOC.avertiFermer) { CURDOC.avertiFermer = true; panneauSignature("⚠️ La signature n'est pas encore rangée"); return; }
   fermerSigPad(); closeOverlay();
 }
 /* ================= Espace locataire =================
@@ -10095,35 +10104,62 @@ function pvAG(y) {
   y = +y || TODAY.getFullYear() - 1; const s = S.sci, A = (s.associes || []).filter(a => a.nom);
   if (!A.length) { toastActions("Ajoute d'abord les associés de la SCI (noms et parts).", [["Ajouter", "reglage('sci')"]]); return; }
   const res = estIS() && ouvertureIS() && y > +ouvertureIS().an ? impotIS(y).net : resultatAnnee(y), is = s.regime === "IS", g = agInfos(y) || {}, jour = g.date || (TODAY.getFullYear() === y + 1 && TODAY.getMonth() < 6 ? iso(TODAY) : `${y + 1}-06-15`);
-  modal(`📝 Assemblée générale : comptes ${y}`, `<p class="full note">L'appli prépare le procès-verbal. Vérifie, puis signe-le et garde-le dans le registre de la SCI.</p>
+  const m0 = (g.pv && g.pv.modes) || {};
+  /* chaque associé : présent (case cochée) ; sinon absent, vote par écrit (il signe le PV à distance) ou procuration à un autre associé */
+  const ligneA = (a, i) => { const m = m0[a.nom] || "present";
+    return `<div class="ag-asso"><label class="fl chk"><input type="checkbox" name="p${i}" ${m === "present" ? "checked" : ""} onchange="this.closest('.ag-asso').querySelector('select').hidden=this.checked"> ${esc(a.nom)} · ${a.parts} parts</label>
+      <select name="m${i}" aria-label="Si ${esc(a.nom)} n'est pas là" ${m === "present" ? "hidden" : ""}><option value="absent">Absent</option><option value="distance" ${m === "distance" ? "selected" : ""}>📲 Vote par écrit : signe le PV à distance</option>${A.filter((x, j) => j !== i).map(x => `<option value="pr:${esc(x.nom)}" ${m === "pr:" + x.nom ? "selected" : ""}>Procuration à ${esc(x.nom)}</option>`).join("")}</select></div>`; };
+  modal(`📝 Assemblée générale : comptes ${y}`, `<p class="full note">L'appli prépare le procès-verbal. Vérifie, puis chacun signe au doigt.</p>
     ${fld("Date de l'assemblée", "date", jour, "date", "", "required")}${fld("Heure", "heure", g.heure || "18:00", "time")}
     ${fld("Lieu", "lieu", g.lieu || "au siège social", "text", "full")}
     ${fld(`Résultat ${y} (€, négatif si perte)`, "resultat", res, "number", "", 'step="0.01" required')}
     ${is ? sel("Que faire du résultat ?", "affectation", g.affectation || "report", [["report", "Le garder dans la SCI (report à nouveau)"], ["reserve", "Le mettre en réserve"], ["dividendes", "Le distribuer aux associés (dividendes)"]]) : ""}
     ${fld("Capital social (€, facultatif)", "capital", s.capital || "", "number")}
-    <fieldset class="full"><legend>Associés présents</legend>${A.map((a, i) => `<label class="fl chk"><input type="checkbox" name="p${i}" checked> ${esc(a.nom)} · ${a.parts} parts</label>`).join("")}</fieldset>
-    <details class="full pq"><summary>Pourquoi ?</summary><p class="note small">Chaque année, dans les 6 mois après le 31 décembre, les associés doivent approuver les comptes, décider quoi faire du résultat et donner "quitus" au gérant (approuver sa gestion). Le procès-verbal se garde dans le registre des décisions de la SCI. Le résultat proposé est celui de l'appli (loyers encaissés moins dépenses) : ${is ? "à l'impôt sur les sociétés, prends plutôt celui des comptes établis par ton comptable." : "si ton comptable a établi les comptes, prends le sien."}</p></details>`,
-    d => { const pres = A.filter((a, i) => d["p" + i]); if (!pres.length) { toast("Coche au moins un associé présent."); return false; }
+    <fieldset class="full"><legend>Associés présents</legend>${A.map(ligneA).join("")}</fieldset>
+    <details class="full pq"><summary>Pourquoi ?</summary><p class="note small">Chaque année, au moins une fois, les associés approuvent les comptes, décident quoi faire du résultat et donnent "quitus" au gérant (Code civil, art. 1856). Le procès-verbal est signé par le gérant et le président de séance (décret du 3 juillet 1978, art. 44) ; l'appli fait aussi signer les associés. Procuration ou vote par écrit : seulement si tes statuts le prévoient (Code civil, art. 1853) ; sinon, un associé absent ne vote pas. Le résultat proposé est celui de l'appli : ${is ? "à l'impôt sur les sociétés, prends plutôt celui des comptes établis par ton comptable." : "si ton comptable a établi les comptes, prends le sien."}</p></details>`,
+    d => { const modes = {}; A.forEach((a, i) => { modes[a.nom] = d["p" + i] ? "present" : (d["m" + i] || "absent"); });
+      const pres = A.filter(a => modes[a.nom] === "present");
+      if (!pres.length) { toast("Coche au moins un associé présent."); return false; }
+      const rep = A.filter(a => /^pr:/.test(modes[a.nom])).map(a => ({ a, par: modes[a.nom].slice(3) }));
+      const mauvais = rep.find(r => modes[r.par] !== "present"); if (mauvais) { toast(`${mauvais.a.nom} donne procuration à ${mauvais.par}, qui n'est pas présent.`); return false; }
       if (d.capital !== undefined && String(d.capital).trim() !== "") s.capital = +d.capital;
       S.faits = Object.assign({}, S.faits, { ["fisc-ag-" + (y + 1)]: iso(TODAY) });
-      setTimeout(() => docPvAG(y, { ...d, resultat: r2(+d.resultat || 0), presents: pres }), 60); },
+      const pv = { date: d.date, heure: d.heure || "", lieu: d.lieu || "", resultat: r2(+d.resultat || 0), affectation: d.affectation || "", modes };
+      S.sci.ag = Object.assign({}, S.sci.ag, { [y]: Object.assign({}, agInfos(y) || {}, { pv }) });
+      setTimeout(() => ouvrirPv(y), 60); },
     { ok: "Préparer le procès-verbal" });
 }
-function docPvAG(y, o) {
-  const s = S.sci, A = (s.associes || []).filter(a => a.nom), tot = A.reduce((t, a) => t + (+a.parts || 0), 0), pres = o.presents, pp = pres.reduce((t, a) => t + (+a.parts || 0), 0);
-  const res = o.resultat, perte = res < 0, is = s.regime === "IS", d = P(o.date) || TODAY, gerant = s.gerant || "le gérant", uni = pp === tot;
-  const vote = uni ? "Cette résolution est adoptée à l'unanimité des associés." : `Cette résolution est adoptée par les associés présents, représentant ${pp} parts sur ${tot}.`;
+/* Le PV d'après les choix gardés (S.sci.ag[y].pv) : présents, représentés, votes par écrit, absents */
+function optionsPv(y) {
+  const g = agInfos(y) || {}, o = g.pv; if (!o) return null; const A = (S.sci.associes || []).filter(a => a.nom), m = o.modes || {};
+  const mode = a => m[a.nom] || "present";
+  return Object.assign({}, o, { presents: A.filter(a => mode(a) === "present"), representes: A.filter(a => /^pr:/.test(mode(a))).map(a => ({ a, par: mode(a).slice(3) })), distance: A.filter(a => mode(a) === "distance"), absents: A.filter(a => mode(a) === "absent") });
+}
+function htmlPvAG(y, o) {
+  const s = S.sci, A = (s.associes || []).filter(a => a.nom), tot = A.reduce((t, a) => t + (+a.parts || 0), 0), pres = o.presents, rep = o.representes || [], dist = o.distance || [], abs = o.absents || [];
+  const pp = [...pres, ...rep.map(r => r.a), ...dist].reduce((t, a) => t + (+a.parts || 0), 0);
+  const res = o.resultat, perte = res < 0, is = s.regime === "IS", d = P(o.date) || TODAY, gerant = s.gerant || "le gérant", uni = pp === tot, autres = rep.length || dist.length;
+  const vote = uni ? "Cette résolution est adoptée à l'unanimité des associés." : `Cette résolution est adoptée par les associés ${autres ? "présents, représentés ou votant par écrit" : "présents"}, représentant ${pp} parts sur ${tot}.`;
   const pct = a => tot ? Math.round(a.parts / tot * 10000) / 100 : 0;
   const affect = perte ? `L'assemblée générale décide d'affecter la perte de l'exercice, soit ${eur(-res)}, au compte « report à nouveau ».`
     : !is ? `La société étant soumise à l'impôt sur le revenu, le résultat de ${eur(res)} est réparti entre les associés à proportion de leurs parts, chacun l'intégrant à ses propres revenus :</p><table><tbody>${A.map(a => `<tr><td>${esc(a.nom)} (${a.parts} parts, ${pct(a)} %)</td><td class="right">${eur(tot ? res * a.parts / tot : 0)}</td></tr>`).join("")}</tbody></table><p>`
     : o.affectation === "dividendes" ? `L'assemblée générale décide de distribuer le bénéfice de l'exercice, soit ${eur(res)}, aux associés à proportion de leurs parts :</p><table><tbody>${A.map(a => `<tr><td>${esc(a.nom)} (${a.parts} parts)</td><td class="right">${eur(tot ? res * a.parts / tot : 0)}</td></tr>`).join("")}</tbody></table><p>`
     : `L'assemblée générale décide d'affecter le bénéfice de l'exercice, soit ${eur(res)}, au compte « ${o.affectation === "reserve" ? "réserves" : "report à nouveau"} ».`;
   const heure = o.heure ? o.heure.replace(":", " h ") : "";
-  showDoc(`<h1 style="margin-top:0">${esc(s.nom || "SCI")}</h1><p class="center">Société civile immobilière${s.capital ? ` au capital de ${eur(+s.capital)}` : ""}<br>Siège social : ${esc(s.siege || "……")}${s.siren ? `<br>SIREN ${esc(s.siren)}` : ""}</p>
+  /* signataires : le gérant (président de séance), puis chaque associé présent (sauf le gérant lui-même) et chaque associé qui vote par écrit */
+  const memeNom = (a, b) => sansAccent(String(a || "")).toLowerCase().trim() === sansAccent(String(b || "")).toLowerCase().trim();
+  const cell = (role, nom, x = "") => `<div data-nom="${esc(nom)}"${x}><b>${role}</b><br>${esc(nom)}<br><span class="small">Signature</span></div>`;
+  const cases = [cell("Le président de séance", gerant, ""), ...pres.filter(a => !memeNom(a.nom, s.gerant)).map(a => cell("L'associé", a.nom, ' data-associe="1"')), ...dist.map(a => cell("L'associé, vote par écrit", a.nom, ' data-associe="1" data-distance="1"'))];
+  if (cases.length % 2) cases.push("<div></div>");
+  const blocs = []; for (let i = 0; i < cases.length; i += 2) blocs.push(`<div class="sign sign-pv">${cases[i]}${cases[i + 1]}</div>`);
+  return `<h1 style="margin-top:0">${esc(s.nom || "SCI")}</h1><p class="center">Société civile immobilière${s.capital ? ` au capital de ${eur(+s.capital)}` : ""}<br>Siège social : ${esc(s.siege || "……")}${s.siren ? `<br>SIREN ${esc(s.siren)}` : ""}</p>
   <h2 class="center">Procès-verbal de l'assemblée générale ordinaire annuelle du ${fd(d)}</h2>
   <p>Le ${fd(d)}${heure ? `, à ${heure}` : ""}, les associés de la société ${esc(s.nom || "")} se sont réunis en assemblée générale ordinaire, ${esc(o.lieu || "au siège social")}, sur convocation de la gérance.</p>
-  <p>Sont présents :</p><table><thead><tr><th>Associé</th><th class="right">Parts</th></tr></thead><tbody>${pres.map(a => `<tr><td>${esc(a.nom)}</td><td class="right">${a.parts}</td></tr>`).join("")}<tr><td><b>Total présent</b></td><td class="right"><b>${pp} sur ${tot}</b></td></tr></tbody></table>
-  <p>L'assemblée est présidée par ${esc(gerant)}, gérant. Le président constate que les associés présents représentent ${pp} parts sur ${tot} et que l'assemblée peut valablement délibérer.</p>
+  <p>Sont présents :</p><table><thead><tr><th>Associé</th><th class="right">Parts</th></tr></thead><tbody>${pres.map(a => `<tr><td>${esc(a.nom)}</td><td class="right">${a.parts}</td></tr>`).join("")}${rep.map(r => `<tr><td>${esc(r.a.nom)}, représenté par ${esc(r.par)}</td><td class="right">${r.a.parts}</td></tr>`).join("")}${dist.map(a => `<tr><td>${esc(a.nom)}, vote par écrit</td><td class="right">${a.parts}</td></tr>`).join("")}<tr><td><b>Total ${autres ? "présent, représenté ou votant par écrit" : "présent"}</b></td><td class="right"><b>${pp} sur ${tot}</b></td></tr></tbody></table>
+  ${rep.length ? `<p>${rep.map(r => `${esc(r.a.nom)} a donné pouvoir à ${esc(r.par)}`).join(" ; ")} (pouvoir${rep.length > 1 ? "s" : ""} annexé${rep.length > 1 ? "s" : ""} au présent procès-verbal).</p>` : ""}
+  ${dist.length ? `<p>${dist.map(a => esc(a.nom)).join(", ")} ${dist.length > 1 ? "votent" : "vote"} par écrit : ${dist.length > 1 ? "leur" : "son"} vote en faveur des résolutions ci-dessous est exprimé par ${dist.length > 1 ? "leur" : "sa"} signature du présent procès-verbal.</p>` : ""}
+  ${abs.length ? `<p>${abs.length > 1 ? "Sont absents" : "Est absent"} : ${abs.map(a => `${esc(a.nom)} (${a.parts} parts)`).join(", ")}.</p>` : ""}
+  <p>L'assemblée est présidée par ${esc(gerant)}, gérant. Le président constate que les associés ${autres ? "présents, représentés ou votant par écrit" : "présents"} représentent ${pp} parts sur ${tot} et que l'assemblée peut valablement délibérer.</p>
   <p>Ont été mis à la disposition des associés : les comptes de l'exercice clos le 31 décembre ${y} et le rapport de la gérance sur cet exercice.</p>
   <p><b>Ordre du jour :</b></p><ol><li>Approbation des comptes de l'exercice clos le 31 décembre ${y}</li><li>Affectation du résultat</li><li>Quitus à la gérance</li><li>Pouvoirs pour les formalités</li></ol>
   <h2>Première résolution : approbation des comptes</h2><p>Après avoir entendu le rapport de la gérance, l'assemblée générale approuve les comptes de l'exercice clos le 31 décembre ${y}, tels qu'ils lui ont été présentés, faisant apparaître ${perte ? "une perte" : "un bénéfice"} de ${eur(Math.abs(res))}. ${vote}</p>
@@ -10131,8 +10167,116 @@ function docPvAG(y, o) {
   <h2>Troisième résolution : quitus à la gérance</h2><p>L'assemblée générale donne quitus entier et sans réserve à ${esc(gerant)}, gérant, pour sa gestion au cours de l'exercice clos le 31 décembre ${y}. ${vote}</p>
   <h2>Quatrième résolution : pouvoirs</h2><p>L'assemblée générale donne tous pouvoirs au porteur d'une copie ou d'un extrait du présent procès-verbal pour accomplir les formalités nécessaires. ${vote}</p>
   <p>L'ordre du jour étant épuisé, la séance est levée. De tout ce qui précède, il a été dressé le présent procès-verbal, signé par le président de séance et les associés, et transcrit sur le registre des décisions de la société.</p>
-  ${faitA(d)}<div class="sign"><div><b>Le président de séance</b><br>${esc(gerant)}<br><span class="small">Signature</span></div><div><b>Les associés</b><br>${pres.map(a => esc(a.nom)).join("<br>")}<br><span class="small">Signatures</span></div></div>`,
-    { titre: `Assemblée générale ${y}`, fichier: `PV-AG-${slug(s.nom || "SCI")}-${y}` });
+  ${faitA(d)}${blocs.join("")}`;
+}
+function docPvAG(y, o) {
+  showDoc(htmlPvAG(y, o), { titre: `Assemblée générale ${y}`, fichier: `PV-AG-${slug(S.sci.nom || "SCI")}-${y}`, agPv: y });
+}
+/* ================= Signature du PV d'assemblée =================
+   Sur place : chacun signe au doigt sur le téléphone (gardé dans S.sci.ag[y].pvSur tant que le PV n'est pas rangé).
+   À distance : un associé qui vote par écrit reçoit un lien privé (#signer=JETON ; le serveur ne garde que l'empreinte du jeton),
+   lit le PV et signe ; fonction "locataire", actions "voir_sig" / "signer_sig". Rangé : PDF dans les documents de la SCI, avec
+   l'empreinte SHA-256 du PDF (S.sci.ag[y].pvSigne), vérifiable depuis le registre. Signature électronique simple : le registre
+   légal reste le registre coté et paraphé (ou électronique avec signature avancée et horodatage : décret 78-704, art. 45). */
+const empreinteOctets = async blob => [...new Uint8Array(await crypto.subtle.digest("SHA-256", await blob.arrayBuffer()))].map(x => x.toString(16).padStart(2, "0")).join("");
+const sigsPvEnLigne = y => (SIGD || []).filter(x => x.bail_id === "ag-" + y);
+async function ouvrirPv(y) {
+  if (SB && ESPACE && sigsPvEnLigne(y).length) return ouvrirPvSigne(y);
+  const o = optionsPv(y); if (!o) { pvAG(y); return; }
+  docPvAG(y, o); const g = agInfos(y) || {};
+  if (g.pvSur && Object.keys(g.pvSur.sigs || {}).length) { const emp = await sha256hex(CURDOC.base);
+    if (emp === g.pvSur.emp) { CURDOC.sigs = Object.assign({}, g.pvSur.sigs); CURDOC.range = !!(g.pvSigne && g.pvSigne.empreinteTexte === emp && Object.keys(g.pvSigne.signataires || []).length >= Object.keys(CURDOC.sigs).length); appliquerSignatures(); }
+    else toast("Le procès-verbal a changé depuis les signatures : à signer de nouveau."); }
+}
+async function garderSigsPv() {
+  const y = CURDOC && CURDOC.o.agPv; if (!y || LECTURE) return; const emp = await sha256hex(CURDOC.base);
+  const sigs = Object.fromEntries(Object.entries(CURDOC.sigs).filter(([, g]) => !g.distance));
+  S.sci.ag = Object.assign({}, S.sci.ag, { [y]: Object.assign({}, agInfos(y) || {}, { pvSur: { emp, sigs } }) }); save();
+}
+function panneauSignaturePv(msg) {
+  const y = CURDOC.o.agPv, L = signataires(), sg = CURDOC.sigs, n = L.filter(x => sg[x.i]).length, enLigne = !!(SB && ESPACE && !LECTURE);
+  const att = i => sigsPvEnLigne(y).find(x => x.index_locataire === i && x.statut === "attente");
+  const d = sigPadHtml("✍️ Signer le procès-verbal", `${msg ? grosMsg("attention", msg, "") : ""}
+    <p class="note">Chacun signe avec le doigt. Absent ? Envoie-lui un lien.</p>
+    <ul class="sig-liste">${L.map(x => { const g = sg[x.i], a = !g && att(x.i);
+      return `<li><span><b>${esc(x.nom || x.role)}</b><br><span class="small${g ? " ok" : ""}">${g ? `✓ signé${g.distance ? " à distance" : ""}` : a ? "⏳ lien envoyé, pas encore signé" : esc(x.role)}</span></span><span class="row">${a ? `<button type="button" class="small" onclick="rappelPvDistance('${a.id}')">📲 Renvoyer le lien</button>` : `${x.associe && !g && enLigne ? `<button type="button" class="small${x.distance ? " primary" : ""}" onclick="envoyerPvDistance(${x.i})">📲 À distance</button>` : ""}<button type="button" class="${g || x.distance ? "small" : "primary small"}" onclick="dessinerSignature(${x.i})">${g ? "Refaire" : "✍️ Signer ici"}</button>`}</span></li>`; }).join("")}</ul>
+    ${n ? grosMsg("ok", n === L.length ? "✅ Tout le monde a signé" : `${n} signature${n > 1 ? "s" : ""} sur ${L.length}`, CURDOC.range ? "Le PV signé est rangé dans le registre." : sg[0] ? "Range le PV signé : il va dans le registre et les documents de la SCI." : "Le gérant, président de séance, doit signer (obligatoire).") : ""}
+    <div class="row" style="justify-content:flex-end">${n && !CURDOC.range && !LECTURE && sg[0] ? `<button type="button" class="primary" id="sigRanger">📚 Ranger dans le registre</button>` : ""}<button type="button" onclick="fermerSigPad()">${n ? "Voir le document" : "Fermer"}</button></div>
+    <details class="pq"><summary>Pourquoi ?</summary><p class="note small">Le gérant et le président de séance signent le PV (décret du 3 juillet 1978, art. 44) ; l'appli fait aussi signer les associés. La signature au doigt est une signature électronique simple : une bonne preuve (Code civil, art. 1366 et 1367), avec la date, l'heure et une empreinte qui montre que le PDF n'a pas changé. Mais le registre légal est un registre papier coté et paraphé (ou un registre électronique avec signature avancée et horodatage : art. 45) : imprime le PV et mets-le dans ce registre.</p></details>`);
+  const r = d.querySelector("#sigRanger"); if (r) r.onclick = () => rangerPvSigne(r);
+}
+const associeDe = nom => (S.sci.associes || []).find(a => sansAccent(a.nom || "") === sansAccent(nom || "")) || {};
+const msgPvDistance = (nom, y, jeton) => `Bonjour ${String(nom || "").split(" ")[0]},\n\nLe procès-verbal de l'assemblée générale ${y + 1} de ${S.sci.nom || "la SCI"} (comptes ${y}) est prêt. Lis-le et signe avec le doigt, depuis ton téléphone (2 minutes) :\n\n${LIEN_APPLI}/#signer=${jeton}\n\nCe lien est personnel : ne le transfère pas.\n\n${S.sci.gerant || ""}`;
+function apercuPvDistance(nom, y, jeton, titre) {
+  const a = associeDe(nom), msg = msgPvDistance(nom, y, jeton);
+  const d = sigPadHtml("📲 Signature à distance", `${grosMsg("ok", titre, `${esc(nom)} pourra lire le PV et signer avec son lien privé. Tu seras prévenu.`)}
+    <label class="fl">Message (tu peux le modifier)<textarea id="pvMsg" rows="7">${esc(msg)}</textarea></label>
+    <div class="row"><button type="button" class="primary" id="pvEnvoyer">📲 Lui envoyer le lien</button><button type="button" id="pvCopier">Copier le message</button></div>
+    <div class="row" style="justify-content:flex-end"><button type="button" onclick="${CURDOC && CURDOC.o.agPv ? "panneauSignature()" : "fermerSigPad()"}">Retour</button></div>`);
+  d.querySelector("#pvEnvoyer").onclick = () => partagerTexte(`PV de l'assemblée ${y + 1} à signer`, d.querySelector("#pvMsg").value, a.telephone || a.tel || "", a.email || "");
+  d.querySelector("#pvCopier").onclick = () => copierTexte(d.querySelector("#pvMsg").value);
+}
+async function envoyerPvDistance(i) {
+  const y = CURDOC && CURDOC.o.agPv, x = signataires().find(s => s.i === i); if (!y || !x) return;
+  if (!SB || !ESPACE) { toast("La signature à distance marche dans l'appli connectée : ici, fais signer sur ce téléphone."); return; }
+  try {
+    const jeton = b64url(crypto.getRandomValues(new Uint8Array(32))), h = await sha256hex(jeton), base = CURDOC.base, emp = await sha256hex(base);
+    const sigs = Object.fromEntries(Object.entries(CURDOC.sigs).filter(([k]) => +k !== i));
+    const r = await SB.from("signatures_distance").insert({ espace_id: ESPACE, bail_id: "ag-" + y, bien_id: null, titre: `Procès-verbal de l'assemblée générale (comptes ${y})`, base_html: base, empreinte: emp, sigs, index_locataire: i, nom_locataire: x.nom, jeton_hash: h }).select("id").single();
+    if (r.error) throw r.error;
+    const g = agInfos(y) || {}; S.sci.ag = Object.assign({}, S.sci.ag, { [y]: Object.assign({}, g, { pvLiens: Object.assign({}, g.pvLiens, { [r.data.id]: jeton }) }) }); save();
+    SIGD = [{ id: r.data.id, bail_id: "ag-" + y, titre: `Procès-verbal de l'assemblée générale (comptes ${y})`, statut: "attente", index_locataire: i, nom_locataire: x.nom, cree_le: new Date().toISOString() }, ...(SIGD || [])]; chargerSignaturesDistance();
+    apercuPvDistance(x.nom, y, jeton, "✅ Lien prêt");
+  } catch (e) { toast("Envoi impossible : " + (e.message || e)); }
+}
+function rappelPvDistance(id) {
+  const x = (SIGD || []).find(z => z.id === id), y = x && +String(x.bail_id).slice(3), j = x && ((agInfos(y) || {}).pvLiens || {})[id];
+  if (!j) { toast("Lien introuvable sur ce téléphone : retire-le et envoie un nouveau lien."); return; }
+  apercuPvDistance(x.nom_locataire, y, j, "⏳ Pas encore signé");
+}
+async function ouvrirPvSigne(y) {
+  const r = await SB.from("signatures_distance").select("*").eq("espace_id", ESPACE).eq("bail_id", "ag-" + y).in("statut", ["attente", "signe"]).order("cree_le", { ascending: false });
+  if (r.error) { toast(r.error.message); return; }
+  const L = r.data || []; if (!L.length) { SIGD = (SIGD || []).filter(x => x.bail_id !== "ag-" + y); return ouvrirPv(y); }
+  const base = L[0].base_html, emp = await sha256hex(base);
+  if (emp !== L[0].empreinte) { toast("⚠️ Le procès-verbal a été modifié depuis l'envoi : signature refusée."); return; }
+  const ok = L.filter(x => x.empreinte === emp), sigs = {}, g = agInfos(y) || {};
+  if (g.pvSur && g.pvSur.emp === emp) Object.assign(sigs, g.pvSur.sigs);
+  ok.forEach(x => { Object.entries(x.sigs || {}).forEach(([k, v]) => { if (!sigs[k]) sigs[k] = v; }); if (x.statut === "signe" && x.signature) sigs[x.index_locataire] = Object.assign({}, x.signature, { ref: emp.slice(0, 10) }); });
+  const o = optionsPv(y) || {};
+  showDoc(base, { titre: `Assemblée générale ${y}`, fichier: `PV-AG-${slug(S.sci.nom || "SCI")}-${y}`, agPv: y });
+  CURDOC.sigs = sigs; CURDOC.range = false; CURDOC.pvDistIds = ok.filter(x => x.statut === "signe").map(x => x.id); appliquerSignatures(); panneauSignature(L.length > ok.length ? "Un ancien lien concerne une autre version du PV : il n'est pas pris." : "");
+  return o;
+}
+async function rangerPvSigne(bt) {
+  const y = CURDOC.o.agPv, L = signataires(), sg = CURDOC.sigs;
+  if (!sg[0]) { toast("Le gérant, président de séance, signe d'abord (obligatoire)."); return; }
+  if (bt) { bt.disabled = true; bt.textContent = "Rangement…"; }
+  try {
+    const embT = await sha256hex(CURDOC.base), q = new Date(), hm = q.toLocaleTimeString("fr-FR", { hour: "2-digit", minute: "2-digit" });
+    const liste = L.filter(x => sg[x.i]).map(x => ({ role: x.role, nom: sg[x.i].nom, quand: sg[x.i].quand, distance: !!sg[x.i].distance })), manque = L.filter(x => !sg[x.i]).map(x => x.nom || x.role);
+    const html = CURDOC.html + `<p class="small">Signatures électroniques simples (tracé au doigt sur écran${liste.some(x => x.distance) ? ", ou à distance par lien privé" : ""}). Empreinte SHA-256 du texte signé : ${embT}. Rangé le ${q.toLocaleDateString("fr-FR")} à ${hm}.${manque.length ? ` Pas encore signé par : ${manque.map(esc).join(", ")}.` : ""}</p>`;
+    const doc = await pdfDe(html, []), blob = doc.output("blob"), emp = await empreinteOctets(blob);
+    const nom = `PV de l'assemblée générale ${y + 1} (comptes ${y}), signé le ${q.toLocaleDateString("fr-FR")}`;
+    let fi = null;
+    if (SB && ESPACE) { const chemin = `${ESPACE}/compta/${uid()}.pdf`, up = await SB.storage.from("documents").upload(chemin, new Blob([blob], { type: "application/pdf" }), { contentType: "application/pdf" }); if (up.error) throw up.error;
+      fi = { id: uid(), bienId: "", cat: "Autre", nom, chemin, type: "application/pdf", taille: blob.size, date: iso(TODAY), signe: true, empreinte: emp }; S.fichiers.push(fi); }
+    else { const f = (CURDOC.o.fichier || "PV") + "-signe.pdf"; if (DL) await DL.save({ filename: f, data: blob }); else doc.save(f); }
+    const g = agInfos(y) || {};
+    S.sci.ag = Object.assign({}, S.sci.ag, { [y]: Object.assign({}, g, fi ? { pvId: fi.id } : {}, { pvSigne: { le: q.toISOString(), empreinte: emp, empreinteTexte: embT, signataires: liste, manque, fichierId: fi ? fi.id : "" } }) });
+    S.faits = Object.assign({}, S.faits, { ["fisc-ag-" + (y + 1)]: S.faits["fisc-ag-" + (y + 1)] || iso(TODAY) });
+    CURDOC.range = true; save();
+    if (SB && ESPACE && (CURDOC.pvDistIds || []).length) { await SB.from("signatures_distance").update({ statut: "range" }).in("id", CURDOC.pvDistIds); SIGD = (SIGD || []).filter(x => !CURDOC.pvDistIds.includes(x.id)); }
+    panneauSignature(); render(); toast(fi ? "✓ PV signé rangé dans le registre et les documents de la SCI" : "✓ PV signé téléchargé et noté dans le registre");
+  } catch (e) { toast("Rangement impossible : " + (e.message || e)); if (bt) { bt.disabled = false; bt.textContent = "📚 Ranger dans le registre"; } }
+}
+/* Registre : on retélécharge le PDF rangé et on recalcule son empreinte */
+async function verifierPv(y) {
+  const g = agInfos(y) || {}, v = g.pvSigne, f = v && v.fichierId && S.fichiers.find(x => x.id === v.fichierId);
+  if (!f || !SB) { toast("Pas de PDF rangé à vérifier."); return; }
+  try { const r = await SB.storage.from("documents").download(f.chemin); if (r.error) throw r.error; const e = await empreinteOctets(r.data);
+    if (e === v.empreinte) toast(`✅ Le PDF n'a pas changé depuis le ${fds(v.le.slice(0, 10))}`); else toastActions("⚠️ Ce PDF n'est plus celui qui a été signé : son empreinte a changé.", [["Ouvrir", `ouvrirDocument('${f.id}')`]]);
+  } catch (e) { toast("Vérification impossible : " + (e.message || e)); }
 }
 
 /* ================= Régularisation des charges, pas à pas ================= */
@@ -11325,7 +11469,7 @@ async function archiveExercice(y, apresCloture) {
   const fec = await fecPourExport(y); z.file(dos + fec.nom, fec.texte); z.file(dos + "FEC-description.txt", descriptifFEC(y));
   [["Liasse-2065-2033", () => liasseIS(y)], ["Bilan", () => docBilan(y)], ["Compte-de-resultat", () => docCompteResultat(y)], ["Amortissements", () => tableauAmort(y)]].forEach(([n, f]) => { const d = htmlDocument(f); if (d) z.file(`${dos}${n}-${y}.html`, pageArchive(`${n} ${y}`, d.html)); });
   /* PV d'AG : le PV signé rangé dans les Documents s'il existe, sinon le projet préparé par l'appli */
-  const pv = S.fichiers.find(f => /proc[eè]s.verbal|\bPV\b|assembl[ée]e/i.test(f.nom || "") && (String(f.nom).includes(String(y)) || String(f.nom).includes(String(y + 1))));
+  const pvA = (agInfos(y) || {}).pvId, pv = (pvA && S.fichiers.find(f => f.id === pvA)) || S.fichiers.find(f => /proc[eè]s.verbal|\bPV\b|assembl[ée]e/i.test(f.nom || "") && (String(f.nom).includes(String(y)) || String(f.nom).includes(String(y + 1))));
   let pvNote = "";
   if (pv) { try { const { bl, type } = await blobFichier(pv); z.file(`${dos}PV-assemblee-${y}.${/pdf/.test(type || "") ? "pdf" : "jpg"}`, bl); pvNote = "PV signé : " + pv.nom; } catch (e) { pvNote = "PV rangé dans l'appli, pas copié : " + pv.nom; } }
   else { const A = (S.sci.associes || []).filter(a => a.nom); if (A.length) { const d = htmlDocument(() => docPvAG(y, { date: `${y + 1}-06-15`, heure: "", lieu: "au siège social", resultat: r2(fg.imp.net), affectation: "report", presents: A })); if (d) { z.file(`${dos}PV-assemblee-${y}-projet-a-signer.html`, pageArchive(`PV ${y}`, d.html)); pvNote = "Pas de PV signé dans l'appli : projet joint, à signer et à ranger."; } } }
@@ -11807,7 +11951,7 @@ function preparerAG(y, mode) {
 }
 function docRapportGestion(y) {
   const g = agInfos(y) || {}, a = activiteAnnee(y);
-  showDoc(htmlRapportGestion(y, { faits: g.faits !== undefined ? g.faits : a.faits.join("\n"), persp: g.persp, affectation: g.affectation }), { titre: `Rapport du gérant ${y}`, fichier: `Rapport-gerance-${slug(S.sci.nom || "SCI")}-${y}` });
+  showDoc(htmlRapportGestion(y, { faits: g.faits !== undefined ? g.faits : a.faits.join("\n"), persp: g.persp, affectation: g.affectation }), { titre: `Rapport du gérant ${y}`, fichier: `Rapport-gerance-${slug(S.sci.nom || "SCI")}-${y}`, sciDoc: true });
 }
 function docConvocation(y) {
   const g = agInfos(y); if (!g || !g.date) { preparerAG(y); return; }
@@ -11841,8 +11985,11 @@ function registreDecisions() {
   const L = [...ans].filter(Boolean).sort((p, q) => q - p);
   modal("📚 Registre des décisions", `<p class="full note">Le procès-verbal signé de chaque assemblée va dans le registre de la SCI. Ici : ce que l'appli a préparé et les PV rangés.</p>
     ${L.length ? `<ul class="todo full">${L.map(y => { const g = agInfos(y) || {}, pv = pvRangeAnnee(y + 1);
-      return `<li><span class="tx">Comptes ${y}<small>${g.date ? `AG du ${fds(g.date)}` : "AG pas encore préparée"}${g.convoqueLe ? ` · convoqués le ${fds(g.convoqueLe)}` : ""}${pv ? " · PV rangé" : " · PV pas rangé"}</small></span>${pv ? `<button type="button" class="small" onclick="closeOverlay();ouvrirDocument('${pv.id}')">Ouvrir</button>` : `<button type="button" class="small primary" onclick="closeOverlay();ajouterDocument('','','Autre')">📎 Ranger le PV signé</button>`}</li>`; }).join("")}</ul>` : `<p class="full note">Aucune assemblée préparée dans l'appli pour l'instant.</p>`}
-    <details class="full pq"><summary>Pourquoi ?</summary><p class="note small">La loi demande que les procès-verbaux soient sur un registre spécial tenu au siège, coté et paraphé (par le tribunal ou la mairie), ou sur un registre électronique avec une signature électronique avancée et un horodatage (décret du 3 juillet 1978, art. 45). Les copies rangées ici servent de sauvegarde.</p></details>`,
+      const v = g.pvSigne, dt = g.date || (g.pv && g.pv.date);
+      const sig = v ? `<br>✍️ Signé le ${fds(v.le.slice(0, 10))} à ${new Date(v.le).toLocaleTimeString("fr-FR", { hour: "2-digit", minute: "2-digit" })} par ${v.signataires.map(x => esc(x.nom) + (x.distance ? " (à distance)" : "")).join(", ")}${v.manque && v.manque.length ? ` · manque ${v.manque.map(esc).join(", ")}` : ""}<br>Empreinte ${esc(v.empreinte.slice(0, 16))}…` : "";
+      const bts = pv ? `<button type="button" class="small" onclick="closeOverlay();ouvrirDocument('${pv.id}')">Ouvrir</button>${v && v.fichierId ? `<button type="button" class="small" onclick="verifierPv(${y})">🔍 Vérifier</button>` : ""}` : v ? `<button type="button" class="small" onclick="closeOverlay();ouvrirPv(${y})">Revoir</button>` : g.pv ? `<button type="button" class="small primary" onclick="closeOverlay();ouvrirPv(${y})">✍️ Signer le PV</button>` : `<button type="button" class="small primary" onclick="closeOverlay();ajouterDocument('','','Autre')">📎 Ranger le PV signé</button>`;
+      return `<li><span class="tx">Comptes ${y}<small>${dt ? `AG du ${fds(dt)}` : "AG pas encore préparée"}${g.convoqueLe ? ` · convoqués le ${fds(g.convoqueLe)}` : ""}${pv || v ? " · PV signé" : " · PV pas rangé"}${sig}</small></span><span class="row">${bts}</span></li>`; }).join("")}</ul>` : `<p class="full note">Aucune assemblée préparée dans l'appli pour l'instant.</p>`}
+    <details class="full pq"><summary>Pourquoi ?</summary><p class="note small">La loi demande que les procès-verbaux soient sur un registre spécial tenu au siège, coté et paraphé (par le tribunal ou la mairie), ou sur un registre électronique avec une signature électronique avancée et un horodatage (décret du 3 juillet 1978, art. 45). La signature au doigt de l'appli est une signature électronique simple : le PDF signé et son empreinte sont une bonne preuve et une sauvegarde, mais imprime-le et mets-le aussi dans le registre papier. "Vérifier" recalcule l'empreinte : si elle est la même, le PDF n'a pas changé.</p></details>`,
     () => true, { ok: "Fermer", lecture: true });
 }
 /* La carte "Assemblée générale" de Compta › Comptable : la prochaine étape en gros bouton */
@@ -11850,9 +11997,11 @@ function carteAG(y) {
   if (estPerso() || y >= TODAY.getFullYear()) return "";
   const g = agInfos(y) || {}, fini = fait("fisc-ag-" + (y + 1)), lim = dateAG(y + 1), pv = pvRangeAnnee(y + 1), pvQ = !pv && !LECTURE && pvAConfirmer(y + 1);
   if (pvQ) return `<section class="card" id="carteAG"><h2>📝 Assemblée générale : comptes ${y}</h2><p class="note">"${esc(pvQ.nom)}" : c'est le PV de l'assemblée ?</p><div class="row"><button class="primary" onclick="pvConfirmer(${y},'${esc(pvQ.id)}',1)">✅ Oui, c'est le PV de l'AG</button><button onclick="pvConfirmer(${y},'${esc(pvQ.id)}',0)">Non</button><button class="small ghost" onclick="ouvrirDocument('${esc(pvQ.id)}')">Ouvrir</button></div></section>`;
-  const etape = pv ? null : fini ? ["📎 Ranger le PV signé", "ajouterDocument('','','Autre')"] : g.convoqueLe || (g.date && P(g.date) <= TODAY) ? ["📝 Préparer le procès-verbal", `pvAG(${y})`] : g.date ? ["✉️ Revoir la convocation", `docConvocation(${y})`] : ["✉️ Convoquer les associés", `preparerAG(${y})`];
-  const etat = pv ? "✅ PV rangé : c'est fini pour " + y + "." : fini ? "PV préparé : fais-le signer, puis range-le." : g.convoqueLe ? `Convoqués le ${fds(g.convoqueLe)} pour le ${fds(g.date)}.` : g.date ? `Assemblée prévue le ${fds(g.date)} : envoie la convocation.` : `Avant le ${fd(lim)} : convocation, rapport, puis procès-verbal.`;
-  return `<section class="card" id="carteAG"><h2>📝 Assemblée générale : comptes ${y}</h2><p class="note">${etat}</p><div class="row">${etape ? `<button class="primary" onclick="${etape[1]}">${etape[0]}</button>` : ""}${menuPlus([["📄 Rapport du gérant", `preparerAG(${y},'rapport')`], ["✉️ Convocation des associés", `preparerAG(${y})`], ["📝 Procès-verbal", `pvAG(${y})`], ["📚 Registre des décisions", "registreDecisions()"], ["📅 Date de mes statuts", "dateAGStatuts()"]], "Plus")}</div></section>`;
+  const signe = g.pvSigne, attente = sigsPvEnLigne(y).some(x => x.statut === "signe");
+  if (signe && !pv && !signe.fichierId) return `<section class="card" id="carteAG"><h2>📝 Assemblée générale : comptes ${y}</h2><p class="note">✅ PV signé le ${fds(signe.le.slice(0, 10))} par ${signe.signataires.length} personne${signe.signataires.length > 1 ? "s" : ""}.</p><div class="row">${menuPlus([["📚 Registre des décisions", "registreDecisions()"], ["✍️ Revoir le PV signé", `ouvrirPv(${y})`]], "Plus")}</div></section>`;
+  const etape = pv && !attente ? null : attente ? ["✍️ Ranger le PV signé", `ouvrirPvSigne(${y})`] : fini || g.pv ? ["✍️ Signer le procès-verbal", `ouvrirPv(${y})`] : g.convoqueLe || (g.date && P(g.date) <= TODAY) ? ["📝 Préparer le procès-verbal", `pvAG(${y})`] : g.date ? ["✉️ Revoir la convocation", `docConvocation(${y})`] : ["✉️ Convoquer les associés", `preparerAG(${y})`];
+  const etat = attente ? "Un associé a signé à distance : range le PV signé." : pv ? "✅ PV rangé : c'est fini pour " + y + "." + (signe && signe.manque && signe.manque.length ? ` Pas encore signé par ${signe.manque.map(esc).join(", ")}.` : "") : fini ? "PV préparé : chacun le signe au doigt, puis il va dans le registre." : g.convoqueLe ? `Convoqués le ${fds(g.convoqueLe)} pour le ${fds(g.date)}.` : g.date ? `Assemblée prévue le ${fds(g.date)} : envoie la convocation.` : `Avant le ${fd(lim)} : convocation, rapport, puis procès-verbal.`;
+  return `<section class="card" id="carteAG"><h2>📝 Assemblée générale : comptes ${y}</h2><p class="note">${etat}</p><div class="row">${etape ? `<button class="primary" onclick="${etape[1]}">${etape[0]}</button>` : ""}${menuPlus([["📄 Rapport du gérant", `preparerAG(${y},'rapport')`], ["✉️ Convocation des associés", `preparerAG(${y})`], ["📝 Procès-verbal", `pvAG(${y})`], ["📚 Registre des décisions", "registreDecisions()"], ["📎 Ranger un PV signé sur papier", "ajouterDocument('','','Autre')"], ["📅 Date de mes statuts", "dateAGStatuts()"]], "Plus")}</div></section>`;
 }
 /* ================= Fichier des écritures comptables (FEC) pour le comptable ================= */
 const COMPTE_CAT = { "Impôt sur les sociétés": ["444", "État, impôt sur les bénéfices"], "Dividendes versés aux associés": ["457", "Associés, dividendes à payer"], "Remboursement à un associé (compte courant)": ["455", "Associés, comptes courants"], "Taxe foncière": ["63512", "Taxes foncières"], "Charges de copropriété": ["614", "Charges locatives et de copropriété"], "Assurance propriétaire (PNO)": ["616", "Primes d'assurance"], "Assurance loyers impayés": ["616", "Primes d'assurance"], "Travaux d'entretien / réparation": ["615", "Entretien et réparations"], "Travaux d'amélioration": ["2135", "Agencements et aménagements"], "Intérêts d'emprunt": ["6611", "Intérêts des emprunts"], "Assurance emprunteur": ["616", "Primes d'assurance"], "Remboursement capital emprunt": ["164", "Emprunts"], "Échéance de prêt (capital + intérêts, à ventiler)": ["164", "Emprunts (à ventiler)"], "Achat du bien / frais d'acquisition": ["213", "Constructions"], "Frais bancaires": ["627", "Services bancaires"], "Honoraires (comptable, notaire, avocat…)": ["6226", "Honoraires"], "Diagnostics": ["6226", "Honoraires"], "Eau / électricité / gaz": ["6061", "Fournitures non stockables"], "Frais de gestion / annonces": ["6231", "Annonces et insertions"], "Autre": ["658", "Charges diverses"] };
@@ -12351,8 +12500,8 @@ function lireASigner(id) {
     <div class="paper" id="paper">${t.innerHTML}</div><div class="loc-signer"><button class="primary big" onclick="padSignatureLocataire('${x.id}')">✍️ J'ai lu, je signe</button></div></div>`;
   ov.hidden = false;
 }
-function padSignatureLocataire(id) {
-  const x = (LOC.a_signer || []).find(y => y.id === id); if (!x) return; const D = LOC.donnees || {};
+function padSignatureLocataire(id, lien) {
+  const x = lien ? SIGN.doc : (LOC.a_signer || []).find(y => y.id === id); if (!x) return; const D = lien ? {} : LOC.donnees || {};
   const d = sigPadHtml("✍️ Signer", `<label class="fl">Votre nom<input id="sigNom" value="${esc(x.nom_locataire || D.locataire || "")}" autocomplete="name"></label>
     <p class="note">Signez dans le cadre avec le doigt.</p><canvas class="sig-zone" id="sigZone" aria-label="Zone de signature"></canvas>
     <label class="fl chk"><input type="checkbox" id="sigAccord"> J'ai lu « ${esc(x.titre)} » et je l'approuve (lu et approuvé).</label>
@@ -12370,10 +12519,40 @@ function padSignatureLocataire(id) {
     if (!nom) { toast("Indiquez votre nom."); return; } if (vide) { toast("Signez dans le cadre avec le doigt."); return; } if (!ok) { toast("Cochez la case : vous avez lu le document et vous l'approuvez."); return; }
     const im = rognerSignature(c); if (!im) { toast("Signez dans le cadre avec le doigt."); return; }
     const bt = d.querySelector("#sigOk"); bt.disabled = true; bt.textContent = "Envoi…";
-    try { await appelLocataire({ action: "signer", id, nom, img: im.img, w: im.w, h: im.h, lu: true, accord: true });
+    try { if (lien) { await appelSignataire({ action: "signer_sig", nom, img: im.img, w: im.w, h: im.h, lu: true, accord: true }); fermerSigPad(); SIGN = { etat: "signe", nom }; render(); toast("✓ Signé ! Le gérant est prévenu"); return; }
+      await appelLocataire({ action: "signer", id, nom, img: im.img, w: im.w, h: im.h, lu: true, accord: true });
       fermerSigPad(); closeOverlay(); const j = await appelLocataire({ action: "voir" }); LOC = { etat: "ok", ...j }; render(); toast("✓ Signé ! Votre propriétaire est prévenu");
     } catch (e) { toast(e.message); bt.disabled = false; bt.textContent = "Signer"; }
   };
+}
+
+/* ---- Lien privé de signature (associé qui signe le PV d'assemblée à distance), sans compte ---- */
+let SIGN = { etat: "chargement" };
+const jetonSignataire = () => (location.hash.match(/^#signer=([A-Za-z0-9_-]+)/) || [])[1] || "";
+async function appelSignataire(corps) {
+  const r = await fetch(window.APP_SUPABASE.url + "/functions/v1/locataire", { method: "POST", headers: { "Content-Type": "application/json", apikey: window.APP_SUPABASE.cle }, body: JSON.stringify({ jeton: jetonSignataire(), ...corps }) });
+  const j = await r.json().catch(() => ({})); if (!r.ok || !j.ok) throw new Error(j.erreur || "Le service ne répond pas, réessayez dans un moment."); return j;
+}
+async function demarrerSignataire() {
+  MODE = "signataire"; SIGN = { etat: "chargement" }; render(); document.getElementById("brandName").textContent = "Document à signer";
+  try { const j = await appelSignataire({ action: "voir_sig" }); SIGN = { etat: j.doc && j.doc.statut === "attente" ? "ok" : "deja", doc: j.doc || {} }; } catch (e) { SIGN = { etat: "erreur", msg: e.message }; }
+  render();
+}
+/* le document avec les signatures déjà faites, dans les bonnes cases */
+function htmlAvecSigs(base, sigs) {
+  const t = document.createElement("div"); t.innerHTML = sansScript(base); const C = casesSig(t);
+  Object.entries(sigs || {}).forEach(([i, g]) => { const k = C[+i]; if (k && g && g.img) k.insertAdjacentHTML("beforeend", `<span class="small sig-l">Signé par ${esc(g.nom)}</span><img class="sig-img" alt="" src="${esc(g.img)}">`); });
+  return t.innerHTML;
+}
+function pageSignataire() {
+  if (SIGN.etat === "chargement") return `<div class="loader" role="status"><span class="spin" aria-hidden="true"></span>Ouverture du document…</div>`;
+  if (SIGN.etat === "erreur") return `<section class="card loc-card">${grosMsg("stop", "Lien indisponible", esc(SIGN.msg))}</section>`;
+  if (SIGN.etat === "signe") return `<div class="loc-page"><section class="card loc-card">${grosMsg("ok", "✅ Signé, merci !", `${esc(SIGN.nom || "")} : le gérant est prévenu. Vous pouvez fermer cette page.`)}</section></div>`;
+  const x = SIGN.doc || {};
+  if (SIGN.etat === "deja") return `<div class="loc-page"><section class="card loc-card">${grosMsg("ok", "✅ Déjà signé", `« ${esc(x.titre || "Document")} »${x.signe_le ? ` a été signé le ${fds(x.signe_le.slice(0, 10))}` : " est déjà signé"}.`)}</section></div>`;
+  return `<div class="loc-page"><section class="card loc-card"><h1 class="loc-t">✍️ ${esc(x.titre || "Document")}</h1><p class="note">Lisez-le, puis signez avec le doigt.</p><button class="primary big" onclick="padSignatureLocataire('', 1)">✍️ J'ai lu, je signe</button></section>
+    <div class="paper" id="paper">${htmlAvecSigs(x.base_html, x.sigs)}</div>
+    <section class="card loc-card"><button class="primary big" onclick="padSignatureLocataire('', 1)">✍️ J'ai lu, je signe</button><details class="pq"><summary>Pourquoi ?</summary><p class="note small">Signature électronique simple : la date, l'heure, l'adresse IP et une empreinte du document sont gardées. Ce lien est personnel.</p></details></section></div>`;
 }
 
 /* ================= Partager vers l'appli, et photo d'une facture =================
@@ -12475,6 +12654,7 @@ if ("ontouchstart" in window) {
 async function rafraichirTout() {
   if (MODE === "locataire") return demarrerLocataire();
   if (MODE === "candidat") return demarrerCandidat();
+  if (MODE === "signataire") return demarrerSignataire();
   if (!SB || !ESPACE || MODE !== "partage") return;
   NV.etat = "inconnu"; await ouvrirEspace(ESPACE, true); try { await chargerBanque(false); } catch (e) {}
 }

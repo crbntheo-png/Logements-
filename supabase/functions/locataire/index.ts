@@ -1,6 +1,7 @@
 // Espace locataire : le locataire ouvre son lien privé (https://sci-gestion-locative.com/#locataire=JETON), sans compte.
 // Actions : "voir" (ses infos publiées par le propriétaire, ses documents, ses demandes), "signaler" (un problème, avec photo),
 // "deposer" (un papier), "fait" (entretien fait sans document : bouches de VMC) et "signer".
+// Avec un lien privé de signature (#signer=JETON, PV d'assemblée signé à distance par un associé) : "voir_sig" et "signer_sig".
 // Le jeton n'est jamais gardé en clair : seule son empreinte SHA-256 est en base. Le locataire ne voit rien d'autre de l'espace.
 import { createClient } from "npm:@supabase/supabase-js@2.45.4";
 
@@ -15,6 +16,28 @@ Deno.serve(async (req) => {
   let c: any = {}; try { c = await req.json(); } catch (_) { return rep({ erreur: "Demande illisible" }, 400); }
   const jeton = String(c.jeton || "");
   if (!/^[A-Za-z0-9_-]{30,80}$/.test(jeton)) return rep({ erreur: "Lien incomplet : demande un nouveau lien à ton propriétaire." }, 400);
+  // Lien privé de signature (associé qui signe le PV d'assemblée à distance) : le jeton désigne UNE ligne de signatures_distance
+  // (seule son empreinte est en base, colonne jeton_hash). Actions "voir_sig" (le document à lire) et "signer_sig".
+  if (c.action === "voir_sig" || c.action === "signer_sig") {
+    const { data: d } = await admin.from("signatures_distance").select("id, titre, base_html, sigs, index_locataire, nom_locataire, statut, signe_le, empreinte").eq("jeton_hash", await empreinte(jeton)).maybeSingle();
+    if (!d || d.statut === "annule") return rep({ erreur: "Ce lien n'est plus valable : demandez un nouveau lien au gérant." }, 404);
+    if (c.action === "voir_sig") return rep({ ok: true, doc: d.statut === "attente" ? { titre: d.titre, base_html: d.base_html, sigs: d.sigs, index: d.index_locataire, nom_locataire: d.nom_locataire, statut: d.statut } : { titre: d.titre, statut: d.statut, signe_le: d.signe_le } });
+    const nom = String(c.nom || "").trim().slice(0, 120);
+    if (!nom) return rep({ erreur: "Indiquez votre nom." }, 400);
+    if (!c.accord) return rep({ erreur: "Cochez la case : vous avez lu le document et vous l'approuvez." }, 400);
+    const m = /^data:image\/png;base64,([A-Za-z0-9+/=]+)$/.exec(String(c.img || ""));
+    if (!m || m[1].length > 700_000) return rep({ erreur: "Signature illisible : recommencez." }, 400);
+    if (d.statut !== "attente") return rep({ erreur: "Ce document est déjà signé." }, 409);
+    if (await empreinte(d.base_html) !== d.empreinte) return rep({ erreur: "Le document a été modifié : signature refusée." }, 409);
+    const quand = new Date().toISOString(), ip = (req.headers.get("x-forwarded-for") || "").split(",")[0].trim().slice(0, 60), appareil = (req.headers.get("user-agent") || "").slice(0, 300);
+    const signature = { img: "data:image/png;base64," + m[1], w: Math.max(1, Math.min(2000, +c.w || 300)), h: Math.max(1, Math.min(2000, +c.h || 100)), nom, lu: !!c.lu, quand, distance: true, lien: true };
+    const { data: maj, error } = await admin.from("signatures_distance").update({ statut: "signe", signature, signe_le: quand, ip, appareil }).eq("id", d.id).eq("statut", "attente").select("id");
+    if (error) return rep({ erreur: "Signature impossible, réessayez dans un moment." }, 500);
+    if (!maj || !maj.length) return rep({ erreur: "Ce document est déjà signé." }, 409);
+    try { await fetch(url + "/functions/v1/notifier", { method: "POST", headers: { "Content-Type": "application/json", "x-cle-cron": Deno.env.get("CLE_CRON_NOTIFIER") || "" }, body: JSON.stringify({ signature: d.id }) }); } catch (_) { /* signé quand même */ }
+    return rep({ ok: true });
+  }
+
   const { data: p } = await admin.from("portails_locataire").select("jeton_hash, espace_id, bail_id, donnees").eq("jeton_hash", await empreinte(jeton)).maybeSingle();
   if (!p) return rep({ erreur: "Ce lien n'est plus valable : demande un nouveau lien à ton propriétaire." }, 404);
 
