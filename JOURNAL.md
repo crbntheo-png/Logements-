@@ -89,6 +89,12 @@ Payant, seulement si les demandes d'intégration le justifient : Bridge/Powens (
 
 ## Historique
 
+### 25/12 (2) : audit "phobie administrative" (en ligne)
+- Accueil "Une seule chose aujourd'hui" (durée estimée, Je l'ai déjà fait, Pas concerné, Plus tard ; "C'est tout pour aujourd'hui" ; choix par jour en localStorage, rien dans les données), "💶 À régler aussi" (toutes les urgences d'argent), repli "Quand tu as le temps". Démarches traduites dans le titre (CFE, déclaration d'occupation, bénéficiaires effectifs, amortissements, régularisation). Dates passées sans argent en jeu : "à faire dès que possible" (AG, GMBI : soon). Page À faire : "Par où commencer" + D'abord / Ensuite / Quand tu as le temps. test164 (23).
+- test155 : enregistrer après rangerDepot (faux échec dû au rechargement au démarrage).
+- Relecteur : feu vert ; corrigé ensuite : urgences au-delà de 3 cachées, "Encore une chose" qui ne faisait rien après tout passé, "ferme l'appli" au-dessus d'argent en jeu. avant_apres : aucune différence. Mis en ligne ; nouveauté "une-chose" sans --annoncer.
+- Reste : "Plus tard" par appareil seulement ; traduire 2065 / 2072-S / CRL "date d'achat ?" ; texte pré-rempli déclaration d'occupation ; à trancher : GMBI dépassée = amende 150 €/logement (CGI 1770 terdecies), peut-être à remettre dans "argent en jeu".
+
 ### 25/12 : tâches regroupées, ordures ménagères, bail mobilité, charges à cheval (en ligne)
 - À faire : PNO et détecteur de fumée regroupés en une tâche pour tous les logements (clé "a|b|c", marquerFait découpe). Relevé coché par l'appli en saveAuto. "?" de lexique (PNO, provision, déclaration d'occupation).
 - Loyers (test162) : "jamais" sur un bail qui paie déjà la TEOM → 2 boutons ; bail mobilité en provision → tâche "Passer au forfait" (art. 25-18).
