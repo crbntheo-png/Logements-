@@ -4130,13 +4130,13 @@ function choseDuJour(items) {
   j.k = i.k; ecrireJour(j); return { j, i };
 }
 function jourPlusTard() { const j = lireJour(); if (j.k) (j.passes = j.passes || []).push(j.k); j.k = null; ecrireJour(j); render(); }
-function jourEncore() { const j = lireJour(); j.k = null; j.n = (j.n || 0) + 1; ecrireJour(j); render(); }
+function jourEncore() { const j = lireJour(); j.k = null; j.n = (j.n || 0) + 1; j.passes = []; ecrireJour(j); render(); } // tout repassé : on repropose depuis le début
 const liAccueil = (i, jour) => `<li class="${i.prio}${i.btn2 || (i.btn && i.btn[0].length > 8) || jour ? " deux" : ""}${i.rdv ? " rdv-releve" : ""}${jour ? " jour-li" : ""}"><span class="ico" aria-hidden="true">${jour && !i.rdv ? "👉" : i.ico}</span><span class="tx">${i.t}${i.s ? `<small>${i.s}</small>` : ""}${jour && !/\(\d+ min\)/.test(i.t) ? `<small class="duree">⏱ Environ ${dureeTache(i)} min</small>` : ""}</span>${i.btn || i.btn2 || jour ? `<span class="acts-li">${i.btn ? `<button class="${jour ? "" : "small "}${i.prio === "urgent" || i.rdv || jour ? "primary" : ""}" onclick="${i.btn[1]}">${i.btn[0]}</button>` : ""}${i.btn2 ? `<button class="small ghost" onclick="${i.btn2[1]}">${i.btn2[0]}</button>` : ""}${jour && i.fait && !(i.btn2 && /fait/i.test(i.btn2[0])) ? `<button class="small ghost" onclick="marquerFait('${i.fait}')">✓ Je l'ai déjà fait</button>` : ""}${jour && i.pasConc && !(i.btn2 && /^Pas concern/.test(i.btn2[0])) ? `<button class="small ghost" onclick="${i.pasConc[1]}">${i.pasConc[0]}</button>` : ""}${jour ? `<button class="small ghost jour-tard" onclick="jourPlusTard()">Plus tard</button>` : ""}</span>` : ""}</li>`;
 function blocJour(items) {
   if (!items.length) return `<section><div class="sec-head"><h2 class="sec">À faire</h2></div><div class="empty party">🎉 Rien à faire, tout est en ordre.</div></section>`;
-  const c = choseDuJour(items), aussi = items.filter(i => i !== c.i && i.prio === "urgent").slice(0, 3), reste = items.filter(i => i !== c.i && !aussi.includes(i));
+  const c = choseDuJour(items), aussi = items.filter(i => i !== c.i && i.prio === "urgent"), reste = items.filter(i => i !== c.i && !aussi.includes(i));
   const tete = `<div class="sec-head"><h2 class="sec">${c.fini ? "Pour aujourd'hui" : "Une seule chose aujourd'hui"}</h2>${items.length > 1 ? `<a class="more" href="#afaire">Tout voir ${ic("chevR", "s")}</a>` : ""}</div>`;
-  const corps = c.fini ? `<div class="card jour-fini"><p class="jf-t">🎉 C'est tout pour aujourd'hui</p><p class="jf-s">Tu peux fermer l'appli. Le reste attendra.</p>${reste.length || aussi.length ? `<button class="ghost" onclick="jourEncore()">Encore une chose (2 min)</button>` : ""}</div>`
+  const corps = c.fini ? `<div class="card jour-fini"><p class="jf-t">🎉 C'est tout pour aujourd'hui</p><p class="jf-s">${aussi.length ? "Il reste juste ce qui touche à l'argent, juste en dessous." : "Tu peux fermer l'appli. Le reste attendra."}</p>${reste.length || aussi.length ? `<button class="ghost" onclick="jourEncore()">Encore une chose</button>` : ""}</div>`
     : `<ul class="todo jour">${liAccueil(c.i, true)}</ul>`;
   return `<section class="bloc-jour">${tete}${corps}
     ${aussi.length ? `<p class="jour-aussi">💶 À régler aussi (de l'argent est en jeu)</p><ul class="todo">${aussi.map(i => liAccueil(i)).join("")}</ul>` : ""}
