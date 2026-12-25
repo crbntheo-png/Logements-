@@ -11199,22 +11199,45 @@ function dateDansLibelle(lib) {
   t.replace(/\b(?:t|trim\.?|trimestre)\s*([1-4])\s*[\/\-]?\s*(\d{4})\b|\b([1-4])\s*(?:er|e|eme)\s+trimestre\s+(\d{4})\b/g, (x, q, a, q2, a2) => { D.push(`${a || a2}-${p2((+(q || q2)) * 3)}-28`); return " "; });
   return D.sort().pop() || "";
 }
+/* La période couverte écrite dans un libellé ou un nom de facture : "DU 01/10/2026 AU 30/09/2027", "OCTOBRE 2026 - SEPTEMBRE 2027", "JANVIER 2027", "T1 2027",
+   "COTISATION 2027". Une seule date précise (jour) ne suffit pas (date de facture ou d'échéance ?) : il faut deux dates, ou un mois, un trimestre, une année. */
+function periodeDansLibelle(lib) {
+  let t = sansAccent(lib); const I = [], p2 = v => String(v).padStart(2, "0"), finM = (a, m) => iso(new Date(+a, +m, 0)), J = [];
+  t = t.replace(/\b(\d{1,2})[\/.\-](\d{1,2})[\/.\-](\d{4}|\d{2})\b/g, (x, j, m, a) => { const yy = +a < 100 ? 2000 + +a : +a; if (+m >= 1 && +m <= 12 && +j >= 1 && +j <= 31) J.push(`${yy}-${p2(m)}-${p2(j)}`); return " "; });
+  t = t.replace(/\b(janvier|fevrier|mars|avril|mai|juin|juillet|aout|septembre|octobre|novembre|decembre)\s+(\d{4})\b/g, (x, m, a) => { const k = MOIS_FR.indexOf(m) + 1; I.push([`${a}-${p2(k)}-01`, finM(a, k)]); return " "; });
+  t = t.replace(/(^|[^\d\/])(\d{1,2})[\/\-](\d{4})\b/g, (x, z, m, a) => { if (+m >= 1 && +m <= 12) I.push([`${a}-${p2(m)}-01`, finM(a, +m)]); return z + " "; });
+  t = t.replace(/\b(?:t|trim\.?|trimestre)\s*([1-4])\s*[\/\-]?\s*(\d{4})\b|\b([1-4])\s*(?:er|e|eme)\s+trimestre\s+(\d{4})\b/g, (x, q, a, q2, a2) => { const k = +(q || q2), an = a || a2; I.push([`${an}-${p2(k * 3 - 2)}-01`, finM(an, k * 3)]); return " "; });
+  t.replace(/\b(?:annee|exercice|cotisation|abonnement|adhesion)\s+(\d{4})\b/g, (x, a) => { I.push([`${a}-01-01`, `${a}-12-31`]); return " "; });
+  const J2 = [...new Set(J)].sort(); if (J2.length >= 2) I.push([J2[0], J2[J2.length - 1]]); else if (J2.length === 1 && I.length) I.push([J2[0], J2[0]]);
+  if (!I.length) return null;
+  const du = I.map(x => x[0]).sort()[0], au = I.map(x => x[1]).sort().pop(); return du <= au ? { du, au } : null;
+}
+/* Abonnement ou cotisation payé pour un an ("ABONNEMENT ANNUEL", "COTISATION ANNUELLE", "12 MOIS") */
+const estAnnuelLib = lib => /\b(annuel|annuelle|12 mois|un an|1 an)\b/.test(sansAccent(lib));
+/* Ce qui est écrit sur la dépense et sur sa facture jointe (nom du fichier) */
+const texteDepense = d => { const f = d.factureId && (S.fichiers || []).find(x => x.id === d.factureId); return [d.libelle || "", f ? (f.titreDrive || f.nom || "") : ""].join(" "); };
 function propositionsRegul(y) {
   if (!estIS()) return [];
   const ys = String(y), ys1 = String(y + 1), v = (S.sci.regul || {})[y] || {}, aj = v.ajouts || {}, couv = depensesCouvertes(), L = [], fin = `${y}-12-31`;
   const nom = d => `${libelleLisible(d.libelle) || d.categorie}${d.bienId && bien(d.bienId) ? " · " + bienLabel(bien(d.bienId)) : ""}`;
   /* payé d'avance : charge annuelle (pas d'autre paiement de la même sorte à moins de 300 jours) qui déborde sur N+1 */
   S.depenses.filter(d => String(d.date || "").startsWith(ys) && !couv.has(d.id) && !CATS_SANS_REGUL.has(d.categorie) && +d.montant > 0).forEach(d => {
-    const man = aj[d.id] && aj[d.id].au, annuelle = CATS_ANNUELLES.has(d.categorie) && +d.montant >= 50 && !S.depenses.some(x => x.id !== d.id && x.categorie === d.categorie && (x.bienId || "") === (d.bienId || "") && Math.abs(daysBetween(P(x.date), P(d.date))) < 300);
-    if (!man && !annuelle) return;
-    const au = man || iso(addDays(addYears(P(d.date), 1), -1)), tot = daysBetween(P(d.date), P(au)) + 1, apres = Math.max(0, daysBetween(P(fin), P(au)));
+    const man = aj[d.id] && aj[d.id].au, tx = texteDepense(d), per = !man && periodeDansLibelle(tx), perOk = per && per.au > fin && per.au <= `${y + 3}-12-31`;
+    const annuelle = !man && !perOk && (CATS_ANNUELLES.has(d.categorie) || estAnnuelLib(tx)) && +d.montant >= 50 && !S.depenses.some(x => x.id !== d.id && x.categorie === d.categorie && (x.bienId || "") === (d.bienId || "") && Math.abs(daysBetween(P(x.date), P(d.date))) < 300);
+    if (!man && !perOk && !annuelle) return;
+    /* début de la période : celle écrite (période), sinon le jour du paiement */
+    const du = perOk ? per.du : d.date, au = man || (perOk ? per.au : iso(addDays(addYears(P(d.date), 1), -1))), tot = daysBetween(P(du), P(au)) + 1, apres = Math.min(tot, Math.max(0, daysBetween(P(fin), P(au))));
     if (!(tot > 0) || !apres) return; const part = Math.min(1, apres / tot), m = r2(+d.montant * part);
-    if (m >= 1 && (man || part >= 0.25)) L.push({ id: d.id, type: "cca", montant: m, cat: d.categorie, lib: `${nom(d)} : payé le ${fds(d.date)} (${eur(+d.montant)}), couvre jusqu'au ${fds(au)}`, part: Math.round(part * 1000) / 1000, au, auto: !man });
+    if (m >= 1 && (man || perOk || part >= 0.25)) L.push({ id: d.id, type: "cca", montant: m, cat: d.categorie, lib: `${nom(d)} : payé le ${fds(d.date)} (${eur(+d.montant)}), ${perOk ? `période du ${fds(du)} au ${fds(au)}` : `couvre jusqu'au ${fds(au)}`}`, part: Math.round(part * 1000) / 1000, au, ...(perOk ? { du } : {}), auto: !man });
   });
   /* à payer : payé en N+1 (jusqu'au 30 juin) pour une période de N (date dans le libellé, ou ajouté à la main) */
   S.depenses.filter(d => String(d.date || "").startsWith(ys1) && d.date <= `${y + 1}-06-30` && !couv.has(d.id) && !CATS_SANS_REGUL.has(d.categorie) && +d.montant > 0).forEach(d => {
-    const man = aj[d.id] && aj[d.id].cap, dl = dateDansLibelle(d.libelle || "");
-    if (man || dl.startsWith(ys)) L.push({ id: d.id, type: "cap", montant: r2(+d.montant), cat: d.categorie, lib: `${nom(d)} : payé le ${fds(d.date)}, ${man ? "concerne " + y : "facture de " + (dl.slice(5, 7) === "12" || !dl ? "fin " + y : fds(dl))}`, auto: !man });
+    const man = aj[d.id] && aj[d.id].cap, tx = texteDepense(d), dl = dateDansLibelle(tx);
+    if (man || dl.startsWith(ys)) { L.push({ id: d.id, type: "cap", montant: r2(+d.montant), cat: d.categorie, lib: `${nom(d)} : payé le ${fds(d.date)}, ${man ? "concerne " + y : "facture de " + (dl.slice(5, 7) === "12" || !dl ? "fin " + y : fds(dl))}`, auto: !man }); return; }
+    /* période à cheval sur le 31/12 ("DU 01/12/2026 AU 31/01/2027") : seulement la part de N, au prorata des jours */
+    const per = periodeDansLibelle(tx); if (!per || per.du > fin || per.au <= fin || per.du < `${y - 1}-01-01`) return;
+    const tot = daysBetween(P(per.du), P(per.au)) + 1, avant = daysBetween(P(per.du), P(fin)) + 1, m = r2(+d.montant * avant / tot);
+    if (m >= 1) L.push({ id: d.id, type: "cap", montant: m, cat: d.categorie, lib: `${nom(d)} : payé le ${fds(d.date)} (${eur(+d.montant)}), période du ${fds(per.du)} au ${fds(per.au)} : part de ${y}`, part: Math.round(avant / tot * 1000) / 1000, auto: true });
   });
   return L;
 }
@@ -11245,7 +11268,7 @@ function regulFinAnnee(y) {
     ${cap.length ? `<h3 class="full">Payé en ${y + 1} pour ${y} (ajouté aux charges ${y})</h3>${cap.map(ligne).join("")}` : ""}
     <p class="full note">Déjà comptés tout seuls : loyers dus au 31/12 ${eur(c.creances)} · loyers payés d'avance ${eur(c.avances)}${r0.cca || r0.cap ? ` · reprise de ${y - 1} au 1er janvier : ${r0.cca ? "+" + eur(r0.cca) + " de charges" : ""}${r0.cca && r0.cap ? ", " : ""}${r0.cap ? "−" + eur(r0.cap) + " de charges" : ""}` : ""}.</p>
     <div class="full row"><button type="button" class="small" onclick="ajouterRegul(${y})">+ Une autre dépense</button></div>
-    <details class="pli-mini full"><summary>Pourquoi ?</summary><p class="note">Chaque charge compte dans l'année qu'elle concerne, pas l'année où elle est payée (règle fiscale BOI-BIC-CHG-10-30-10). Exemple : une assurance de 12 mois payée en novembre ; une facture d'eau de décembre payée en janvier. L'appli propose seulement les assurances payées une fois par an qui débordent d'au moins un quart sur l'année suivante, et les paiements de début d'année dont le libellé donne une date de ${y}. Ces écritures sont reprises le 1er janvier ${y + 1}.</p></details>`,
+    <details class="pli-mini full"><summary>Pourquoi ?</summary><p class="note">Chaque charge compte dans l'année qu'elle concerne, pas l'année où elle est payée (règle fiscale BOI-BIC-CHG-10-30-10). Exemple : une assurance de 12 mois payée en novembre ; une facture d'eau de décembre payée en janvier. L'appli propose les assurances et abonnements payés une fois par an qui débordent d'au moins un quart sur l'année suivante, les paiements dont le libellé ou la facture donne une période à cheval sur le 31/12 (au prorata des jours), et les paiements de début d'année dont le libellé ou la facture donne une date de ${y}. Ces écritures sont reprises le 1er janvier ${y + 1}.</p></details>`,
     d => { const exclus = L.filter(l => !d["r_" + l.type + l.id]).map(l => l.type + l.id), garde = L.filter(l => d["r_" + l.type + l.id]);
       S.sci.regul = Object.assign({}, S.sci.regul, { [y]: { ok: true, le: iso(TODAY), lignes: garde.map(({ id, type, montant, cat, lib, au }) => ({ id, type, montant, cat, lib, ...(au ? { au } : {}) })), exclus, ajouts: v.ajouts || {}, sig: sigRegul(garde) } });
       toast(garde.length ? `✓ ${plur(garde.length, "écriture")} de fin d'année dans les comptes ${y}` : "✓ C'est noté : rien à corriger"); }, { ok: "C'est bon" });
