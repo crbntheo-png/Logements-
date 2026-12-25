@@ -7913,7 +7913,7 @@ function editRappel() { modal("Nouveau rappel", `${fld("Quoi ?", "titre", "", "t
 function rappelFait(id) { avecAnnuler(() => { const r = S.rappels.find(x => x.id === id); if (r) r.fait = true; save(); render(); toast("Rappel fait"); }); }
 function supprRappel(id) { S.rappels = S.rappels.filter(x => x.id !== id); save(); render(); }
 function ajouterIrl(f) { const k = qKey(f.t.value), v = +f.v.value; if (!k || !(v > 0)) { toast("Écris le trimestre comme T4 2026 et la valeur."); return; } S.irlPerso = Object.assign({}, S.irlPerso, { [k]: v }); save(); render(); toast("Indice " + qLabel(k) + " ajouté"); }
-function marquerFait(k) { avecAnnuler(() => { S.faits[k] = iso(TODAY); save(); render(); toast("C'est noté"); }); }
+function marquerFait(k) { avecAnnuler(() => { String(k).split("|").forEach(x => { S.faits[x] = iso(TODAY); }); save(); render(); toast("C'est noté"); }); }
 function saveSci(f) {
   const d = Object.fromEntries(new FormData(f).entries());
   d.familiale = d.familiale === "1";
@@ -13224,7 +13224,10 @@ function passerBailPro(id, type) {
   if (!estPro(b)) { toast("✓ Remis comme avant"); return; }
   toastActions(type === "commercial" ? "✓ Bail commercial : loyer révisé avec l'ILC" : "✓ Bail professionnel : loyer révisé avec l'ILAT", [["Annuler", `passerBailPro('${id}','${avant}')`]]);
 }
-function tachesLegales(add, y) {
+function tachesLegales(add0, y) {
+  // PNO et détecteur de fumée : une seule tâche pour tous les logements concernés (au lieu d'une par logement)
+  const grp = { "leg-pno-": [], "leg-daaf-": [] };
+  const add = t => { const g = /^(leg-pno-|leg-daaf-)/.exec(t.key || ""); if (g && !/assurance de l'immeuble/.test(t.t)) grp[g[1]].push(t); else add0(t); };
   S.baux.filter(b => (isActive(b) || P(b.dateEntree) > TODAY) && !estPro(b) && estLocalPro(bien(b.bienId)) && !fait("bail-pro-" + b.id)).forEach(b =>
     add({ bailId: b.id, key: "bail-pro-" + b.id, prio: "soon", date: TODAY, done: true, t: `${esc(nomCourt(b.nom))} loue un local : c'est un bail commercial ?`,
       d: "Pour un commerce ou un bureau, le loyer ne suit pas l'IRL et les délais ne sont pas ceux d'un logement.",
@@ -13244,6 +13247,12 @@ function tachesLegales(add, y) {
       add({ bailId: b.id, key: c.key, prio: "info", date: addDays(c.debut, 30), done: true, t: `${esc(bi.nom)} : bouches de VMC pas encore nettoyées`, d: `${esc(nomCourt(b.nom))} n'a pas encore touché "C'est fait" dans son espace (rappel annuel).`, acts: SB ? [["📲 Lui rappeler (son espace)", `demanderPapierEspace('${b.id}','vmc')`]] : [] }); });
     if (occupe && encadre(bi) && !fait("leg-enc-" + bi.id)) add({ key: "leg-enc-" + bi.id, prio: "info", date: TODAY, done: true, t: `${esc(bi.nom)} : encadrement des loyers`, d: `${cq("encadrement")} ${esc(bi.ville)} plafonne les loyers. Vérifie que le loyer ne dépasse pas le loyer de référence majoré, et qu'il est écrit dans le bail.`, acts: [] });
   });
+  Object.values(grp).forEach(L => { if (L.length < 2) { L.forEach(add0); return; }
+    const pno = /^leg-pno-/.test(L[0].key), noms = L.map(t => t.t.replace(/ : .*$/, ""));
+    add0({ key: L.map(t => t.key).join("|"), prio: "info", date: TODAY, done: true,
+      t: pno ? `Assurance propriétaire (PNO) : ${L.length} logements sans date d'échéance` : `Détecteur de fumée : ${L.length} logements à vérifier`,
+      d: (pno ? `${cq("pno")} ` : "") + noms.join(", ") + (pno ? ". Indique la date d'échéance dans chaque fiche pour être prévenu." : ". Obligatoire dans chaque logement, installé par le propriétaire."),
+      acts: pno ? [["Indiquer", L[0].acts[0][1]]] : [] }); });
 }
 
 /* ================= Imports : tableur, bail en PDF, photo de facture ================= */
