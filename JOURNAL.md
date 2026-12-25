@@ -10,7 +10,7 @@ Règle pour chaque session :
 5. Ne jamais mettre de clé dans Git : elles vont dans `.env` (ignoré par Git).
 
 ## À faire (priorités)
-- [ ] **Relancer `node tests/test99.js` le 25/12** (vraie IA, ~0,03 $) : les fonctions `locataire` v11, `notifier` v30 et `ia` v19 sont déployées le 24/12 soir, mais le compte test avait épuisé ses 5 questions du jour ; la 1re réponse (ancienne page) était juste (Paul 650 €). Vérifier les boutons d'action sous la réponse.
+- [x] **Relancer `node tests/test99.js` le 25/12** (fait : tout bon) (vraie IA, ~0,03 $) : les fonctions `locataire` v11, `notifier` v30 et `ia` v19 sont déployées le 24/12 soir, mais le compte test avait épuisé ses 5 questions du jour ; la 1re réponse (ancienne page) était juste (Paul 650 €). Vérifier les boutons d'action sous la réponse.
 - [ ] Import : vérifier avec un vrai export Rentila ; tableaux "en largeur" non lus (IA proposée). (saveAuto du relevé : fait 24/12 ; la relecture de refusServeur ne touche plus que paiements/dépenses clôturés, voulu.)
 - [ ] `supabase/sync_20261224.sql` (écriture conditionnelle côté serveur) : préparé, PAS appliqué, décision à prendre.
 - [ ] Surveiller `erreurs` jusqu'au 26/12 (verrouillage des exercices, ouverture plus rapide).
@@ -88,6 +88,13 @@ Repères : Indy SCI IS 24 à 32 € HT/mois, SCI AI 229 €/an (349 € avec val
 Payant, seulement si les demandes d'intégration le justifient : Bridge/Powens (devis), Youtrust (104 €/mois), GoCardless (~2 €/loyer), Stripe (vente de l'appli). Fiches détaillées : Historique du 14/11, Partie 2 B.
 
 ## Historique
+
+### 25/12 : tâches regroupées, ordures ménagères, bail mobilité, charges à cheval (en ligne)
+- À faire : PNO et détecteur de fumée regroupés en une tâche pour tous les logements (clé "a|b|c", marquerFait découpe). Relevé coché par l'appli en saveAuto. "?" de lexique (PNO, provision, déclaration d'occupation).
+- Loyers (test162) : "jamais" sur un bail qui paie déjà la TEOM → 2 boutons ; bail mobilité en provision → tâche "Passer au forfait" (art. 25-18).
+- Compta (test163) : périodes lues dans libellé + nom de facture pour charges constatées d'avance / à payer (proposées, rien sans "C'est bon") ; deux dates proches ne font pas une période. TEOM 2044/2072 : code déjà juste (BOFiP BOI-RFPI-BASE-20-50 § 100), test ajouté pour le protéger.
+- test99 (vraie IA) : tout bon, boutons "Relancer Paul / Voir la fiche". Relecteur : feu vert ; avant_apres : aucune différence. Mis en ligne.
+- Petits restes : PNO groupée "Indiquer" ouvre le 1er logement seulement ; test97 l.83 ne prouve plus rien si ≥ 2 logements sans PNO ; intérêts courus de prêt au 31/12 pas faits ; pas de champ "période" sur une dépense.
 
 ### 24/12 soir : connexion + accessibilité, espace locataire v2, synchro sans perte, assistant à boutons, import Rentila/tableur (en ligne)
 - Lots fusionnés : connexion/a11y, espace locataire v2 + rendez-vous du relevé du mois (IBAN montré, case "Masquer"), synchro champ par champ (fusion3, conflits "Voir", test154), boutons d'action sous les réponses de l'assistant (test157), import guidé tableur / Rentila avec aperçu, doublons, annuler (test158).
