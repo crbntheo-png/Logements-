@@ -540,6 +540,20 @@ body.lecture #app .row > button, body.lecture #app .acts, body.lecture #app .til
 .todo.plat { box-shadow: none; border: 1px solid var(--line); } .todo.plat li { min-height: 52px; } .money { font-variant-numeric: tabular-nums; white-space: nowrap; }
 details.pli > summary { list-style: none; cursor: pointer; display: flex; align-items: center; justify-content: space-between; gap: 8px; padding: 2px 0; min-height: 44px; }
 details.pli > summary::-webkit-details-marker { display: none; }
+/* Accueil "Une seule chose aujourd'hui" */
+.todo.jour { box-shadow: 0 0 0 2px var(--accent), var(--sh-2); }
+.todo li.jour-li { padding: 16px 14px; }
+.todo li.jour-li .tx { font-size: 1.05rem; font-weight: 700; }
+.todo li.jour-li .acts-li > button:first-child { flex: 1 1 100%; min-height: 48px; }
+.todo li.jour-li .acts-li { flex-wrap: wrap; gap: 8px; }
+.todo .duree { color: var(--accent); font-weight: 650; }
+.jour-fini { text-align: center; padding: 20px 16px; }
+.jour-fini .jf-t { font-size: 1.2rem; font-weight: 800; margin: 0 0 4px; }
+.jour-fini .jf-s { color: var(--ink-2); margin: 0 0 12px; }
+.jour-aussi { margin: 14px 2px 6px; font-weight: 700; font-size: .9rem; color: var(--ink-2); }
+details.reste-jour { margin-top: 12px; }
+details.reste-jour > summary { font-weight: 650; color: var(--ink-2); padding: 0 4px; }
+.tile-state .tile-etat { flex: 1 1 auto; min-width: 0; }
 details.pli > summary .ic { transition: transform .15s; color: var(--muted); }
 details.pli[open] > summary .ic { transform: rotate(90deg); }
 details.pli[open] > summary { margin-bottom: 10px; }
@@ -3170,10 +3184,10 @@ function taches() {
     ["ag", "Assemblée générale : approuver les comptes " + (y - 1), dateAG(y), addDays(dateAG(y), -60), `Au moins une fois par an (Code civil, art. 1856), à la date prévue par tes statuts${S.sci.agAvant ? "" : " (30 juin par défaut : indique la tienne)"}. Rédiger le procès-verbal et le garder dans le registre.`],
     ["2072", S.sci.regime === "IS" ? "Déclaration de résultats IS (2065) " + (y - 1) : "Déclaration 2072-S de la SCI pour " + (y - 1), new Date(y, 4, 20), new Date(y, 3, 10), S.sci.regime === "IS" ? "Liasse fiscale à déposer en ligne (souvent via l'expert-comptable)." : "À déposer en ligne sur impots.gouv (espace professionnel). Chaque associé reporte ensuite sa part sur sa 2044 / déclaration de revenus."],
     ["tf", "Taxe foncière " + y, new Date(y, 9, 15), new Date(y, 8, 1), "À payer par la SCI. Saisis-la pour chaque bien : l'appli calcule ce que chaque locataire doit pour les ordures ménagères."],
-    ...(cfeConcernee() ? [["cfe", "CFE " + y + " (cotisation foncière des entreprises)", new Date(y, 11, 15), new Date(y, 10, 15), "L'avis est sur l'espace professionnel impots.gouv. Location meublée : concernée (exonérée si les recettes ne dépassent pas 5 000 €). Location nue de logements : pas concernée."]] : [])
+    ...(cfeConcernee() ? [["cfe", "Payer l'impôt local de la SCI (CFE " + y + ")", new Date(y, 11, 15), new Date(y, 10, 15), "L'avis est sur l'espace professionnel impots.gouv. Location meublée : concernée (exonérée si les recettes ne dépassent pas 5 000 €). Location nue de logements : pas concernée."]] : [])
   ];
   if (GMAIL && GMAIL.mode !== "google") add({ key: "gmail-google", prio: "soon", date: TODAY, t: "Rebrancher ton Gmail avec Google", d: "Ton Gmail est branché avec un mot de passe d'application, qui ouvre toute ta boîte mail. La connexion Google ne permet que l'envoi : plus sûr, 1 minute.", acts: [["Rebrancher", "reglage('gmail')", "primary"]] });
-  fisc.forEach(([k, t, lim, from, d]) => { const key = "fisc-" + k + "-" + y; if (k === "tf" && S.biens.length && S.biens.every(bi => taxeDe(bi.id, y) || (bi.sansBesoin || []).includes("taxe") || (immeubleDe(bi) && (immeubleDe(bi).sansBesoin || []).includes("taxe")))) return; if (TODAY >= from && TODAY <= addDays(lim, 30) && !fait(key)) add({ key, prio: TODAY > lim ? "urgent" : daysBetween(TODAY, lim) <= 15 ? "soon" : "info", date: lim, done: true, t, d: `Avant le ${fd(lim)}. ${d}`, acts: k === "tf" ? [["Saisir", "taxeFonciere()", "primary"]] : k === "ag" ? (agInfos(y - 1) || {}).date ? [["📝 Préparer le procès-verbal", `pvAG(${y - 1})`, "primary"], ["📅 Date de mes statuts", "dateAGStatuts()"]] : [["✉️ Convoquer les associés", `preparerAG(${y - 1})`, "primary"], ["📝 Préparer le procès-verbal", `pvAG(${y - 1})`], ["📅 Date de mes statuts", "dateAGStatuts()"]] : k === "cfe" ? [["Espace professionnel ↗", "window.open('https://cfspro.impots.gouv.fr','_blank','noopener')", "primary"], ["Pas concernée", "cfePasConcernee()"]] : k === "2072" && estIS() ? [["📄 Préparer la liasse", ouvertureIS() ? `liasseIS(${y - 1})` : "ouvertureComptes()", "primary"], ...(ouvertureIS() ? [["🖥️ Déclarer pas à pas", `declarerEnLigne(${y - 1})`]] : [])] : k === "2044" ? [["Voir mes montants", `view.comptaOnglet='comptable';view.comptaAnnee=${y - 1};go('compta');setTimeout(()=>{const e=document.getElementById('decl2044');if(e)e.scrollIntoView({block:'start'})},300)`, "primary"]] : [] }); });
+  fisc.forEach(([k, t, lim, from, d]) => { const key = "fisc-" + k + "-" + y; if (k === "tf" && S.biens.length && S.biens.every(bi => taxeDe(bi.id, y) || (bi.sansBesoin || []).includes("taxe") || (immeubleDe(bi) && (immeubleDe(bi).sansBesoin || []).includes("taxe")))) return; if (TODAY >= from && TODAY <= addDays(lim, 30) && !fait(key)) add({ key, prio: TODAY > lim ? (k === "ag" ? "soon" : "urgent") : daysBetween(TODAY, lim) <= 15 ? "soon" : "info", date: lim, done: true, t, d: `${TODAY > lim ? `C'était avant le ${fd(lim)} : à faire dès que possible.` : `Avant le ${fd(lim)}.`} ${d}`, acts: k === "tf" ? [["Saisir", "taxeFonciere()", "primary"]] : k === "ag" ? (agInfos(y - 1) || {}).date ? [["📝 Préparer le procès-verbal", `pvAG(${y - 1})`, "primary"], ["📅 Date de mes statuts", "dateAGStatuts()"]] : [["✉️ Convoquer les associés", `preparerAG(${y - 1})`, "primary"], ["📝 Préparer le procès-verbal", `pvAG(${y - 1})`], ["📅 Date de mes statuts", "dateAGStatuts()"]] : k === "cfe" ? [["Payer sur impots.gouv ↗", "window.open('https://cfspro.impots.gouv.fr','_blank','noopener')", "primary"], ["Pas concernée", "cfePasConcernee()"]] : k === "2072" && estIS() ? [["📄 Préparer la liasse", ouvertureIS() ? `liasseIS(${y - 1})` : "ouvertureComptes()", "primary"], ...(ouvertureIS() ? [["🖥️ Déclarer pas à pas", `declarerEnLigne(${y - 1})`]] : [])] : k === "2044" ? [["Voir mes montants", `view.comptaOnglet='comptable';view.comptaAnnee=${y - 1};go('compta');setTimeout(()=>{const e=document.getElementById('decl2044');if(e)e.scrollIntoView({block:'start'})},300)`, "primary"]] : [] }); });
   // 10. SCI à l'IS : acomptes (15/03, 15/06, 15/09, 15/12) si l'impôt de l'an dernier dépasse 3 000 €, solde avant le 15 mai
   if (estIS() && ouvertureIS()) { try {
     const y = TODAY.getFullYear(), o = ouvertureIS(), isDe = a => { const v = +o.an === a ? +o.is || 0 : a > +o.an ? impotIS(a).is : null, m = exoMois(a); return v !== null && m !== 12 ? Math.round(v * 12 / m) : v; }, prec = isDe(y - 1); /* exercice de plus ou moins de 12 mois : impôt rapporté à 12 mois (CGI ann. III art. 359) */
@@ -3210,10 +3224,10 @@ function taches() {
     /* bénéficiaires effectifs : déclarés au guichet unique ; tout changement dans les 30 jours (service-public F36703) */
     const sig = sigAssocies(), kb = "be-" + sig;
     if (!fait(kb)) { const change = S.sci.beSig && S.sci.beSig !== sig;
-      if (change || !S.sci.beSig) add({ key: kb, prio: change ? "soon" : "info", date: TODAY, t: change ? "Associés changés : mettre à jour les bénéficiaires effectifs" : "Bénéficiaires effectifs de la SCI : déclarés ?", d: change ? "Dans les 30 jours après le changement, sur le guichet unique (35,36 €)." : "Obligatoire pour toute société, puis à chaque changement d'associé ou de gérant (guichet unique).", acts: [["✓ C'est fait", "beFait()", "primary"], ["Guichet unique ↗", "window.open('https://procedures.inpi.fr','_blank','noopener')"]] }); }
+      if (change || !S.sci.beSig) add({ key: kb, prio: change ? "soon" : "info", date: TODAY, t: change ? "Associés changés : le dire au registre des sociétés (bénéficiaires effectifs)" : "Les associés de la SCI sont déclarés au registre ? (bénéficiaires effectifs)", d: change ? "Dans les 30 jours après le changement, sur le guichet unique (35,36 €)." : "Obligatoire pour toute société, puis à chaque changement d'associé ou de gérant (guichet unique).", acts: [["✓ Oui, c'est déjà fait", "beFait()", "primary"], ["Le faire sur le guichet unique ↗", "window.open('https://procedures.inpi.fr','_blank','noopener')"]] }); }
   }
   // 10a. SCI à l'IS : amortissements pas encore commencés
-  if (estIS() && S.biens.length && !(S.immos || []).length && !S.sci.repriseAmort) add({ key: "amort-depart", prio: TODAY.getMonth() >= 10 || TODAY.getMonth() <= 4 ? "soon" : "info", date: TODAY, t: "Amortissements de la SCI à mettre en place", d: "Sans eux, la SCI paie trop d'impôt. Le plus simple : repartir du tableau du comptable.", acts: [["Commencer", "ouvrirAmort()", "primary"]] });
+  if (estIS() && S.biens.length && !(S.immos || []).length && !S.sci.repriseAmort) add({ key: "amort-depart", prio: TODAY.getMonth() >= 10 || TODAY.getMonth() <= 4 ? "soon" : "info", date: TODAY, t: "Faire baisser l'impôt de la SCI (amortissements à mettre en place)", d: "Sans eux, la SCI paie trop d'impôt. Le plus simple : repartir du tableau du comptable.", acts: [["Commencer", "ouvrirAmort()", "primary"]] });
   // 10b. Part d'ordures ménagères à récupérer auprès des locataires
   (S.taxes || []).forEach(tx => tx.parts.filter(p => teomATraiter(tx, p)).forEach(p => { const b = bail(p.bailId); if (!b) return;
     add({ bailId: b.id, key: "teom-" + tx.id + p.bailId, prio: p.demandeLe ? "info" : "soon", date: TODAY, t: `Ordures ménagères ${tx.annee} : ${esc(b.nom)} doit ${eur(p.montant)}`,
@@ -4059,7 +4073,7 @@ function carteLocataire(b) {
   else { etat = `Attendu le ${fds(e.dueDate)}`; cls = "warn"; dot = "warn"; montant = eur(e.reste); act = `<button class="primary" onclick="encaisser('${b.id}','${CUR}')">✓ A payé</button><button class="ghost" onclick="saisirPaiement('${b.id}','${CUR}')">Autre montant</button>`; }
   return `<article class="tile ${cls}">
     ${act ? `<a class="tile-head" href="#bail-${b.id}">${avatar(b.nom)}<span class="who"><b>${esc(b.nom)}</b><small>${esc(bienLabel(bi))}</small></span>${ic("chevR", "chev")}</a>
-    <div class="tile-state"><i class="dot ${dot}" aria-hidden="true"></i>${etat}<span class="money">${montant}</span></div>`
+    <div class="tile-state"><i class="dot ${dot}" aria-hidden="true"></i><span class="tile-etat">${etat}</span><span class="money">${montant}</span></div>`
     : `<a class="tile-head" href="#bail-${b.id}">${avatar(b.nom)}<span class="who"><b>${esc(b.nom)}</b><small><i class="dot ${dot}" aria-hidden="true"></i> ${etat} · ${esc(bienLabel(bi))}</small></span><span class="money">${montant}</span>${ic("chevR", "chev")}</a>`}
     ${act ? `<div class="row">${act.replace(/<button class="ghost"[^>]*>[\s\S]*?<\/button>/g, "")}</div>` : ""}
   </article>`;
@@ -4069,23 +4083,22 @@ function pageAccueil(T) {
   const vides = logements().filter(bi => !bailActifDuBien(bi.id) && !S.baux.some(b => b.bienId === bi.id && P(b.dateEntree) > TODAY));
   const anciens = S.baux.filter(b => b.dateSortie && P(b.dateSortie) < TODAY).sort((a, b) => b.dateSortie.localeCompare(a.dateSortie));
   const mois = S.baux.map(b => echeance(b, CUR)).filter(Boolean), cafAtt = mois.filter(e => e.statut === "paye" && e.caf && e.caf.reste > 0.009).length, recus = mois.filter(e => e.statut === "paye").length - cafAtt;
-  const items = aFaireCourt(T), vis = items.slice(0, items[0] && items[0].rdv ? 4 : 3); // le rendez-vous du mois s'ajoute en haut, sans cacher une autre tâche
+  const items = aFaireCourt(T);
   const attendu = mois.reduce((t, e) => t + e.du, 0), encaisse = mois.reduce((t, e) => t + Math.min(e.paye, e.du), 0);
   const enRetard = mois.filter(e => e.statut === "retard").length, etales = mois.filter(e => e.statut === "etale").length, pct = attendu ? Math.round(encaisse / attendu * 100) : 0;
   const h = new Date().getHours(), salut = h < 5 ? "Bonsoir" : h < 18 ? "Bonjour" : "Bonsoir";
-  return `<div class="greet"><h1>${salut}${S.sci.gerant ? " " + esc(String(S.sci.gerant).split(/\s+/)[0]) : ""}</h1><p>${fd(TODAY).replace(/^./, c => c.toUpperCase())} · ${items.length ? `${items.length} chose${items.length > 1 ? "s" : ""} à faire` : "tout est en ordre"}</p></div>
+  return `<div class="greet"><h1>${salut}${S.sci.gerant ? " " + esc(String(S.sci.gerant).split(/\s+/)[0]) : ""}</h1><p>${fd(TODAY).replace(/^./, c => c.toUpperCase())} · ${items.length ? "une chose à la fois" : "tout est en ordre"}</p></div>
   ${boutonQuestion()}
   <section class="hero" aria-label="Loyers du mois">
     <p class="hero-k">Loyers ${deM(CUR)}</p>
     <p class="hero-amount">${eur(encaisse)} <small>/ ${eur(attendu)}</small></p>
     <div class="hero-bar" role="progressbar" aria-valuenow="${pct}" aria-valuemin="0" aria-valuemax="100" aria-label="${pct} % encaissés"><i style="width:${pct}%"></i></div>
     <div class="hero-foot">
-      <div class="hero-stats"><span><i class="dot ok"></i><b>${recus}</b> payé${recus > 1 ? "s" : ""}</span><span><i class="dot warn"></i><b>${mois.length - recus - cafAtt - enRetard - etales}</b> attendu${mois.length - recus - cafAtt - enRetard - etales > 1 ? "s" : ""}</span>${cafAtt ? `<span><i class="dot info"></i><b>${cafAtt}</b> attente CAF</span>` : ""}${etales ? `<span><i class="dot info"></i><b>${etales}</b> étalé${etales > 1 ? "s" : ""}</span>` : ""}<span><i class="dot bad"></i><b>${enRetard}</b> en retard</span></div>
+      <div class="hero-stats"><span><i class="dot ok"></i><b>${recus}</b> payé${recus > 1 ? "s" : ""}</span><span><i class="dot warn"></i><b>${mois.length - recus - cafAtt - enRetard - etales}</b> attendu${mois.length - recus - cafAtt - enRetard - etales > 1 ? "s" : ""}</span>${cafAtt ? `<span><i class="dot info"></i><b>${cafAtt}</b> attente CAF</span>` : ""}${etales ? `<span><i class="dot info"></i><b>${etales}</b> étalé${etales > 1 ? "s" : ""}</span>` : ""}${enRetard ? `<span><i class="dot bad"></i><b>${enRetard}</b> en retard</span>` : ""}</div>
       <button class="cta" onclick="lancerPoint()">⚡ Faire le point</button>
     </div>
   </section>
-  <section><div class="sec-head"><h2 class="sec">À faire ${items.length ? `<span class="count">${items.length}</span>` : ""}</h2>${items.length > vis.length ? `<a class="more" href="#afaire">Tout voir ${ic("chevR", "s")}</a>` : ""}</div>
-    ${vis.length ? `<ul class="todo">${vis.map(i => `<li class="${i.prio}${i.btn2 || (i.btn && i.btn[0].length > 8) ? " deux" : ""}${i.rdv ? " rdv-releve" : ""}"><span class="ico" aria-hidden="true">${i.ico}</span><span class="tx">${i.t}${i.s ? `<small>${i.s}</small>` : ""}</span>${i.btn || i.btn2 ? `<span class="acts-li">${i.btn ? `<button class="small ${i.prio === "urgent" || i.rdv ? "primary" : ""}" onclick="${i.btn[1]}">${i.btn[0]}</button>` : ""}${i.btn2 ? `<button class="small ghost" onclick="${i.btn2[1]}">${i.btn2[0]}</button>` : ""}</span>` : ""}</li>`).join("")}</ul>` : `<div class="empty party">🎉 Rien à faire, tout est en ordre.</div>`}
+  ${blocJour(items)}
   </section>
   ${!S.faits.guideMasque ? guideCompact() : ""}
   <section><div class="sec-head"><h2 class="sec">Locataires <span class="count">${actifs.length}</span></h2><button class="small" onclick="editBail()">➕ Ajouter</button></div>
@@ -4099,6 +4112,36 @@ function pageAccueil(T) {
   ${echeancier()}
   <a class="aide-lien" href="#aide">✨ <span><b>Tout ce que l'appli peut faire pour toi</b><small>Quittances automatiques, espace locataire, IA, signature…</small></span>${ic("chevR", "chev")}</a>`;
 }
+/* Accueil "Une seule chose aujourd'hui" (audit phobie administrative, 25/12) : la tâche la plus utile seule, avec son temps ;
+   ce qui coûte de l'argent maintenant (urgent) reste visible ; le reste est replié. "Plus tard" et "C'est tout pour aujourd'hui"
+   sont gardés sur cet appareil seulement, pour la journée (rien n'est écrit dans les données). */
+const cleJour = () => "gestion-sci-jour-" + (ESPACE || "local");
+function lireJour() { let j = null; try { j = JSON.parse(localStorage.getItem(cleJour()) || "null"); } catch (e) {} return j && j.d === iso(TODAY) ? j : { d: iso(TODAY), k: null, passes: [], n: 0 }; }
+function ecrireJour(j) { try { localStorage.setItem(cleJour(), JSON.stringify(j)); } catch (e) {} }
+function dureeTache(i) {
+  const k = String(i.k || ""), m = [[/^(rel-|q$|rev-|be-|conf-|coord-)/, 1], [/^(fisc-cfe|isac|isso|crlac|crlso|dep-)/, 5], [/^(gmbi-|amort-|fisc-2072|fisc-ag)/, 10]].find(x => x[0].test(k));
+  return m ? m[1] : 2;
+}
+function choseDuJour(items) {
+  const j = lireJour(), there = k => items.some(i => i.k === k);
+  if (j.k && there(j.k)) return { j, i: items.find(i => i.k === j.k) };
+  if (j.k && !there(j.k)) return { j, fini: true };           // la chose du jour est faite
+  const i = items.find(x => !(j.passes || []).includes(x.k)); if (!i) return { j, fini: !!(j.passes || []).length };
+  j.k = i.k; ecrireJour(j); return { j, i };
+}
+function jourPlusTard() { const j = lireJour(); if (j.k) (j.passes = j.passes || []).push(j.k); j.k = null; ecrireJour(j); render(); }
+function jourEncore() { const j = lireJour(); j.k = null; j.n = (j.n || 0) + 1; ecrireJour(j); render(); }
+const liAccueil = (i, jour) => `<li class="${i.prio}${i.btn2 || (i.btn && i.btn[0].length > 8) || jour ? " deux" : ""}${i.rdv ? " rdv-releve" : ""}${jour ? " jour-li" : ""}"><span class="ico" aria-hidden="true">${jour && !i.rdv ? "👉" : i.ico}</span><span class="tx">${i.t}${i.s ? `<small>${i.s}</small>` : ""}${jour && !/\(\d+ min\)/.test(i.t) ? `<small class="duree">⏱ Environ ${dureeTache(i)} min</small>` : ""}</span>${i.btn || i.btn2 || jour ? `<span class="acts-li">${i.btn ? `<button class="${jour ? "" : "small "}${i.prio === "urgent" || i.rdv || jour ? "primary" : ""}" onclick="${i.btn[1]}">${i.btn[0]}</button>` : ""}${i.btn2 ? `<button class="small ghost" onclick="${i.btn2[1]}">${i.btn2[0]}</button>` : ""}${jour && i.fait && !(i.btn2 && /fait/i.test(i.btn2[0])) ? `<button class="small ghost" onclick="marquerFait('${i.fait}')">✓ Je l'ai déjà fait</button>` : ""}${jour && i.pasConc && !(i.btn2 && /^Pas concern/.test(i.btn2[0])) ? `<button class="small ghost" onclick="${i.pasConc[1]}">${i.pasConc[0]}</button>` : ""}${jour ? `<button class="small ghost jour-tard" onclick="jourPlusTard()">Plus tard</button>` : ""}</span>` : ""}</li>`;
+function blocJour(items) {
+  if (!items.length) return `<section><div class="sec-head"><h2 class="sec">À faire</h2></div><div class="empty party">🎉 Rien à faire, tout est en ordre.</div></section>`;
+  const c = choseDuJour(items), aussi = items.filter(i => i !== c.i && i.prio === "urgent").slice(0, 3), reste = items.filter(i => i !== c.i && !aussi.includes(i));
+  const tete = `<div class="sec-head"><h2 class="sec">${c.fini ? "Pour aujourd'hui" : "Une seule chose aujourd'hui"}</h2>${items.length > 1 ? `<a class="more" href="#afaire">Tout voir ${ic("chevR", "s")}</a>` : ""}</div>`;
+  const corps = c.fini ? `<div class="card jour-fini"><p class="jf-t">🎉 C'est tout pour aujourd'hui</p><p class="jf-s">Tu peux fermer l'appli. Le reste attendra.</p>${reste.length || aussi.length ? `<button class="ghost" onclick="jourEncore()">Encore une chose (2 min)</button>` : ""}</div>`
+    : `<ul class="todo jour">${liAccueil(c.i, true)}</ul>`;
+  return `<section class="bloc-jour">${tete}${corps}
+    ${aussi.length ? `<p class="jour-aussi">💶 À régler aussi (de l'argent est en jeu)</p><ul class="todo">${aussi.map(i => liAccueil(i)).join("")}</ul>` : ""}
+    ${reste.length ? `<details class="pli reste-jour"><summary>Le reste, quand tu as le temps (${reste.length})</summary><ul class="todo">${reste.map(i => liAccueil(i)).join("")}</ul></details>` : ""}</section>`;
+}
 /* Les choses à faire, regroupées et résumées en une ligne chacune */
 function aFaireCourt(T) {
   const out = [], vus = new Set(), prend = f => T.filter(t => !vus.has(t) && f(t)).map(t => (vus.add(t), t));
@@ -4107,20 +4150,20 @@ function aFaireCourt(T) {
   // les impayés sont déjà sur la carte de chaque locataire : on ne les répète pas ici
   prend(t => t.key.startsWith("imp-") || t.key.startsWith("proc-") || t.key.startsWith("vac-") || t.key.startsWith("conf-"));
   const q = prend(t => t.key.startsWith("q-"));
-  if (q.length) out.push({ ico: "📄", prio: "soon", t: q.length > 1 ? `${q.length} quittances à envoyer` : q[0].t.replace("Quittance à envoyer : ", "Quittance à envoyer à "), btn: peutEnvoyer() ? [q.length > 1 ? `Envoyer les ${q.length} quittances` : "Envoyer", q.length > 1 ? "envoyerToutesQuittances()" : q[0].acts[0][1]] : ["Voir", "go('loyers')"], btn2: ["Pas besoin", q.length > 1 ? "quittancePasBesoin()" : q[0].acts[1][1]] });
-  prend(t => t.key.startsWith("rev-") && t.acts.length).forEach(t => { const b = bail(t.bailId), rv = revInfo(b); out.push({ ico: "📈", prio: "soon", t: titreRevision(rv, prenom(b.nom)), s: `${eur(rv.ancien)} → ${eur(rv.nouveau)}`, btn: ["Appliquer", `revision('${b.id}')`] }); });
-  prend(t => t.key.startsWith("teom-")).forEach(t => { const b = bail(t.bailId); out.push({ ico: "🗑️", prio: "soon", t: `Ordures ménagères à récupérer : ${esc(b.nom.replace(/\s*\(.*?\)/g, ""))}`, s: t.t.split(" doit ")[1] + " · demander, déjà payée, ou chaque mois", btn: t.acts[0] }); });
+  if (q.length) out.push({ k: "q", ico: "📄", prio: "soon", t: q.length > 1 ? `${q.length} quittances à envoyer` : q[0].t.replace("Quittance à envoyer : ", "Quittance à envoyer à "), btn: peutEnvoyer() ? [q.length > 1 ? `Envoyer les ${q.length} quittances` : "Envoyer", q.length > 1 ? "envoyerToutesQuittances()" : q[0].acts[0][1]] : ["Voir", "go('loyers')"], btn2: ["Pas besoin", q.length > 1 ? "quittancePasBesoin()" : q[0].acts[1][1]] });
+  prend(t => t.key.startsWith("rev-") && t.acts.length).forEach(t => { const b = bail(t.bailId), rv = revInfo(b); out.push({ k: t.key, ico: "📈", prio: "soon", t: titreRevision(rv, prenom(b.nom)), s: `${eur(rv.ancien)} → ${eur(rv.nouveau)}`, btn: ["Appliquer", `revision('${b.id}')`] }); });
+  prend(t => t.key.startsWith("teom-")).forEach(t => { const b = bail(t.bailId); out.push({ k: t.key, ico: "🗑️", prio: "soon", t: `Ordures ménagères à récupérer : ${esc(b.nom.replace(/\s*\(.*?\)/g, ""))}`, s: t.t.split(" doit ")[1] + " · demander, déjà payée, ou chaque mois", btn: t.acts[0] }); });
   const ass = prend(t => t.key.startsWith("ass-") && t.prio !== "info");
-  if (ass.length) out.push({ ico: "🛡️", prio: "soon", t: `Attestation d'assurance habitation à demander à ${ass.map(t => prenom(bail(t.bailId).nom)).join(", ")}`, s: "Obligatoire chaque année : protège ton logement en cas d'incendie ou de dégât des eaux.", btn: ["Voir", "go('afaire')"] });
+  if (ass.length) out.push({ k: "ass", ico: "🛡️", prio: "soon", t: `Attestation d'assurance habitation à demander à ${ass.map(t => prenom(bail(t.bailId).nom)).join(", ")}`, s: "Obligatoire chaque année : protège ton logement en cas d'incendie ou de dégât des eaux.", btn: ["Voir", "go('afaire')"] });
   const reg = prend(t => t.key.startsWith("regul-") && t.prio !== "info");
-  if (reg.length) out.push({ ico: "🧾", prio: "soon", t: `Régulariser les charges (${reg.length} locataire${reg.length > 1 ? "s" : ""})`, btn: ["Voir", "go('afaire')"] });
-  prend(t => t.key.startsWith("dep-")).forEach(t => out.push({ ico: "🔑", prio: t.prio, t: `Rendre le dépôt de garantie à ${prenom(bail(t.bailId).nom)}`, btn: t.acts[0] }));
-  T.filter(t => !vus.has(t) && t.prio !== "info" && !t.key.startsWith("av-") && !t.key.startsWith("vac-")).forEach(t => out.push({ ico: t.prio === "urgent" ? "⚠️" : "📌", prio: t.prio, t: t.t, btn: t.acts && t.acts[0], btn2: t.acts && t.acts[1] && (t.verif || /^C'est fait/.test(t.acts[1][0])) ? t.acts[1] : null }));
-  const ap = biensACompleterPapiers(); if (ap.length) out.push({ ico: "🤖", prio: "soon", t: `${ap.length > 1 ? `${ap.length} fiches de logement` : "1 fiche de logement"} à compléter avec tes papiers`, s: "DPE, surface, e-mail des locataires… lus dans tes documents rangés", btn: ["Compléter", "completerAvecPapiers()"] });
-  else if (!LECTURE) { const inc = S.biens.filter(bi => (bi.immeuble ? aCompleterImmeuble(bi) : aCompleterBien(bi)).L.length).length; if (inc) out.push({ ico: "✨", prio: "info", t: `${inc > 1 ? `${inc} fiches de logement` : "1 fiche de logement"} à compléter`, btn: ["Compléter", "guideFiches()"] }); }
+  if (reg.length) out.push({ k: "regul", ico: "🧾", prio: "soon", t: `Faire le compte des charges de l'année (régularisation, ${reg.length} locataire${reg.length > 1 ? "s" : ""})`, btn: ["Voir", "go('afaire')"] });
+  prend(t => t.key.startsWith("dep-")).forEach(t => out.push({ k: t.key, ico: "🔑", prio: t.prio, t: `Rendre le dépôt de garantie à ${prenom(bail(t.bailId).nom)}`, btn: t.acts[0] }));
+  T.filter(t => !vus.has(t) && t.prio !== "info" && !t.key.startsWith("av-") && !t.key.startsWith("vac-")).forEach(t => out.push({ k: t.key, fait: t.done ? t.key : null, pasConc: (t.acts || []).find(a => a && /^Pas concern/.test(a[0])), ico: t.prio === "urgent" ? "⚠️" : "📌", prio: t.prio, t: t.t, btn: t.acts && t.acts[0], btn2: t.acts && t.acts[1] && (t.verif || /^(C'est fait|Pas concern)/.test(t.acts[1][0])) ? t.acts[1] : null }));
+  const ap = biensACompleterPapiers(); if (ap.length) out.push({ k: "papiers", ico: "🤖", prio: "soon", t: `${ap.length > 1 ? `${ap.length} fiches de logement` : "1 fiche de logement"} à compléter avec tes papiers`, s: "DPE, surface, e-mail des locataires… lus dans tes documents rangés", btn: ["Compléter", "completerAvecPapiers()"] });
+  else if (!LECTURE) { const inc = S.biens.filter(bi => (bi.immeuble ? aCompleterImmeuble(bi) : aCompleterBien(bi)).L.length).length; if (inc) out.push({ k: "fiches", ico: "✨", prio: "info", t: `${inc > 1 ? `${inc} fiches de logement` : "1 fiche de logement"} à compléter`, btn: ["Compléter", "guideFiches()"] }); }
   const o = { urgent: 0, soon: 1, info: 2 };
   out.sort((a, b) => o[a.prio] - o[b.prio]);
-  if (rel && !LECTURE) out.unshift({ ico: "📄", prio: "soon", rdv: true, t: rel.t.replace(/^📄\s*/, ""), s: "Les loyers reçus se cochent tout seuls.", btn: ["📄 Donner mon relevé", "importerReleve()"], btn2: ["C'est fait", `marquerFait('${rel.key}')`] });
+  if (rel && !LECTURE) out.unshift({ k: rel.key, ico: "📄", prio: "soon", rdv: true, t: rel.t.replace(/^📄\s*/, ""), s: "Les loyers reçus se cochent tout seuls.", btn: ["📄 Donner mon relevé", "importerReleve()"], btn2: ["C'est fait", `marquerFait('${rel.key}')`] });
   return out;
 }
 /* Les tâches du même genre (3 ou plus) sont regroupées sous une ligne repliée : la page reste courte sur téléphone */
@@ -4142,8 +4185,10 @@ function tachesFiche(T) {
   return L.slice(0, 3).join("") + `<details class="pli-mini t-autres"><summary>Voir les ${L.length - 3} autres choses à faire</summary>${L.slice(3).join("")}</details>`;
 }
 function pageAFaire(T) {
-  const groups = [["urgent", "Urgent"], ["soon", "À faire bientôt"], ["info", "À surveiller"]];
+  const groups = [["urgent", "D'abord"], ["soon", "Ensuite"], ["info", "Quand tu as le temps"]];
   return `<div class="head"><div><h1>À faire</h1><p>Tout ce qui demande une action, pour les locataires${estPerso() ? " et pour toi" : " et pour la SCI"}.</p></div><div class="row"><button onclick="editRappel()">+ Rappel</button></div></div>
+  ${(() => { if (LECTURE || T.length < 4) return ""; const c = choseDuJour(aFaireCourt(T)); if (!c.i || !c.i.btn) return "";
+    return `<div class="banner par-ou"><span>👉 <span class="bn-t"><b>Par où commencer :</b> ${c.i.t.replace(/<[^>]+>/g, "")} <small>(environ ${dureeTache(c.i)} min)</small></span></span><button class="small primary" onclick="${c.i.btn[1]}">${c.i.btn[0]}</button></div>`; })()}
   ${(() => { const ap = biensACompleterPapiers(); return ap.length ? `<div class="banner q-banner"><span>🤖 <span class="bn-t"><b>${ap.length > 1 ? `${ap.length} fiches de logement` : "1 fiche de logement"} à compléter</b> avec tes papiers déjà rangés (DPE, baux, attestations).</span></span><button class="small primary" onclick="completerAvecPapiers()">Compléter</button></div>` : ""; })()}
   ${(() => { const n = T.filter(t => t.key.startsWith("q-")).length, grp = ["urgent", "soon", "info"].some(k => T.filter(t => t.prio === k && t.key.split("-")[0] === "q").length >= 3); return n > 1 && !grp && peutEnvoyer() ? `<div class="banner q-banner"><span>📄 <span class="bn-t"><b>${n} quittances à envoyer</b>, en un seul geste.</span></span><button class="small primary" onclick="envoyerToutesQuittances()">Envoyer les ${n} quittances</button></div>` : ""; })()}
   <section class="tasks">${T.length ? groups.map(([k, l]) => { const g = T.filter(t => t.prio === k); const vis = view.afaireTout || g.length <= 60 ? g : g.slice(0, 40); if (!g.length) return ""; const corps = corpsTaches(vis) + (vis.length < g.length ? `<button class="ghost small" onclick="view.afaireTout=true;render()">Voir les ${g.length - vis.length} autres</button>` : "");
@@ -6011,11 +6056,11 @@ function tacheGmbi() {
   // locataires saisis il y a moins de 30 jours (ou espace tout neuf) : la déclaration est peut-être déjà faite, on demande au lieu d'alarmer
   const recent = espaceRecent() || L.filter(x => x.t !== "vide").every(x => x.b && x.b.creeLe && daysBetween(P(x.b.creeLe), TODAY) < 30);
   if (recent) return { key, prio: "soon", date: limite, verif: true,
-    t: `À vérifier : déclaration d'occupation ${annee} déjà faite ?`,
+    t: `Déjà dit aux impôts qui habite tes logements ? (déclaration d'occupation ${annee})`,
     d: `${cq("gmbi")} Changements à déclarer sur impots.gouv :<ul>${L.map(x => `<li>${txt(x)}</li>`).join("")}</ul>`,
     acts: [["Oui, c'est fait", `marquerFait('${key}')`, "primary"], ["Montre-moi comment", "commentGmbi()"]] };
-  return { key, prio: retard ? "urgent" : "soon", date: limite, done: true,
-    t: retard ? `Déclaration d'occupation ${annee} en retard (date limite : 30 juin)` : `Déclarer les changements d'occupants avant le 1er juillet`,
+  return { key, prio: "soon", date: limite, done: true,
+    t: retard ? `Dire aux impôts qui habite tes logements : à faire dès que possible (déclaration d'occupation ${annee})` : `Déclarer les changements d'occupants avant le 1er juillet (dire aux impôts qui habite tes logements)`,
     d: `${cq("gmbi")} Changements entre le 2 janvier ${annee - 1} et le 1er janvier ${annee}, à déclarer sur impots.gouv (${estPerso() ? "ton espace particulier" : "l'espace professionnel de la SCI"} › Biens immobiliers) :<ul>${L.map(x => `<li>${txt(x)}</li>`).join("")}</ul>`,
     acts: [[`Ouvrir ${estPerso() ? "mon espace particulier" : "l'espace professionnel"} ↗`, `window.open('${lien}','_blank','noopener')`, "primary"], ["C'est fait", `marquerFait('${key}')`]] };
 }

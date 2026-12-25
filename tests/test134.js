@@ -97,21 +97,21 @@ let ok = 0, ko = 0; const t = (c, m) => { c ? ok++ : ko++; console.log((c ? 'OK 
 
   // 8. Tâches : déclaration d'occupation "À vérifier" pour une saisie récente ; IRL en une phrase
   const ta = await p.evaluate(() => { const T = taches(), g = T.find(x => x.key.startsWith('gmbi-')), r = T.find(x => x.key.startsWith('rev-') && x.acts.length); return { g: g && { t: g.t, prio: g.prio, acts: g.acts.map(a => a[0]) }, r: r && { t: r.t, d: r.d, pq: r.pq } }; });
-  t(ta.g && /À vérifier/.test(ta.g.t) && ta.g.prio !== 'urgent' && !/retard/i.test(ta.g.t) && ta.g.acts.join() === "Oui, c'est fait,Montre-moi comment", `déclaration d'occupation (saisie récente) : "${ta.g && ta.g.t}" (${ta.g && ta.g.prio}) · ${ta.g && ta.g.acts.join(' / ')}`);
+  t(ta.g && /Déjà dit aux impôts/.test(ta.g.t) && ta.g.prio !== 'urgent' && !/retard/i.test(ta.g.t) && ta.g.acts.join() === "Oui, c'est fait,Montre-moi comment", `déclaration d'occupation (saisie récente) : "${ta.g && ta.g.t}" (${ta.g && ta.g.prio}) · ${ta.g && ta.g.acts.join(' / ')}`);
   t(ta.r && /^Tu peux augmenter le loyer de [A-Z][a-z]+ [A-Z][a-z]+ de [\d,]+ €\/mois$/.test(ta.r.t.replace(/\u202f|\u00a0/g, ' ')) && !/IRL|indice/i.test(ta.r.t + ta.r.d), `révision : "${ta.r && ta.r.t}" · "${ta.r && ta.r.d}"`);
   t(ta.r && /IRL/.test(ta.r.pq[0]) && /=/.test(ta.r.pq[0]), 'révision : l\'indice et le calcul sont dans le "Pourquoi ?"');
   await p.evaluate(() => { location.hash = '#afaire'; render(); }); await att();
-  const af = await p.evaluate(() => { const el = [...document.querySelectorAll('.task')].find(x => /À vérifier/.test(x.innerText)); return { cls: el && el.className, rouge: [...document.querySelectorAll('.task.urgent')].some(x => /occupation/.test(x.innerText)) }; });
+  const af = await p.evaluate(() => { const el = [...document.querySelectorAll('.task')].find(x => /Déjà dit aux impôts/.test(x.innerText)); return { cls: el && el.className, rouge: [...document.querySelectorAll('.task.urgent')].some(x => /occupation/.test(x.innerText)) }; });
   t(af.cls && !/urgent/.test(af.cls) && !af.rouge, `À faire : "À vérifier" pas dans URGENT (${af.cls})`);
   await p.evaluate(() => commentGmbi()); await att();
   t(await p.evaluate(() => /Biens immobiliers/.test(document.getElementById('overlay').innerText) && [...document.querySelectorAll('#overlay button')].some(x => /impots\.gouv/.test(x.innerText))), '"Montre-moi comment" : les étapes et le bouton impots.gouv');
   await p.evaluate(() => closeOverlay());
   // un vieux bail (pas de date de création) : la tâche reste comme avant (URGENT, en retard)
   const vieux = await p.evaluate(() => { S.baux.forEach(b => delete b.creeLe); const g = taches().find(x => x.key.startsWith('gmbi-')); return g && { t: g.t, prio: g.prio }; });
-  t(vieux && vieux.prio === 'urgent' && /en retard/.test(vieux.t), `ancien bail : déclaration d'occupation inchangée ("${vieux && vieux.t}")`);
+  t(vieux && vieux.prio === 'soon' && /dès que possible/.test(vieux.t), `ancien bail : déclaration d'occupation "dès que possible" (sans rouge, test164) ("${vieux && vieux.t}")`);
   // accueil : la révision en une phrase
   await p.evaluate(() => { location.hash = '#locataires'; render(); }); await att();
-  t(await p.evaluate(() => /Tu peux augmenter le loyer de Steve de/.test(document.getElementById('app').innerText)), 'accueil : "Tu peux augmenter le loyer de Steve de … €/mois"');
+  t(await p.evaluate(() => /Tu peux augmenter le loyer de Steve de/.test(document.getElementById('app').textContent)), 'accueil : "Tu peux augmenter le loyer de Steve de … €/mois"');
   t(!await deborde(), 'accueil : pas de débordement à 390 px');
 
   // 9. Modifier un bail existant : "Plus d'infos" ouvert s'il contient des valeurs, données gardées

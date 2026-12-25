@@ -143,7 +143,7 @@ function lire(texte) {
   ok(`AG : 30 juin par défaut, bouton "Date de mes statuts" (${r.ag && r.ag.date})`, r.ag && r.ag.acts.some(a => a[1] === 'dateAGStatuts()') && new Date(r.ag.date).getMonth() === 5);
   r = await p.evaluate(() => { S.sci.agAvant = '09-30'; const T = taches(); return { avant: T.some(x => x.key === 'fisc-ag-2027'), d: T.find(x => /^be-/.test(x.key)) }; });
   ok('AG à la date des statuts (30/09) : pas encore de rappel le 10/05', !r.avant);
-  ok(`bénéficiaires effectifs : "déclarés ?" avec "C'est fait" et le guichet unique (${r.d && r.d.t})`, r.d && /Bénéficiaires effectifs/.test(r.d.t) && r.d.acts[0][1] === 'beFait()' && /procedures\.inpi\.fr/.test(r.d.acts[1][1]));
+  ok(`bénéficiaires effectifs : "déclarés ?" avec "C'est fait" et le guichet unique (${r.d && r.d.t})`, r.d && /bénéficiaires effectifs/.test(r.d.t) && r.d.acts[0][1] === 'beFait()' && /procedures\.inpi\.fr/.test(r.d.acts[1][1]));
   r = await p.evaluate(() => { beFait(); const a = taches().some(x => /^be-/.test(x.key)); S.sci.associes.push({ nom: 'Léa', parts: 10 }); const c = taches().find(x => /^be-/.test(x.key)); return { a, c }; });
   ok(`"C'est fait" : plus de rappel ; un associé de plus : "mettre à jour les bénéficiaires effectifs" dans les 30 jours (${r.c && r.c.t})`, !r.a && r.c && /Associés changés/.test(r.c.t) && /30 jours/.test(r.c.d) && r.c.prio === 'soon');
   r = await p.evaluate(() => { const v = taches().some(x => x.key === 'fisc-cfe-2027'); return v; });

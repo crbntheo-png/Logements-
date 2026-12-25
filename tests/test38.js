@@ -35,7 +35,7 @@ let KO = 0; const ok = (n, v) => { console.log((v ? '  ✓ ' : '  ✗ ') + n); i
     // accueil : bouton "Envoyer les N quittances"
     const nAFaire = await p.evaluate(() => toutesEcheances().filter(qAFaire).length);
     await p.waitForTimeout(200);
-    ok(`${scheme} : accueil "Envoyer les ${nAFaire} quittances"`, await p.evaluate(n => document.body.innerText.includes(`Envoyer les ${n} quittances`), nAFaire));
+    ok(`${scheme} : accueil "Envoyer les ${nAFaire} quittances"`, await p.evaluate(n => document.body.textContent.includes(`Envoyer les ${n} quittances`), nAFaire));
     await p.evaluate(() => { location.hash = 'afaire'; }); await p.waitForTimeout(300);
     ok(`${scheme} : À faire "Envoyer les ${nAFaire} quittances"`, await p.evaluate(n => document.body.innerText.includes(`Envoyer les ${n} quittances`), nAFaire));
     await p.evaluate(() => { envoyerToutesQuittances(); }); await p.waitForTimeout(400);

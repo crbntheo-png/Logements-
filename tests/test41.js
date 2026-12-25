@@ -48,7 +48,7 @@ let KO = 0; const ok = (n, v) => { console.log((v ? '  ✓ ' : '  ✗ ') + n); i
   // aucun changement : aucune tâche
   p = await ouvrir('2027-06-10', false); ok('aucun changement : aucune tâche', !(await tache(p))); await p.close();
   // 5 juillet : en retard
-  p = await ouvrir('2027-07-05', true); t = await tache(p); ok('5 juillet : "en retard", urgent', t && /en retard/.test(t.t) && t.prio === 'urgent');
+  p = await ouvrir('2027-07-05', true); t = await tache(p); ok('5 juillet : "à faire dès que possible", sans rouge (phobie administrative, test164)', t && /dès que possible/.test(t.t) && !/en retard/.test(t.t) && t.prio === 'soon');
   const sw = await p.evaluate(() => document.documentElement.scrollWidth); ok('pas de débordement (' + sw + ')', sw <= 390); await p.close();
   console.log('ERREURS', errs); console.log('KO', KO); await b.close();
 })().catch(e => { console.log('FATAL', e.message); process.exit(1); });

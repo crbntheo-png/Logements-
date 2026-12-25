@@ -114,7 +114,7 @@ const SETUP = () => { S = blank(); S.sci = Object.assign(S.sci, { forme: 'sci', 
 
     // 9. Accueil : même mot que partout, repli des 30 jours ≥ 44 px
     await va(() => { location.hash = 'locataires'; render(); }); await shot('accueil');
-    const ac = txt(await p.evaluate(() => document.getElementById('app').innerText));
+    const ac = txt(await p.evaluate(() => document.getElementById('app').textContent /* le reste de l'accueil est replié (test164) */));
     t(/Attestation d'assurance habitation à demander/.test(ac) && !/Preuve d'assurance/.test(ac), `${W} accueil : "Attestation d'assurance habitation" (comme dans À faire et l'espace locataire)`);
     t(!(await replisPetits()).length, `${W} accueil : replis ≥ 44 px ${JSON.stringify(await replisPetits())}`);
     await va(() => { location.hash = 'afaire'; render(); });
