@@ -831,6 +831,7 @@ ul.rel .row select { flex: 1; min-width: 140px; }
 /* Divers */
 .toast { position: fixed; left: 50%; transform: translateX(-50%); bottom: calc(24px + env(safe-area-inset-bottom, 0px)); background: var(--ink); color: var(--bg); padding: 12px 18px; border-radius: 14px; font-weight: 650; font-size: .9rem; z-index: 2147483000; width: max-content; max-width: calc(100% - 32px); box-shadow: var(--sh-3); text-align: center; pointer-events: none; }
 .toast.avec-action { pointer-events: auto; display: flex; align-items: center; gap: 14px; text-align: left; padding: 10px 10px 10px 18px; }
+.toast.avec-action.deux { flex-wrap: wrap; gap: 4px 8px; } .toast.avec-action.deux > span { flex: 1 1 100%; padding-top: 4px; }
 .toast-undo { background: transparent; color: var(--gold); border: 0; font-weight: 800; height: 44px; padding: 0 12px; border-radius: 10px; flex: none; }
 .toast-undo:hover { background: rgba(255,255,255,.08); }
 :root[data-theme="dark"] .toast-undo { color: #0b6b58; }
@@ -3129,6 +3130,12 @@ function taches() {
         add({ bailId: b.id, key: k, prio: TODAY.getMonth() >= 5 ? "soon" : "info", date: new Date(y, 5, 30), done: true, t: `Régulariser les charges ${yy} : ${esc(b.nom)}`,
           d: `Comparer les provisions encaissées en ${yy} aux charges réelles (copropriété, taxe d'ordures ménagères, eau…), envoyer le décompte au locataire 1 mois avant la régularisation.`, acts: [["Faire le décompte", `regulCharges('${b.id}',${yy})`, "primary"]] });
     }
+    // 8 bis. Bail mobilité noté en "provision" : ses charges sont forcément un forfait, jamais régularisé (loi du 6/07/1989 art. 25-18)
+    if (actif && b.typeBail === "mobilite" && b.chargesMode !== "forfait" && (+b.charges > 0 || +loyerAt(b, CUR).ch > 0))
+      add({ bailId: b.id, key: "mobforf-" + b.id, prio: "soon", date: TODAY, done: false, t: `Bail mobilité de ${esc(b.nom)} : charges au forfait`,
+        d: "Sa fiche dit \"provision\" : un bail mobilité, c'est toujours un forfait, sans régularisation. Le montant ne change pas.",
+        pq: ["En bail mobilité, les charges sont forcément un forfait mensuel, sans complément ni régularisation (loi du 6 juillet 1989, art. 25-18).", "La fiche reste fausse : un document ou un tableur exporté peut encore parler de provision ou de régularisation.", "Une fiche juste ; le montant payé chaque mois ne bouge pas."],
+        acts: [["Passer au forfait", `passerForfait('${b.id}')`, "primary"]] });
   });
   // 9. Biens vacants, DPE, assurance PNO
   S.biens.forEach(bi => {
@@ -3297,9 +3304,16 @@ function teomJamaisBail(bailId, on) { avecAnnuler(() => { const b = bail(bailId)
 /* Ordures ménagères dans les charges chaque mois (avenant), pour l'année y. fin = 1er mois sans (avenant qui les retire). */
 const teomMensAn = (b, y) => !!(b && b.teomMensuel && +y >= +String(b.teomMensuel.depuis).slice(0, 4) && !(b.teomMensuel.fin && String(b.teomMensuel.fin) <= y + "-01"));
 const teomMensEnCours = b => !!(b && b.teomMensuel && !(b.teomMensuel.fin && b.teomMensuel.fin <= addM(CUR, 1)));
-/* "Jamais" coché alors qu'il paie déjà la taxe chaque mois dans ses charges : sans avenant, il continue de payer et la régularisation la lui rend */
+/* "Jamais" coché alors qu'il paie déjà la taxe chaque mois dans ses charges (provision ou forfait) : sans avenant, il continue de payer
+   (et, en provision, la régularisation la lui rend). Le bon choix est presque toujours de garder : il la paie déjà. Deux boutons, rien d'autre. */
 function alerteTeomJamais(bailId) { const b = bail(bailId); if (!b || !b.sansTeom || !teomMensEnCours(b)) return;
-  setTimeout(() => toastActions(`⚠️ ${nomCourt(b.nom)} paie encore ${eur(b.teomMensuel.montant)} par mois d'ordures ménagères : la régularisation les lui rendra.`, [["Les retirer de ses charges", `teomRetirerCharges('${b.id}')`]]), 900); }
+  const f = chargesForfait(b);
+  setTimeout(() => toastActions(`⚠️ ${nomCourt(b.nom)} paie déjà ${eur(b.teomMensuel.montant)} par mois d'ordures ménagères dans ${f ? "son forfait" : "ses charges"}.`,
+    [["✓ Il continue de la payer", `teomGarderMensuel('${b.id}')`], [f ? "La retirer de son forfait" : "La retirer de ses charges", `teomRetirerCharges('${b.id}')`]]), 900); }
+/* Le bon choix quand il paie déjà chaque mois : on enlève "jamais" (la taxe reste dans ses charges, comptée dans la régularisation) */
+function teomGarderMensuel(bailId) { const b = bail(bailId); if (!b) return; avecAnnuler(() => { delete b.sansTeom; save(); render(); toast(`C'est noté : ${nomCourt(b.nom)} continue de la payer chaque mois`); }); }
+/* Bail mobilité noté en "provision" : on corrige la fiche (le montant ne change pas ; aucune régularisation possible, art. 25-18) */
+function passerForfait(bailId) { const b = bail(bailId); if (!b) return; avecAnnuler(() => { b.chargesMode = "forfait"; save(); render(); toast(`C'est noté : charges au forfait pour ${nomCourt(b.nom)}`); }); }
 function teomRetirerCharges(bailId) { const b = bail(bailId); if (!b || !b.teomMensuel) return; const m = addM(CUR, 1), ch = loyerAt(b, m).ch;
   avenant(b.id, { motif: "charges", depuis: m, charges: r2(Math.max(0, ch - b.teomMensuel.montant)), finTeom: true, precision: "La taxe d'enlèvement des ordures ménagères n'est plus comprise dans les charges mensuelles." }); }
 /* Part d'ordures ménagères encore à traiter (ni payée, ni abandonnée, ni déjà incluse dans les charges mensuelles) */
@@ -3315,7 +3329,7 @@ function teomChoix(taxeId, bailId) {
       ${opt("paye", "Il l'a déjà payée", "Elle passe dans la compta comme une recette.", !!p.demandeLe)}
       ${opt("renonce", "Je ne la demande pas cette année", "Tu la gardes à ta charge (geste, oubli, bail qui ne le prévoit pas…).")}
       ${opt("jamais", "Je ne la demande jamais à " + esc(nomCourt(b.nom)), "Plus aucun rappel pour lui. Réversible sur sa fiche (Modifier).", !!b.sansTeom)}
-    </div>${teomMensEnCours(b) ? `<p class="full note" id="tqJamaisMens" hidden>⚠️ Il paie déjà ${eur(b.teomMensuel.montant)} par mois dans ses charges : l'appli te proposera l'avenant pour les retirer.</p>` : ""}
+    </div>${teomMensEnCours(b) ? `<p class="full note" id="tqJamaisMens" hidden>⚠️ Il paie déjà ${eur(b.teomMensuel.montant)} par mois dans ${chargesForfait(b) ? "son forfait" : "ses charges"} : tu choisiras juste après.</p>` : ""}
     <div class="full choix-plus" id="tqPaye" hidden>${fld("Payée le", "payeLe", iso(TODAY), "date")}</div>
     <div class="full choix" id="tqMensChoix" style="margin-top:6px"><label><input type="checkbox" name="mensualiser" ${b.teomMensuel ? "checked disabled" : ""}><span>Les années suivantes, la mettre dans ses charges chaque mois<small>${b.teomMensuel ? `Déjà prévu : ${eur(b.teomMensuel.montant)} par mois depuis ${fm(b.teomMensuel.depuis)}.` : "Plus de grosse somme à demander une fois par an. Il faut un avenant au bail, signé par vous deux : l'appli le prépare."}</small></span></label></div>
     <div class="full choix-plus" id="tqMens" hidden>${fld("À partir du loyer de", "depuis", an1 + "-01", "month")}${fld("En plus chaque mois (€)", "mensuel", mensuel, "number")}<p class="full note" id="tqCalc"></p></div>`,
@@ -3769,7 +3783,7 @@ function render0() {
 
 /* ================= Pages ================= */
 
-const ICO_TACHE = [["crl", "🏘"], ["imp-", "💶"], ["proc-", "⚠"], ["q-", "📄"], ["av-", "⏳"], ["rev-", "📈"], ["ass-", "🛡"], ["edl-", "🔑"], ["fin-", "🗓"], ["dep-", "🔑"], ["regul-", "🧾"], ["vac-", "🏠"], ["dpe", "⚠"], ["pno", "🛡"], ["fisc-", "🏛"], ["teom-", "🗑"], ["rap-", "⏰"]];
+const ICO_TACHE = [["crl", "🏘"], ["imp-", "💶"], ["proc-", "⚠"], ["q-", "📄"], ["av-", "⏳"], ["rev-", "📈"], ["ass-", "🛡"], ["edl-", "🔑"], ["fin-", "🗓"], ["dep-", "🔑"], ["regul-", "🧾"], ["mobforf-", "🧾"], ["vac-", "🏠"], ["dpe", "⚠"], ["pno", "🛡"], ["fisc-", "🏛"], ["teom-", "🗑"], ["rap-", "⏰"]];
 const icoTache = t => (ICO_TACHE.find(([p]) => t.key.startsWith(p)) || [0, "📌"])[1];
 function taskHtml(t) {
   const acts = actsTache(t).map(([l, f, c]) => `<button class="small ${c || ""}" onclick="${f}">${l}</button>`).join("") + (t.done ? `<button class="small ghost" onclick="marquerFait('${t.key}')">✓ C'est fait</button>` : "");
@@ -4900,8 +4914,8 @@ function pageBail(id) {
     </dl>${b.notes ? `<p class="note">${nl2br(b.notes)}</p>` : ""}</div>
     ${(b.revisions || []).length ? `<details class="pq" style="margin-top:14px"><summary>Révisions et avenants (${b.revisions.length})</summary><ul class="note">${b.revisions.map((r, i) => r.type === "avenant" ? `<li>${fm(r.depuis)} : avenant n° ${r.num}, ${eur(r.loyerHC)} + ${eur(r.charges)} de charges <button class="small ghost" onclick="docAvenantOpen('${b.id}',${i})">Avenant</button></li>` : `<li>${fm(r.depuis)} : ${eur(r.loyerHC)} HC (IRL ${esc(r.trimestre)} ${esc(r.irlNouveau)}) <button class="small ghost" onclick="docRevisionOpen('${b.id}',${i})">Courrier</button></li>`).join("")}</ul></details>` : ""}
     ${(() => { const k = Object.keys(S.faits || {}).filter(x => x.startsWith("vmc-" + b.id + "-")).sort().pop(); const v = k && String(S.faits[k]); return k ? `<p class="note">💨 Bouches de VMC nettoyées${/^\d{4}-\d\d-\d\d/.test(v) ? " : noté le " + fds(v.slice(0, 10)) : ""}.</p>` : ""; })()}
-    ${b.sansTeom && b.typeBail !== "mobilite" ? `<p class="note">🗑️ Ordures ménagères : jamais demandées à ce locataire. <button class="small ghost" onclick="teomJamaisBail('${b.id}',false)">Les lui demander à nouveau</button></p>` : ""}
-    ${b.teomMensuel ? `<p class="note">🗑️ Ordures ménagères comprises dans les charges : ${eur(b.teomMensuel.montant)} par mois depuis ${fm(b.teomMensuel.depuis)}${b.teomMensuel.fin ? `, jusqu'à ${fm(addM(b.teomMensuel.fin, -1))}` : ""}.${b.sansTeom && teomMensEnCours(b) ? ` <button class="small" onclick="teomRetirerCharges('${b.id}')">Les retirer de ses charges</button>` : ""}</p>` : ""}
+    ${b.sansTeom && b.typeBail !== "mobilite" ? `<p class="note">🗑️ Ordures ménagères : jamais demandées à ce locataire.${teomMensEnCours(b) ? "" : ` <button class="small ghost" onclick="teomJamaisBail('${b.id}',false)">Les lui demander à nouveau</button>`}</p>` : ""}
+    ${b.teomMensuel ? `<p class="note">🗑️ Ordures ménagères comprises dans les charges : ${eur(b.teomMensuel.montant)} par mois depuis ${fm(b.teomMensuel.depuis)}${b.teomMensuel.fin ? `, jusqu'à ${fm(addM(b.teomMensuel.fin, -1))}` : ""}.${b.sansTeom && teomMensEnCours(b) ? ` <button class="small primary" onclick="teomGarderMensuel('${b.id}')">✓ Il continue de la payer</button> <button class="small" onclick="teomRetirerCharges('${b.id}')">${chargesForfait(b) ? "La retirer de son forfait" : "La retirer de ses charges"}</button>` : ""}</p>` : ""}
   </div></details>
   ${historique(b)}${questionIci({ page: "bail", bail_id: b.id, sujet: b.nom, ex: isActive(b) || P(b.dateEntree) > TODAY ? [dette > 0 ? `Combien me doit ${b.nom} ?` : `${b.nom} est-il à jour ?`, "Quand puis-je augmenter son loyer ?"] : ["Que faire de son dépôt de garantie ?", `${b.nom} me doit-il encore de l'argent ?`] })}</div>`;
 }
@@ -7127,7 +7141,7 @@ function editBail(id, bienId, pre) {
       const av = S.baux.filter(x => x.bienId === bi.id && x.dateSortie && P(x.dateSortie) <= addDays(TODAY, 120) && P(x.dateSortie) >= addMonthsDate(TODAY, -18)) /* la règle vaut si l'ancien locataire est parti il y a moins de 18 mois */.sort((x, y) => String(y.dateSortie).localeCompare(String(x.dateSortie)))[0]; if (!av) return "";
       return `<p class="note full zt-reloc">📍 Zone tendue : le loyer hors charges ne peut pas dépasser celui de ${esc(nomCourt(av.nom))} (<b>${eur(loyerAt(av, mk(P(av.dateSortie))).hc)}</b>, + la révision de l'indice si elle n'avait pas été faite dans l'année), sauf gros travaux ou loyer très en dessous du quartier.</p>`; })()}</fieldset>
     <details class="full plus-infos" ${piOuvert ? "open" : ""}><summary><b>➕ Plus d'infos</b><small>Facultatif : dépôt, garant, assurance, colocataire, indice… Tu pourras le faire plus tard.</small></summary><div class="pi-grid">
-    ${fld(`<span>Dépôt de garantie (€)${cq("depot")}</span>`, "depot", b.depot, "number")}${sel(`<span>Charges${cq("provision")}</span>`, "chargesMode", b.chargesMode, [["provision", "Provision + régularisation annuelle"], ["forfait", "Forfait (meublé / colocation)"]])}
+    ${fld(`<span>Dépôt de garantie (€)${cq("depot")}</span>`, "depot", b.depot, "number")}${sel(`<span>Charges${cq("provision")}</span>`, "chargesMode", b.typeBail === "mobilite" ? "forfait" : b.chargesMode, [["provision", "Provision + régularisation annuelle"], ["forfait", "Forfait (meublé / colocation)"]])}
     <p class="note full" id="depotWarn"></p>
     ${fld("Colocataire(s) / co-titulaire(s)", "colocataires", b.colocataires)}${fld("Date de sortie (si connue)", "dateSortie", b.dateSortie, "date")}
     ${fld("Adresse avant l'entrée (pour le bail)", "adressePrec", b.adressePrec, "text", "full")}
@@ -7145,6 +7159,7 @@ function editBail(id, bienId, pre) {
     ${area("Clauses particulières pour ce bail (reprises dans le bail)", "clauses", b.clauses)}
     ${area("Notes (pour vous, jamais dans le bail)", "notes", b.notes)}</div></details>`,
     d => {
+      if (d.typeBail === "mobilite") d.chargesMode = "forfait"; // bail mobilité : forfait obligatoire (art. 25-18)
       d.revisable = !!d.revisable; d.sansQuittance = !!d.sansQuittance; const sansTeom = !!d.sansTeom, avaitSansTeom = !!b.sansTeom; delete d.sansTeom; if (!estPro(d) && d.indice !== "IRL" && !(b.indice && b.indice !== "IRL")) delete d.indice; d.irlValeur = idxVal(indiceDe(d), qKey(d.irlTrimestre)) || b.irlValeur || "";
       // locataire qui entre ce mois-ci (ou plus tard) : son 1er loyer (prorata) est suivi, même si la case est restée sur le mois prochain
       if (!id && d.dateEntree && d.suiviDepuis && d.dateEntree.slice(0, 7) >= CUR && d.suiviDepuis > d.dateEntree.slice(0, 7)) d.suiviDepuis = d.dateEntree.slice(0, 7);
@@ -7156,7 +7171,7 @@ function editBail(id, bienId, pre) {
       apresModifDrive();
     },
     Object.assign({ after: f => { let irlTouche = !!id; f.irlTrimestre.addEventListener("change", () => irlTouche = true); f.dateEntree.addEventListener("change", () => { if (!irlTouche && f.dateEntree.value) f.irlTrimestre.value = qLabel(idxEnVigueur(indiceDe({ typeBail: f.typeBail.value, indice: f.indice.value }), P(f.dateEntree.value))); });
-        f.typeBail.addEventListener("change", () => { const pro = estPro({ typeBail: f.typeBail.value }); f.indice.value = f.typeBail.value === "commercial" ? "ILC" : f.typeBail.value === "professionnel" ? "ILAT" : "IRL"; f.querySelector(".ch-indice").hidden = !pro; f.querySelector(".ch-sansteom").hidden = f.typeBail.value === "mobilite"; f.querySelector(".ch-mob").hidden = f.typeBail.value !== "mobilite"; });
+        f.typeBail.addEventListener("change", () => { const pro = estPro({ typeBail: f.typeBail.value }); f.indice.value = f.typeBail.value === "commercial" ? "ILC" : f.typeBail.value === "professionnel" ? "ILAT" : "IRL"; f.querySelector(".ch-indice").hidden = !pro; f.querySelector(".ch-sansteom").hidden = f.typeBail.value === "mobilite"; if (f.typeBail.value === "mobilite" && f.chargesMode) f.chargesMode.value = "forfait"; f.querySelector(".ch-mob").hidden = f.typeBail.value !== "mobilite"; });
         f.addEventListener("input", () => { const pl = f.querySelector(".plus-infos"); if (pl && !pl.open && pl.querySelector(".auto")) pl.open = true; }); /* rempli depuis le bail : on montre ce qui a été rempli */
         const chk = () => { const t = f.typeBail.value, dep = +f.depot.value, hc = +f.loyerHC.value, max = t === "commercial" || t === "professionnel" ? Infinity : t === "vide" ? hc : t === "mobilite" ? 0 : hc * 2; document.getElementById("depotWarn").textContent = dep > max + 0.001 ? `⚠ Dépôt trop élevé : maximum légal ${eur(max)} pour ce type de bail (${t === "vide" ? "1 mois de loyer HC" : t === "mobilite" ? "interdit en bail mobilité" : "2 mois de loyer HC"}).` : ""; }; f.addEventListener("input", chk); chk(); } },
       id ? { del: () => { S.baux = S.baux.filter(x => x.id !== id); S.paiements = S.paiements.filter(p => p.bailId !== id); location.hash = "locataires"; }, delMsg: "Supprimer ce locataire et tout son historique de paiements ? (Pour un départ normal, utilisez plutôt \"Départ du locataire\".)" } : {}));
@@ -9279,7 +9294,7 @@ function toastActions(msg, actions) {
   let t = document.getElementById("toast");
   if (!t) t = creerToast();
   t.innerHTML = `<span>${esc(msg)}</span>${actions.map(([l], i) => `<button type="button" class="toast-undo" data-i="${i}">${esc(l)}</button>`).join("")}`;
-  t.classList.add("avec-action");
+  t.classList.add("avec-action"); t.classList.toggle("deux", actions.length > 1);
   t.querySelectorAll("button").forEach(b => b.onclick = () => { t.hidden = true; new Function(actions[+b.dataset.i][1])(); });
   t.hidden = false; clearTimeout(t._h); t._h = setTimeout(() => t.hidden = true, 10000);
   annoncer(msg);
@@ -14019,7 +14034,7 @@ function toast(msg) {
   if (!t) t = creerToast();
   const snap = UNDO && JSON.stringify(S) !== UNDO ? UNDO : null; // seulement si quelque chose a vraiment changé
   t.innerHTML = `<span>${esc(msg)}</span>${snap ? `<button type="button" class="toast-undo">Annuler</button>` : ""}`;
-  t.classList.toggle("avec-action", !!snap);
+  t.classList.toggle("avec-action", !!snap); t.classList.remove("deux");
   if (snap) t.querySelector("button").onclick = () => { S = JSON.parse(snap); UNDO = null; save(); render(); toast("C'est annulé"); };
   t.hidden = false; clearTimeout(t._h); t._h = setTimeout(() => t.hidden = true, snap ? 7000 : Math.max(2600, msg.length * 60));
   annoncer(msg);
