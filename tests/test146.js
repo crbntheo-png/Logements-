@@ -28,8 +28,8 @@ const ok = (msg, c) => (c ? OK : KO).push(msg);
   ok('"Que faire ?" : avertissement visible quand on choisit "jamais" (il paie déjà chaque mois)', await p.isVisible('#tqJamaisMens'));
   await p.click('#mform button.primary'); await p.waitForTimeout(1200);
   let tt = await toastTxt();
-  ok(`message après "jamais" : il paie encore chaque mois + bouton (${tt})`, /paie encore/.test(tt) && /Les retirer de ses charges/.test(tt));
-  await p.click('#toast button:has-text("Les retirer de ses charges")'); await p.waitForTimeout(200);
+  ok(`message après "jamais" : il paie déjà chaque mois + bouton (${tt})`, /paie déjà/.test(tt) && /La retirer de ses charges/.test(tt));
+  await p.click('#toast button:has-text("La retirer de ses charges")'); await p.waitForTimeout(200);
   const av = await p.evaluate(() => ({ motif: document.getElementById('f_motif') && document.getElementById('f_motif').value, ch: +document.querySelector('#mform [name=charges]').value, prec: document.querySelector('#mform [name=precision]').value }));
   const ch0 = await p.evaluate(x => loyerAt(bail(x.b), addM(CUR, 1)).ch, r);
   ok(`l'avenant proposé retire les 8 € des charges (${JSON.stringify(av)}, avant ${ch0})`, av.motif === 'charges' && Math.abs(av.ch - (ch0 - 8)) < 0.01 && /ordures/.test(av.prec));
@@ -42,10 +42,10 @@ const ok = (msg, c) => (c ? OK : KO).push(msg);
   await p.evaluate(() => { const d = document.querySelector('#mform .plus-infos'); if (d) d.open = true; });
   await p.check('input[name=sansTeom]'); await p.click('#mform button.primary'); await p.waitForTimeout(1200);
   tt = await toastTxt();
-  ok(`formulaire du bail : même avertissement (${tt})`, /paie encore/.test(tt));
+  ok(`formulaire du bail : même avertissement (${tt})`, /paie déjà/.test(tt));
   // pas d'avertissement sans mensualisation
   r = await p.evaluate(() => { const b = S.baux.find(x => isActive(x) && x.typeBail !== 'mobilite' && !x.teomMensuel && !x.sansTeom); return b && b.id; });
-  if (r) { await p.evaluate(id => { toast(''); teomJamaisBail(id, true); }, r); await p.waitForTimeout(1200); tt = await toastTxt(); ok(`sans mensualisation : pas d'avertissement (${tt})`, !/paie encore/.test(tt)); }
+  if (r) { await p.evaluate(id => { toast(''); teomJamaisBail(id, true); }, r); await p.waitForTimeout(1200); tt = await toastTxt(); ok(`sans mensualisation : pas d'avertissement (${tt})`, !/paie déjà/.test(tt)); }
 
   // ---------- 2. Bail mobilité : jamais de régularisation ----------
   r = await p.evaluate(() => { const b = S.baux.find(x => isActive(x)); b.typeBail = 'mobilite'; b.chargesMode = 'provision'; b.charges = 40; save();
