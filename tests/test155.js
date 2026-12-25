@@ -113,7 +113,7 @@ let ok = 0, ko = 0; const t = (c, m) => { c ? ok++ : ko++; console.log((c ? 'OK 
   v = await p.evaluate(() => ({ email: bail('l1').email, tel: bail('l1').tel, cp: bail('l1').coordProposees, t: taches().some(x => x.key.startsWith('coord-')), anne: bail('l2').email }));
   t(v.email === 'steve@nouveau.fr' && v.tel === '0600000001' && !v.cp && !v.t && v.anne === 'anne@secret.fr', 'validé en un geste : fiche mise à jour, tâche partie, Anne inchangée');
   // refus : la fiche ne bouge pas
-  await p.evaluate(() => { rangerDepot({ id: 950, bail_id: 'l2', type: 'autre', nom: 'Nouvelles coordonnées {"email":"","tel":"07 11 22 33 44"}', chemin: '', statut: 'nouveau', cree_le: '2026-12-12T09:00:00Z' }); });
+  await p.evaluate(() => { rangerDepot({ id: 950, bail_id: 'l2', type: 'autre', nom: 'Nouvelles coordonnées {"email":"","tel":"07 11 22 33 44"}', chemin: '', statut: 'nouveau', cree_le: '2026-12-12T09:00:00Z' }); saveAuto(); });
   v = await p.evaluate(() => { const x = taches().find(t => t.key.startsWith('coord-l2-')); validerCoord('l2', false); return { t: x && x.t, tel: bail('l2').tel, cp: bail('l2').coordProposees }; });
   t(/Anne Durand a changé son téléphone/.test(v.t || '') && v.tel === '0699999999' && !v.cp, 'refusé : sa fiche ne change pas ' + JSON.stringify(v));
   // coordonnées invalides ou vides : ignorées
