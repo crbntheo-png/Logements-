@@ -2437,7 +2437,7 @@ function sectionGmail() {
   if (GMAIL && GMAIL.mode === "google") return `<section class="card"><h2>✉️ Envoi depuis ton Gmail</h2><p class="note">✅ Tes quittances, relances et documents partent de <b>${esc(GMAIL.adresse)}</b>, et on les retrouve dans tes "Messages envoyés".</p>${sur}<div class="row"><button class="small ghost" onclick="debrancherGmail()">Débrancher</button></div></section>`;
   const ancien = GMAIL ? `<p class="drive-avant">⚠️ Ton Gmail est branché avec un <b>mot de passe d'application</b> : il donne accès à toute ta boîte mail. Passe à la connexion Google ci-dessous (envoi seulement), puis supprime ce mot de passe sur <a href="https://myaccount.google.com/apppasswords" target="_blank" rel="noopener">la page "Mots de passe des applications"</a> (touche la corbeille à côté de "Gestion SCI").</p>` : `<p class="note">Branche ton Gmail pour envoyer quittances, relances et documents d'ici, depuis ta vraie adresse. Sans Gmail, l'appli n'envoie aucun e-mail : tu partages les PDF toi-même (WhatsApp, ta messagerie…).</p>`;
   return `<section class="card install-tuto"><h2>✉️ Envoyer depuis ton adresse Gmail</h2>${ancien}${sur}
-    <p class="note">Tant que l'appli n'est pas vérifiée par Google, un écran "Google n'a pas validé cette application" peut s'afficher : touche <b>Paramètres avancés</b>, puis <b>Accéder à l'appli</b>.</p>
+    <p class="note">Tant que l'appli n'est pas vérifiée par Google, un écran "Google n'a pas validé cette application" peut s'afficher : touche le lien rouge <b>Accéder à Gestion locative (non sécurisée)</b> (pas le bouton bleu).</p>
     <div class="row"><button class="primary" id="gm_btn" onclick="connecterGmail()">Continuer avec Google</button>${GMAIL ? `<button class="small ghost" onclick="debrancherGmail()">Débrancher</button>` : `<button class="small ghost" onclick="gmailPasOuvert()">Google bloque ?</button>`}</div></section>`;
 }
 let GMCFG = null;
@@ -2475,7 +2475,7 @@ function erreurGmail(msg, caseNonCochee) {
   modal("✉️ Gmail n'est pas branché", `<div class="full">${caseNonCochee ? grosMsg("stop", "La case \"Envoyer des e-mails\" n'était pas cochée", "Sans elle, l'appli ne peut pas envoyer tes quittances depuis ton Gmail.")
       : grosMsg("stop", "Le branchement n'a pas marché", esc(msg || "Google n'a pas répondu."))}</div>
     <ol class="tuto full"><li>Touche <b>Réessayer</b> ci-dessous et choisis ton compte Google.</li>
-      <li>Si Google affiche "Google n'a pas validé cette application" : touche <b>Paramètres avancés</b>, puis <b>Accéder à l'appli</b>.</li>
+      <li>Si Google affiche "Google n'a pas validé cette application" : touche le lien rouge <b>Accéder à Gestion locative (non sécurisée)</b> (pas le bouton bleu).</li>
       <li>Sur l'écran des autorisations, <b>coche la case "Envoyer des e-mails en votre nom"</b> (ou "Tout sélectionner"), puis <b>Continuer</b>.</li></ol>
     <p class="note full">L'appli peut seulement envoyer les e-mails que tu valides : elle ne peut ni lire ni supprimer tes e-mails.</p>`,
     () => { setTimeout(connecterGmail, 50); return true; }, { ok: "Réessayer", lecture: true });
@@ -9086,7 +9086,7 @@ const texteDrive = (complet) => complet ? `<div class="drive-explique">
   <p><b>🚫 Ce qu'elle ne fait pas</b></p>
   <ul><li><b>Rien modifier, rien partager</b> : accès en <b>lecture seule</b>, elle ne renomme, ne déplace, ne supprime rien.</li>
   <li><b>Rien lire en dehors des dossiers que tu choisis</b>. Google demande une autorisation de lecture de tout le Drive, parce qu'il n'en existe pas pour "un dossier et son contenu" ; l'appli, elle, ne lit que ce que tu lui montres.</li></ul>
-  <p class="note">⚠️ Google affichera <b>"Google n'a pas validé cette application"</b> : touche <b>Paramètres avancés</b>, puis <b>Accéder à Gestion locative</b>. C'est normal : la vérification de Google pour la lecture du Drive demande un audit payant, pas encore fait.</p>
+  <p class="note">⚠️ Google affichera <b>"Google n'a pas validé cette application"</b> : touche le lien rouge <b>Accéder à Gestion locative (non sécurisée)</b> (pas le bouton bleu). C'est normal : la vérification de Google pour la lecture du Drive demande un audit payant, pas encore fait.</p>
   <p class="note">Tu peux débrancher à tout moment : Réglages › Google Drive, ou depuis ton compte Google (Sécurité › Applications tierces).</p></div>` : `<div class="drive-explique">
   <p><b>✅ Ce que la connexion permet</b></p>
   <ul><li>Ouvrir le <b>sélecteur de Google</b> : tu coches toi-même les <b>dossiers</b> de tes locations (plusieurs d'un coup) ou des fichiers. L'appli ne lit <b>que ceux-là</b>, jamais le reste de ton Drive. Tu peux en ajouter ou en retirer quand tu veux. Google ne donne pas le contenu d'un dossier : il faut toucher les fichiers dedans.</li>
@@ -9095,7 +9095,7 @@ const texteDrive = (complet) => complet ? `<div class="drive-explique">
   <p><b>🚫 Ce qu'elle ne permet pas</b></p>
   <ul><li><b>Voir le reste de ton Drive</b> : ni tes autres dossiers, ni tes autres fichiers.</li>
   <li><b>Rien modifier, rien partager</b> : elle ne renomme, ne déplace, ne supprime et ne partage rien dans ton Drive.</li></ul>
-  <p class="note">Tant que l'appli n'est pas vérifiée par Google, un écran "Google n'a pas validé cette application" peut s'afficher : touche <b>Paramètres avancés</b>, puis <b>Accéder à l'appli</b>.</p>
+  <p class="note">Tant que l'appli n'est pas vérifiée par Google, un écran "Google n'a pas validé cette application" peut s'afficher : touche le lien rouge <b>Accéder à Gestion locative (non sécurisée)</b> (pas le bouton bleu).</p>
   <p class="note">Tu peux débrancher à tout moment : Réglages › Google Drive, ou depuis ton compte Google (Sécurité › Applications tierces).</p></div>`;
 function chargerGIS() {
   if (window.google && google.accounts && google.accounts.oauth2) return Promise.resolve();
