@@ -89,6 +89,9 @@ Payant, seulement si les demandes d'intégration le justifient : Bridge/Powens (
 
 ## Historique
 
+### 29/12 (2) : quittance depuis la fiche d'un logement (en ligne)
+- Fiche logement : carte "Loyer de <mois>" de l'occupant (carteLocataire : A payé / Relancer, puis Envoyer ou Voir la quittance). Avant : impasse (Théo, appart Tesla). Import : "de ${fm(CUR)}" → deM (test103). Relecteur feu vert, avant_apres aucune différence. Pas de test qui lit la nouvelle carte ; vérifiée à la main sur l'exemple (390 px).
+
 ### 29/12 : vidéo Google, version officielle unique
 - Page docs/video-google.html (aussi en page claude.ai : https://claude.ai/artifact/1EgoxCWU13gxvmtggFQVG6) : 3 vérifications (scopes du projet gestion-locative-514614 = openid, userinfo.email, userinfo.profile, drive.file, gmail.send ; pas drive.readonly, qui est sur le projet Drive ; statut En production ; compte de démo), 7 scènes, e-mail de réponse au mail Google du 01/12 ("ne démontre pas pourquoi gmail.send").
 - Contradictions d'avant : 18/11 deux réponses différentes (avec/sans drive.file), 4 liens vidéo successifs, vidéo qui ne montrait pas l'usage réel (quittance avec PDF + relance + Messages envoyés).
