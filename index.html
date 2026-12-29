@@ -4528,6 +4528,7 @@ function pageBien(id) {
       ${(() => { const n = rentaNette(bi); return n ? `<div class="kpi"><span>Rentabilité nette</span><b>${n.net.toFixed(1).replace(".", ",")} %</b><small>après charges, taxe, assurances, intérêts</small></div><div class="kpi ${n.cash < 0 ? "bad" : ""}"><span>Cash-flow</span><b>${n.cash >= 0 ? "+" : ""}${eur(n.cash)}</b><small>par mois, après la mensualité du prêt</small></div>` : ""; })()}
       <div class="kpi"><span>Taxe foncière${cq("teom")}</span><b>${tf ? eur(tf.total) : "—"}</b><small>${tf ? tf.annee : `<button class="small ghost" onclick="taxeFonciere('${bi.id}')">Renseigner</button>`}</small></div>
     </div>
+    ${actuel && !LECTURE ? `<div class="bien-loyer"><h2 class="sec">Loyer ${deM(CUR)}</h2>${carteLocataire(actuel)}</div>` : ""}
     ${carteACompleter(bi)}
     ${blocSuiviBien(bi)}
     ${blocCommune(bi)}
@@ -13781,7 +13782,7 @@ function rapportImport(x) {
   const txt = (x.nM && fait ? `${plurImp(x.nM, "fiche complétée", "fiches complétées")} (cases vides). ` : "") + (x.ign.length ? `${plurImp(x.ign.length, "ligne ignorée", "lignes ignorées")} : touche "Pourquoi ?".` : "Aucune ligne ignorée.");
   const q = x.aConfirmer.length;
   modal(x.n ? "✅ Import terminé" : "📊 Import", `<div class="full">${grosMsg(x.n ? "ok" : "attention", titre, txt)}</div>
-    ${q ? `<div class="full">${grosMsg("attention", `${plurImp(q, "loyer")} de ${fm(CUR)} à confirmer`, "Déjà payé ? Rien n'est compté en retard tant que tu n'as pas répondu.")}<div class="row"><button type="button" class="primary" onclick="closeOverlay();demanderMoisPaye('${x.aConfirmer[0]}')">💶 Répondre : déjà payé ?</button></div></div>` : ""}
+    ${q ? `<div class="full">${grosMsg("attention", `${plurImp(q, "loyer")} ${deM(CUR)} à confirmer`, "Déjà payé ? Rien n'est compté en retard tant que tu n'as pas répondu.")}<div class="row"><button type="button" class="primary" onclick="closeOverlay();demanderMoisPaye('${x.aConfirmer[0]}')">💶 Répondre : déjà payé ?</button></div></div>` : ""}
     ${x.ign.length ? `<details class="full pli-mini" id="impPourquoi"><summary>Pourquoi ${plurImp(x.ign.length, "ligne ignorée", "lignes ignorées")} ?</summary><ul class="note small">${Object.entries(parRaison).map(([r, L]) => `<li><b>${esc(r)}</b> (${L.length}) : ${esc(L.slice(0, 8).join(" · "))}${L.length > 8 ? "…" : ""}</li>`).join("")}</ul></details>` : ""}
     ${x.avert.length ? `<details class="full pli-mini"><summary>À savoir (${x.avert.length})</summary><ul class="note small">${x.avert.slice(0, 20).map(a => `<li>${esc(a)}</li>`).join("")}</ul></details>` : ""}
     <div class="full imp-choix">${x.n ? `<button type="button" class="primary" onclick="closeOverlay();go('${x.nL ? "locataires" : x.nB ? "biens" : "compta"}')">${x.nL ? "👤 Voir mes locataires" : x.nB ? "🏠 Voir mes logements" : "📒 Voir la compta"}</button><button type="button" onclick="annulerImport()">↩️ Annuler l'import</button>` : `<button type="button" class="primary" onclick="closeOverlay();importTableur()">📂 Un autre fichier</button>`}</div>`,
