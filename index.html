@@ -3182,7 +3182,7 @@ function taches() {
     ["tf", "Taxe foncière " + y, new Date(y, 9, 15), new Date(y, 8, 1), "Saisis-la pour chaque logement : l'appli calcule ce que chaque locataire doit pour les ordures ménagères."]
   ] : [
     ["ag", "Assemblée générale : approuver les comptes " + (y - 1), dateAG(y), addDays(dateAG(y), -60), `Au moins une fois par an (Code civil, art. 1856), à la date prévue par tes statuts${S.sci.agAvant ? "" : " (30 juin par défaut : indique la tienne)"}. Rédiger le procès-verbal et le garder dans le registre.`],
-    ["2072", S.sci.regime === "IS" ? "Déclaration de résultats IS (2065) " + (y - 1) : "Déclaration 2072-S de la SCI pour " + (y - 1), new Date(y, 4, 20), new Date(y, 3, 10), S.sci.regime === "IS" ? "Liasse fiscale à déposer en ligne (souvent via l'expert-comptable)." : "À déposer en ligne sur impots.gouv (espace professionnel). Chaque associé reporte ensuite sa part sur sa 2044 / déclaration de revenus."],
+    ["2072", S.sci.regime === "IS" ? `Déclarer les comptes ${y - 1} de la SCI aux impôts (déclaration de résultats 2065)` : `Déclarer les loyers ${y - 1} de la SCI aux impôts (déclaration 2072-S)`, new Date(y, 4, 20), new Date(y, 3, 10), S.sci.regime === "IS" ? "Liasse fiscale à déposer en ligne (souvent via l'expert-comptable)." : "À déposer en ligne sur impots.gouv (espace professionnel). Chaque associé reporte ensuite sa part sur sa 2044 / déclaration de revenus."],
     ["tf", "Taxe foncière " + y, new Date(y, 9, 15), new Date(y, 8, 1), "À payer par la SCI. Saisis-la pour chaque bien : l'appli calcule ce que chaque locataire doit pour les ordures ménagères."],
     ...(cfeConcernee() ? [["cfe", "Payer l'impôt local de la SCI (CFE " + y + ")", new Date(y, 11, 15), new Date(y, 10, 15), "L'avis est sur l'espace professionnel impots.gouv. Location meublée : concernée (exonérée si les recettes ne dépassent pas 5 000 €). Location nue de logements : pas concernée."]] : [])
   ];
@@ -3195,32 +3195,32 @@ function taches() {
     const p2 = isDe(y - 2), q = Math.round(prec * 0.25), m1 = p2 === null ? q : p2 > 0 ? Math.round(p2 * 0.25) : 0, M = [m1, Math.max(0, Math.round(prec * 0.5) - m1), q, q];
     const pq = i => i === 0 ? (p2 === null ? `Un quart de l'impôt ${y - 1} (${eur(prec)}).` : `Un quart de l'impôt ${y - 2} (${eur(p2)}) : celui de ${y - 1} n'est pas encore déclaré.`) : i === 1 ? `La moitié de l'impôt ${y - 1} (${eur(prec)}), moins le 1er acompte (${eur(m1)}).` : `Un quart de l'impôt ${y - 1} (${eur(prec)}).`;
     if (prec > TAUX_IS.acompteSeuil) [3, 6, 9, 12].forEach((mo, i) => { const lim = new Date(y, mo - 1, 15), key = `isac-${y}-${i + 1}`; if (!(M[i] > 0)) return;
-      if (TODAY >= addDays(lim, -20) && TODAY <= addDays(lim, 30) && !fait(key)) add({ key, prio: TODAY > lim ? "urgent" : "soon", date: lim, done: true, t: `Acompte n° ${i + 1} d'impôt sur les sociétés : ${eur(M[i])}`, d: `Avant le ${fd(lim)}, sur l'espace professionnel (formulaire 2571). ${pq(i)}`, acts: [["Espace professionnel ↗", "window.open('https://cfspro.impots.gouv.fr','_blank','noopener')", "primary"]] }); });
+      if (TODAY >= addDays(lim, -20) && TODAY <= addDays(lim, 30) && !fait(key)) add({ key, prio: TODAY > lim ? "urgent" : "soon", date: lim, done: true, t: `Payer l'acompte n° ${i + 1} de l'impôt de la SCI : ${eur(M[i])} (impôt sur les sociétés)`, d: `Avant le ${fd(lim)}, sur l'espace professionnel (formulaire 2571). ${pq(i)}`, acts: [["Espace professionnel ↗", "window.open('https://cfspro.impots.gouv.fr','_blank','noopener')", "primary"]] }); });
     const sol = +o.an < y - 1 ? impotIS(y - 1).solde : null, lim = new Date(y, 4, 15), key = `isso-${y - 1}`;
-    if (sol !== null && sol > 0 && TODAY >= new Date(y, 3, 15) && TODAY <= addDays(lim, 30) && !fait(key)) add({ key, prio: TODAY > lim ? "urgent" : "soon", date: lim, done: true, t: `Solde de l'impôt sur les sociétés ${y - 1} : ${eur(sol)}`, d: `Avant le ${fd(lim)} (relevé de solde 2572), en même temps que la liasse.`, acts: [["Voir la liasse", `liasseIS(${y - 1})`, "primary"], ["Espace professionnel ↗", "window.open('https://cfspro.impots.gouv.fr','_blank','noopener')"]] });
+    if (sol !== null && sol > 0 && TODAY >= new Date(y, 3, 15) && TODAY <= addDays(lim, 30) && !fait(key)) add({ key, prio: TODAY > lim ? "urgent" : "soon", date: lim, done: true, t: `Payer le reste de l'impôt ${y - 1} de la SCI : ${eur(sol)} (solde d'impôt sur les sociétés)`, d: `Avant le ${fd(lim)} (relevé de solde 2572), en même temps que la liasse.`, acts: [["Voir la liasse", `liasseIS(${y - 1})`, "primary"], ["Espace professionnel ↗", "window.open('https://cfspro.impots.gouv.fr','_blank','noopener')"]] });
     /* Après l'assemblée : figer l'exercice (PCG art. 1031-4 : au plus tard avant la fin de la période suivante) */
     const pc = peutCloturerExo(y - 1), kc = `exo-${y - 1}`;
-    if (pc && TODAY >= new Date(y, 5, 1) && !fait(kc)) add({ key: kc, prio: TODAY >= new Date(y, 10, 1) ? "soon" : "info", date: TODAY, t: `Clôturer l'exercice ${y - 1}`, d: "Une fois les comptes approuvés : ils sont figés pour de bon, comme chez un comptable.", acts: [[pc.ok ? "🔒 Clôturer" : "Voir ce qui manque", pc.ok ? `cloturerExercice(${y - 1})` : `view.comptaAnnee=${y - 1};view.comptaOnglet='comptable';go('compta')`, "primary"]] });
+    if (pc && TODAY >= new Date(y, 5, 1) && !fait(kc)) add({ key: kc, prio: TODAY >= new Date(y, 10, 1) ? "soon" : "info", date: TODAY, t: `Figer pour de bon les comptes ${y - 1} (clôture de l'exercice)`, d: "Une fois les comptes approuvés : ils sont figés pour de bon, comme chez un comptable.", acts: [[pc.ok ? "🔒 Clôturer" : "Voir ce qui manque", pc.ok ? `cloturerExercice(${y - 1})` : `view.comptaAnnee=${y - 1};view.comptaOnglet='comptable';go('compta')`, "primary"]] });
   } catch (e) {} }
   // 10. SCI à l'IS sans bilan de départ : les acomptes ne peuvent pas être calculés, on le dit aux dates d'acompte
   if (estIS() && !ouvertureIS() && !estPerso()) { const y = TODAY.getFullYear(); [3, 6, 9, 12].forEach((mo, i) => { const lim = new Date(y, mo - 1, 15), key = `isac-x-${y}-${i + 1}`;
-    if (TODAY >= addDays(lim, -20) && TODAY <= addDays(lim, 5) && !fait(key)) add({ key, prio: "soon", date: lim, done: true, t: `Acompte d'impôt sur les sociétés du ${fds(iso(lim))} : à vérifier`, d: "Dû si l'impôt de l'an dernier dépasse 3 000 €. L'appli le calcule avec le bilan du comptable.", acts: [["📋 Lire le bilan du comptable", "ouvertureComptes()", "primary"], ["Espace professionnel ↗", "window.open('https://cfspro.impots.gouv.fr','_blank','noopener')"]] }); }); }
+    if (TODAY >= addDays(lim, -20) && TODAY <= addDays(lim, 5) && !fait(key)) add({ key, prio: "soon", date: lim, done: true, t: `Acompte d'impôt de la SCI du ${fds(iso(lim))} : à payer ? (impôt sur les sociétés)`, d: "Dû si l'impôt de l'an dernier dépasse 3 000 €. L'appli le calcule avec le bilan du comptable.", acts: [["📋 Lire le bilan du comptable", "ouvertureComptes()", "primary"], ["Espace professionnel ↗", "window.open('https://cfspro.impots.gouv.fr','_blank','noopener')"]] }); }); }
   // 10. SCI à l'IS : contribution sur les revenus locatifs (acompte le 15/12, solde le 15/05) et année de construction qui manque
   if (estIS()) { try {
     const y = TODAY.getFullYear(), esp = ["Espace professionnel ↗", "window.open('https://cfspro.impots.gouv.fr','_blank','noopener')"];
     crlAnneeManque().forEach(bi => { const k = "crlan-" + bi.id; if (!fait(k)) add({ key: k, prio: "soon", date: TODAY, t: `${esc(bi.nom)} : construit avant ${y - 15} ?`, d: "Si oui, la SCI paie 2,5 % de ses loyers (contribution sur les revenus locatifs). L'appli le calcule.", acts: [[`Oui, avant ${y - 15}`, `crlAnneeVite('${bi.id}')`, "primary"], ["Autre année", `anneeConstruction('${bi.id}')`]] }); });
     const vus = new Set(); [crlAnnee(y), crlAnnee(y - 1)].forEach(cc => (cc && cc.locaux || []).forEach(l => { const k = "crlach-" + l.bienId;
-      if (!l.achat && !l.pourquoi && (l.manque || []).length && !vus.has(k) && !fait(k)) { vus.add(k); add({ key: k, prio: "soon", date: TODAY, t: `${esc(l.nom)} : date d'achat ?`, d: `Sans elle, l'appli attend des loyers de ${moisNom(l.manque[0])} à ${moisNom(l.manque[l.manque.length - 1])} ${cc.y} qu'elle n'a pas (contribution sur les loyers à confirmer).`, acts: [["📅 Date d'achat", `dateAchatBien('${l.bienId}')`, "primary"]] }); } }));
+      if (!l.achat && !l.pourquoi && (l.manque || []).length && !vus.has(k) && !fait(k)) { vus.add(k); add({ key: k, prio: "soon", date: TODAY, t: `Donner la date d'achat de ${esc(l.nom)} (contribution sur les revenus locatifs)`, d: `Sans elle, l'appli attend des loyers de ${moisNom(l.manque[0])} à ${moisNom(l.manque[l.manque.length - 1])} ${cc.y} qu'elle n'a pas (contribution sur les loyers à confirmer).`, acts: [["📅 Date d'achat", `dateAchatBien('${l.bienId}')`, "primary"]] }); } }));
     const c = crlAnnee(y), lim = new Date(y, 11, 15), ka = `crlac-${y}`;
-    if (c && c.acompte > 0 && TODAY >= addDays(lim, -20) && TODAY <= addDays(lim, 30) && !fait(ka) && paiementsImpot(y).ac < c.acompte) add({ key: ka, prio: TODAY > lim ? "urgent" : "soon", date: lim, done: true, t: `Acompte de contribution sur les loyers : ${eur(c.acompte)}`, d: `Avant le ${fd(lim)}, avec le dernier acompte d'impôt (relevé 2571). 2,5 % des loyers ${y - 1} des logements de plus de 15 ans (${eur(c.base0)}).`, acts: [esp.concat("primary"), ["Détail", `docCRL(${y})`]] });
+    if (c && c.acompte > 0 && TODAY >= addDays(lim, -20) && TODAY <= addDays(lim, 30) && !fait(ka) && paiementsImpot(y).ac < c.acompte) add({ key: ka, prio: TODAY > lim ? "urgent" : "soon", date: lim, done: true, t: `Payer l'acompte de la taxe sur les loyers : ${eur(c.acompte)} (contribution sur les revenus locatifs)`, d: `Avant le ${fd(lim)}, avec le dernier acompte d'impôt (relevé 2571). 2,5 % des loyers ${y - 1} des logements de plus de 15 ans (${eur(c.base0)}).`, acts: [esp.concat("primary"), ["Détail", `docCRL(${y})`]] });
     const c1 = crlAnnee(y - 1), lim1 = new Date(y, 4, 15), ks = `crlso-${y - 1}`, s1 = c1 && (y - 1 > anDepartComptes() ? c1.solde : 0);
-    if (s1 > 0 && TODAY >= new Date(y, 3, 15) && TODAY <= addDays(lim1, 30) && !fait(ks) && paiementsImpot(y).so < s1) add({ key: ks, prio: TODAY > lim1 ? "urgent" : "soon", date: lim1, done: true, t: `Solde de contribution sur les loyers ${y - 1} : ${eur(s1)}`, d: `Avant le ${fd(lim1)}, sur le relevé de solde 2572 avec l'impôt sur les sociétés. Montant des loyers à déclarer sur la 2065 (cadre E) : ${eur(c1.base)}.`, acts: [["Détail", `docCRL(${y - 1})`, "primary"], esp] });
+    if (s1 > 0 && TODAY >= new Date(y, 3, 15) && TODAY <= addDays(lim1, 30) && !fait(ks) && paiementsImpot(y).so < s1) add({ key: ks, prio: TODAY > lim1 ? "urgent" : "soon", date: lim1, done: true, t: `Payer le reste de la taxe sur les loyers ${y - 1} : ${eur(s1)} (solde de contribution sur les revenus locatifs)`, d: `Avant le ${fd(lim1)}, sur le relevé de solde 2572 avec l'impôt sur les sociétés. Montant des loyers à déclarer sur la 2065 (cadre E) : ${eur(c1.base)}.`, acts: [["Détail", `docCRL(${y - 1})`, "primary"], esp] });
   } catch (e) {} }
   // 10. Société : registre des décisions, bénéficiaires effectifs
   if (!estPerso() && S.sci && (S.sci.associes || []).some(a => a.nom)) {
     const y = TODAY.getFullYear(), agFait = fait("fisc-ag-" + y), pvRange = S.fichiers.some(f => /proc[eè]s.verbal|\bPV\b|assembl[ée]e/i.test(f.nom || "") && String(f.date || "") >= `${y}-01-01`), kr = `registre-${y}`;
     /* PV sur le registre spécial coté et paraphé, ou registre électronique avec signature électronique avancée (décret 78-704, art. 45) */
-    if (agFait && !pvRange && !fait(kr)) add({ key: kr, prio: "info", date: TODAY, done: true, t: `PV de l'assemblée ${y} : le mettre dans le registre des décisions`, d: "Le procès-verbal signé va dans le registre de la SCI (coté et paraphé, ou électronique). Range aussi une copie ici.", acts: [["📎 Ranger le PV signé", "ajouterDocument('','','Autre')", "primary"]] });
+    if (agFait && !pvRange && !fait(kr)) add({ key: kr, prio: "info", date: TODAY, done: true, t: `Ranger le compte rendu signé de l'assemblée ${y} dans le registre (PV)`, d: "Le procès-verbal signé va dans le registre de la SCI (coté et paraphé, ou électronique). Range aussi une copie ici.", acts: [["📎 Ranger le PV signé", "ajouterDocument('','','Autre')", "primary"]] });
     /* bénéficiaires effectifs : déclarés au guichet unique ; tout changement dans les 30 jours (service-public F36703) */
     const sig = sigAssocies(), kb = "be-" + sig;
     if (!fait(kb)) { const change = S.sci.beSig && S.sci.beSig !== sig;
@@ -11302,17 +11302,39 @@ function propositionsRegul(y) {
     const tot = daysBetween(P(per.du), P(per.au)) + 1, avant = daysBetween(P(per.du), P(fin)) + 1, m = r2(+d.montant * avant / tot);
     if (m >= 1) L.push({ id: d.id, type: "cap", montant: m, cat: d.categorie, lib: `${nom(d)} : payé le ${fds(d.date)} (${eur(+d.montant)}), période du ${fds(per.du)} au ${fds(per.au)} : part de ${y}`, part: Math.round(avant / tot * 1000) / 1000, auto: true });
   });
+  /* intérêts courus non échus : du jour de la dernière échéance de l'année (ou du déblocage) au 31/12, payés avec la 1re échéance de l'année suivante */
+  interetsCourus(y).forEach(x => L.push(x));
+  return L;
+}
+/* Intérêts courus au 31/12 sur chaque prêt saisi (SCI à l'IS) : intérêts de la 1re échéance après le 31/12 × jours courus jusqu'au 31/12 / jours entre les deux échéances.
+   Charge de l'année (CGI art. 39-1, BOI-BIC-CHG-50-20-20 § 1 : charges de l'exercice quelle que soit la date de paiement ; le paiement n'est admis qu'en
+   comptabilité super-simplifiée, § 10). PCG 2026 (plan de comptes ANC) : 6611 au débit, 1648 "Intérêts courus sur emprunts auprès des établissements de crédit"
+   au crédit, repris au 1er janvier. Seulement les années tenues par l'appli (comme les intérêts des tableaux). Jours réels : la banque compte souvent
+   en mois de 30 jours, écart de quelques euros possible. */
+function interetsCourus(y) {
+  if (!estIS() || y <= anDepartComptes()) return [];
+  const fin = `${y}-12-31`, L = [];
+  (S.prets || []).forEach(p => {
+    if (p.rembourseLe && p.rembourseLe <= fin) return;
+    const T = tableauPret(p).filter(x => x.date && !x.anticipe), av = T.filter(x => x.date <= fin), ap = T.find(x => x.date > fin);
+    if (!ap || !(+ap.interets > 0)) return;
+    const d0 = av.length ? av[av.length - 1].date : deblocagePret(p); if (!d0 || d0 >= fin) return;
+    const tot = daysBetween(P(d0), P(ap.date)), cour = daysBetween(P(d0), P(fin)); if (!(tot > 0) || !(cour > 0)) return;
+    const m = r2(+ap.interets * Math.min(1, cour / tot)); if (m < 1) return;
+    L.push({ id: p.id, type: "icn", montant: m, cat: "Intérêts d'emprunt", lib: `Prêt${p.banque ? " " + p.banque : ""}${p.bienId && bien(p.bienId) ? " · " + bienLabel(bien(p.bienId)) : ""} : intérêts du ${fds(d0)} au 31/12 (${cour} jours sur ${tot}), pris sur l'échéance du ${fds(ap.date)} (${eur(+ap.interets)} d'intérêts)`, part: Math.round(cour / tot * 1000) / 1000, auto: true });
+  });
   return L;
 }
 const sigRegul = L => L.map(l => l.type + l.id + ":" + l.montant).sort().join("|");
 /* Ce qui compte vraiment dans les comptes de l'année : la liste validée ("C'est bon"), les chiffres figés, ou le bilan du comptable (année de départ) */
 function regulAnnee(y) {
-  const vide = { cca: 0, cap: 0, lignes: [] }; if (!estIS()) return vide;
-  const fg = exoFige(y); if (fg) return fg.cr.regul || vide;
-  const o = ouvertureIS(); if (o && y === +o.an) return { cca: r2(+o.chargesAvance || 0), cap: r2(+o.fournisseurs || 0), lignes: [], depart: true };
+  const vide = { cca: 0, cap: 0, icn: 0, lignes: [] }; if (!estIS()) return vide;
+  const fg = exoFige(y); if (fg) { const r = fg.cr.regul || vide; return "icn" in r ? r : Object.assign({}, r, { icn: r2((r.lignes || []).filter(l => l.type === "icn").reduce((s, l) => s + l.montant, 0)) }); }
+  const o = ouvertureIS(); if (o && y === +o.an) return { cca: r2(+o.chargesAvance || 0), cap: r2(+o.fournisseurs || 0), icn: 0, lignes: [], depart: true };
   const v = (S.sci.regul || {})[y]; if (!v || !v.ok) return vide;
   const L = (v.lignes || []).map(l => Object.assign({}, l));
-  return { cca: r2(L.filter(l => l.type === "cca").reduce((s, l) => s + l.montant, 0)), cap: r2(L.filter(l => l.type === "cap").reduce((s, l) => s + l.montant, 0)), lignes: L };
+  const som = t => r2(L.filter(l => l.type === t).reduce((s, l) => s + l.montant, 0));
+  return { cca: som("cca"), cap: som("cap"), icn: som("icn"), lignes: L };
 }
 /* À revoir : des propositions pas encore validées, ou la liste a changé depuis "C'est bon" */
 function regulAVoir(y) {
@@ -11325,13 +11347,14 @@ function regulFinAnnee(y) {
   if (exoFige(y)) { toast(`Exercice ${y} clôturé : ses écritures de fin d'année ne changent plus.`); return; }
   const v = (S.sci.regul || {})[y] || {}, ex = new Set(v.exclus || []), L = propositionsRegul(y), c = creancesAu(y), r0 = regulAnnee(y - 1);
   const ligne = l => `<label class="fl chk full"><input type="checkbox" name="r_${l.type}${l.id}" ${ex.has(l.type + l.id) ? "" : "checked"}> <span><b>${eur(l.montant)}</b> · ${esc(l.lib)}</span></label>`;
-  const cca = L.filter(l => l.type === "cca"), cap = L.filter(l => l.type === "cap");
-  modal(`🧾 Fin d'année ${y}`, `<div class="full">${grosMsg(L.length ? "attention" : "ok", L.length ? `${plur(L.length, "écriture")} à vérifier` : "Rien à corriger", L.length ? "Décoche ce qui est faux, puis C'est bon." : `Aucune dépense de ${y} payée d'avance, ni facture de ${y} payée en ${y + 1}.`)}</div>
+  const cca = L.filter(l => l.type === "cca"), cap = L.filter(l => l.type === "cap"), icn = L.filter(l => l.type === "icn");
+  modal(`🧾 Fin d'année ${y}`, `<div class="full">${grosMsg(L.length ? "attention" : "ok", L.length ? `${plur(L.length, "écriture")} à vérifier` : "Rien à corriger", L.length ? "Décoche ce qui est faux, puis C'est bon." : `Aucune dépense de ${y} payée d'avance, ni facture de ${y} payée en ${y + 1}, ni intérêts de prêt à compter au 31/12.`)}</div>
     ${cca.length ? `<h3 class="full">Payé en ${y} pour ${y + 1} (retiré des charges ${y})</h3>${cca.map(ligne).join("")}` : ""}
     ${cap.length ? `<h3 class="full">Payé en ${y + 1} pour ${y} (ajouté aux charges ${y})</h3>${cap.map(ligne).join("")}` : ""}
-    <p class="full note">Déjà comptés tout seuls : loyers dus au 31/12 ${eur(c.creances)} · loyers payés d'avance ${eur(c.avances)}${r0.cca || r0.cap ? ` · reprise de ${y - 1} au 1er janvier : ${r0.cca ? "+" + eur(r0.cca) + " de charges" : ""}${r0.cca && r0.cap ? ", " : ""}${r0.cap ? "−" + eur(r0.cap) + " de charges" : ""}` : ""}.</p>
+    ${icn.length ? `<h3 class="full">Intérêts de prêt de fin ${y}, payés en ${y + 1} (ajoutés aux charges ${y})</h3>${icn.map(ligne).join("")}` : ""}
+    <p class="full note">Déjà comptés tout seuls : loyers dus au 31/12 ${eur(c.creances)} · loyers payés d'avance ${eur(c.avances)}${r0.cca || r0.cap || r0.icn ? ` · reprise de ${y - 1} au 1er janvier : ${[r0.cca ? "+" + eur(r0.cca) + " de charges" : "", r0.cap ? "−" + eur(r0.cap) + " de charges" : "", r0.icn ? "−" + eur(r0.icn) + " d'intérêts" : ""].filter(Boolean).join(", ")}` : ""}.</p>
     <div class="full row"><button type="button" class="small" onclick="ajouterRegul(${y})">+ Une autre dépense</button></div>
-    <details class="pli-mini full"><summary>Pourquoi ?</summary><p class="note">Chaque charge compte dans l'année qu'elle concerne, pas l'année où elle est payée (règle fiscale BOI-BIC-CHG-10-30-10). Exemple : une assurance de 12 mois payée en novembre ; une facture d'eau de décembre payée en janvier. L'appli propose les assurances et abonnements payés une fois par an qui débordent d'au moins un quart sur l'année suivante, les paiements dont le libellé ou la facture donne une période à cheval sur le 31/12 (au prorata des jours), et les paiements de début d'année dont le libellé ou la facture donne une date de ${y}. Ces écritures sont reprises le 1er janvier ${y + 1}.</p></details>`,
+    <details class="pli-mini full"><summary>Pourquoi ?</summary><p class="note">Chaque charge compte dans l'année qu'elle concerne, pas l'année où elle est payée (règle fiscale BOI-BIC-CHG-10-30-10). Exemple : une assurance de 12 mois payée en novembre ; une facture d'eau de décembre payée en janvier. L'appli propose les assurances et abonnements payés une fois par an qui débordent d'au moins un quart sur l'année suivante, les paiements dont le libellé ou la facture donne une période à cheval sur le 31/12 (au prorata des jours), et les paiements de début d'année dont le libellé ou la facture donne une date de ${y}. Prêts : la part des intérêts de la 1re échéance de ${y + 1} qui court jusqu'au 31/12 (au prorata des jours, d'après le tableau du prêt ; BOI-BIC-CHG-50-20-20). Ces écritures sont reprises le 1er janvier ${y + 1}.</p></details>`,
     d => { const exclus = L.filter(l => !d["r_" + l.type + l.id]).map(l => l.type + l.id), garde = L.filter(l => d["r_" + l.type + l.id]);
       S.sci.regul = Object.assign({}, S.sci.regul, { [y]: { ok: true, le: iso(TODAY), lignes: garde.map(({ id, type, montant, cat, lib, au }) => ({ id, type, montant, cat, lib, ...(au ? { au } : {}) })), exclus, ajouts: v.ajouts || {}, sig: sigRegul(garde) } });
       toast(garde.length ? `✓ ${plur(garde.length, "écriture")} de fin d'année dans les comptes ${y}` : "✓ C'est noté : rien à corriger"); }, { ok: "C'est bon" });
@@ -11510,7 +11533,7 @@ function compteResultat(y) {
     const couv = depensesCouvertes(), L = { 242: 0, 244: 0, 252: 0, 294: 0 }, detail = {};
     S.depenses.filter(d => String(d.date || "").startsWith(String(y)) && !couv.has(d.id) && !HORS_RESULTAT.has(d.categorie) && !HORS_IS.has(d.categorie)).forEach(d => { const k = ligne2033(d.categorie); L[k] = r2(L[k] + +d.montant); detail[d.categorie] = r2((detail[d.categorie] || 0) + +d.montant); });
     /* écritures de fin d'année : celles de l'année (validées) et la reprise au 1er janvier de celles de l'an dernier */
-    const oR = ouvertureIS(), rg = oR && y > +oR.an ? regulAnnee(y) : { cca: 0, cap: 0, lignes: [] }, rg0 = oR && y > +oR.an ? regulAnnee(y - 1) : { cca: 0, cap: 0, lignes: [] };
+    const oR = ouvertureIS(), rg = oR && y > +oR.an ? regulAnnee(y) : { cca: 0, cap: 0, icn: 0, lignes: [] }, rg0 = oR && y > +oR.an ? regulAnnee(y - 1) : { cca: 0, cap: 0, icn: 0, lignes: [] };
     const bouge = (cat, v) => { const k = ligne2033(cat); L[k] = r2(L[k] + v); detail[cat] = r2((detail[cat] || 0) + v); if (!detail[cat]) delete detail[cat]; };
     rg.lignes.forEach(l => bouge(l.cat, l.type === "cca" ? -l.montant : l.montant));
     if (rg0.depart) bouge("Autre", r2(rg0.cca - rg0.cap)); else rg0.lignes.forEach(l => bouge(l.cat, l.type === "cca" ? l.montant : -l.montant));
@@ -11526,7 +11549,7 @@ function compteResultat(y) {
     const dot = dotationsAnnee(y), chExpl = r2(L[242] + L[244] + L[252] + dot), expl = r2(produits - chExpl), avantIS = r2(expl - L[294] + (L[290] || 0) - (L[300] || 0));
     const nonVentilees = S.depenses.filter(d => String(d.date || "").startsWith(String(y)) && d.categorie === "Échéance de prêt (capital + intérêts, à ventiler)" && !couv.has(d.id)).length;
     return { y, enc, creances: c1.creances, creances0: c0.creances, avances: c1.avances, avances0: c0.avances, produits, L, dot, chExpl, expl, avantIS, detail, nonVentilees,
-      regul: { cca: rg.cca, cap: rg.cap, lignes: rg.lignes }, regul0: { cca: rg0.cca, cap: rg0.cap }, ...(V.length ? { ventes: V.map(({ lignes, ...v }) => v) } : {}), ...(crl && crl.total ? { crl: { base: crl.base, total: crl.total, acompte: crl.acompte, solde: crl.solde } } : crl ? { crl: { base: crl.base, total: 0, acompte: crl.acompte, solde: crl.solde } } : {}) };
+      regul: { cca: rg.cca, cap: rg.cap, ...(rg.icn ? { icn: rg.icn } : {}), lignes: rg.lignes }, regul0: { cca: rg0.cca, cap: rg0.cap, ...(rg0.icn ? { icn: rg0.icn } : {}) }, ...(V.length ? { ventes: V.map(({ lignes, ...v }) => v) } : {}), ...(crl && crl.total ? { crl: { base: crl.base, total: crl.total, acompte: crl.acompte, solde: crl.solde } } : crl ? { crl: { base: crl.base, total: 0, acompte: crl.acompte, solde: crl.solde } } : {}) };
   });
 }
 /* ===== Exercice de plus ou moins de 12 mois =====
@@ -11647,10 +11670,11 @@ function bilanIS(y) {
     const rgB = cr.regul || { cca: 0, cap: 0 };
     const cbA = creanceCBAu(y); /* créance de report en arrière pas encore utilisée (CGI art. 220 quinquies) */
     const actif = { brut, amort, net: r2(brut - amort), clients: cr.creances, autres: r2(p.autresCreances + creanceIS + cbA), cca: rgB.cca, dispo: dispo === null || dispo === undefined ? null : r2(dispo) };
-    const passif = { capital: p.capital, reserves: p.reserves, report, resultat: imp.net, emprunts, fournisseurs: rgB.cap, dettesFisc, cca, autresDettes: r2(p.autresDettes + depots), depots, pca: cr.avances };
+    const icn = r2(rgB.icn || (rgB.lignes || []).filter(l => l.type === "icn").reduce((s, l) => s + l.montant, 0)); /* intérêts courus au 31/12 (1648) : avec les emprunts, case 156 */
+    const passif = { capital: p.capital, reserves: p.reserves, report, resultat: imp.net, emprunts, ...(icn ? { interetsCourus: icn } : {}), fournisseurs: rgB.cap, dettesFisc, cca, autresDettes: r2(p.autresDettes + depots), depots, pca: cr.avances };
     actif.total = r2(actif.net + actif.clients + actif.autres + actif.cca + (actif.dispo || 0));
     passif.capitaux = r2(passif.capital + passif.reserves + passif.report + passif.resultat);
-    passif.total = r2(passif.capitaux + passif.emprunts + passif.fournisseurs + passif.dettesFisc + passif.cca + passif.autresDettes + passif.pca);
+    passif.total = r2(passif.capitaux + passif.emprunts + (passif.interetsCourus || 0) + passif.fournisseurs + passif.dettesFisc + passif.cca + passif.autresDettes + passif.pca);
     const ecart = actif.dispo === null ? null : r2(actif.total - passif.total);
     return { y, actif, passif, ecart, dispoSource: saisi !== undefined && saisi !== "" ? "saisi" : banque !== null ? "banque" : "", div, apports, capRemb,
       capital: p.capital, reserves: p.reserves, report, resultat: imp.net, cca, emprunts, autresCreances: p.autresCreances, autresDettes: p.autresDettes, dispo: actif.dispo === null ? p.dispo : actif.dispo };
@@ -11665,7 +11689,7 @@ function manquesComptes(y) {
   if (cl && cl.reste) M.push([`${plur(cl.reste, "opération")} de la banque à classer`, "view.comptaOnglet='comptable';render()"]);
   const autres = S.depenses.filter(d => String(d.date || "").startsWith(String(y)) && d.categorie === "Autre").length;
   if (autres) M.push([`${plur(autres, "dépense")} en "Autre" : vérifier la catégorie`, "view.comptaOnglet='depenses';render()"]);
-  const rv = y < TODAY.getFullYear() ? regulAVoir(y) : 0; if (rv) M.push([`Fin d'année : ${plur(rv, "écriture")} à vérifier (payé d'avance, à payer)`, `regulFinAnnee(${y})`]);
+  const rv = y < TODAY.getFullYear() ? regulAVoir(y) : 0; if (rv) M.push([`Fin d'année : ${plur(rv, "écriture")} à vérifier (payé d'avance, à payer, intérêts de prêt)`, `regulFinAnnee(${y})`]);
   /* prêt pas saisi, ou déblocage pas classé : le FEC montrerait des remboursements sans emprunt, ou une banque négative */
   const o = ouvertureIS(), remb = S.depenses.some(d => String(d.date || "").startsWith(String(y)) && ["Remboursement capital emprunt", "Échéance de prêt (capital + intérêts, à ventiler)"].includes(d.categorie));
   const pretsBq = SB && BANQUE.lien && !LECTURE ? pretsATrouver().length : 0; // prêts vus dans la banque, pas encore créés
@@ -12091,7 +12115,7 @@ function docCompteResultat(y) {
 function lignesBilan(bl) {
   const a = bl.actif, p = bl.passif;
   return { actif: [caseL("028", "Immobilisations corporelles (brut)", a.brut), caseL("030", "Amortissements", a.amort), caseL("", "Immobilisations nettes", a.net, 1), caseL("068", "Clients (loyers dus au 31/12)", a.clients), caseL("072", "Autres créances", a.autres), ...(a.cca ? [caseL("092", "Charges constatées d'avance (payées pour l'an prochain)", a.cca)] : []), caseL("084", "Disponibilités (banque)", a.dispo), caseL(110, "Total actif", a.total, 1)],
-    passif: [caseL(120, "Capital", p.capital), caseL(132, "Réserves", p.reserves), caseL(134, "Report à nouveau", p.report), caseL(136, "Résultat de l'exercice", p.resultat), caseL(142, "Capitaux propres (total I)", p.capitaux, 1), caseL(156, "Emprunts et dettes assimilées", p.emprunts), ...(p.fournisseurs ? [caseL(166, "Fournisseurs (factures de l'année payées l'an prochain)", p.fournisseurs)] : []), caseL(172, "Dettes fiscales et sociales (solde d'impôt et de contribution sur les loyers)", p.dettesFisc), caseL(173, "Comptes courants d'associés", p.cca), caseL(175, `Autres dettes${p.depots ? ` (dont ${eur(p.depots)} de dépôts de garantie)` : ""}`, p.autresDettes), caseL(174, "Produits constatés d'avance (loyers payés d'avance)", p.pca), caseL(176, "Total des dettes (III)", r2(p.total - p.capitaux), 1), caseL(180, "Total passif", p.total, 1)] };
+    passif: [caseL(120, "Capital", p.capital), caseL(132, "Réserves", p.reserves), caseL(134, "Report à nouveau", p.report), caseL(136, "Résultat de l'exercice", p.resultat), caseL(142, "Capitaux propres (total I)", p.capitaux, 1), caseL(156, p.interetsCourus ? `Emprunts et dettes assimilées (dont ${eur(p.interetsCourus)} d'intérêts courus au 31/12)` : "Emprunts et dettes assimilées", r2(p.emprunts + (p.interetsCourus || 0))), ...(p.fournisseurs ? [caseL(166, "Fournisseurs (factures de l'année payées l'an prochain)", p.fournisseurs)] : []), caseL(172, "Dettes fiscales et sociales (solde d'impôt et de contribution sur les loyers)", p.dettesFisc), caseL(173, "Comptes courants d'associés", p.cca), caseL(175, `Autres dettes${p.depots ? ` (dont ${eur(p.depots)} de dépôts de garantie)` : ""}`, p.autresDettes), caseL(174, "Produits constatés d'avance (loyers payés d'avance)", p.pca), caseL(176, "Total des dettes (III)", r2(p.total - p.capitaux), 1), caseL(180, "Total passif", p.total, 1)] };
 }
 function texteEcart(bl) {
   if (bl.ecart === null) return `<p>⚠️ Indique le solde de la banque au 31/12 pour vérifier que le bilan s'équilibre.</p>`;
@@ -12520,7 +12544,7 @@ function aNouveaux(y) {
     sensFEC("101", "Capital", -v.capital), sensFEC("106", "Réserves", -v.reserves), v.report >= 0 ? sensFEC("110", "Report à nouveau (solde créditeur)", -v.report) : sensFEC("119", "Report à nouveau (solde débiteur)", -v.report),
     v.resultat >= 0 ? sensFEC("120", "Résultat de l'exercice (bénéfice)", -v.resultat) : sensFEC("129", "Résultat de l'exercice (perte)", -v.resultat),
     sensFEC("164", "Emprunts", -v.emprunts), sensFEC("455", "Associés, comptes courants", -v.cca), sensFEC("165", "Dépôts et cautionnements reçus", -v.depots), sensFEC("467", "Autres comptes créditeurs", -v.dettes), sensFEC("487", "Produits constatés d'avance", -v.pca));
-  const rA = regulAnnee(p); L.push(sensFEC("486", "Charges constatées d'avance", rA.cca), sensFEC("408", "Fournisseurs, factures non parvenues", -rA.cap));
+  const rA = regulAnnee(p); L.push(sensFEC("486", "Charges constatées d'avance", rA.cca), sensFEC("408", "Fournisseurs, factures non parvenues", -rA.cap), sensFEC("1648", "Intérêts courus sur emprunts", -(rA.icn || 0)));
   const ecart = r2(L.reduce((s, l) => s + l[2] - l[3], 0));
   if (ecart) L.push(sensFEC("471", "Compte d'attente (écart du bilan d'ouverture)", -ecart));
   return L;
@@ -12537,7 +12561,7 @@ function construireFEC(y) {
     /* reprise au 1er janvier des charges payées d'avance (486) et des charges à payer (408) du 31/12 d'avant */
     if (o && y > +o.an) { const r0 = regulAnnee(y - 1), [ca, cl] = COMPTE_CAT.Autre;
       if (r0.depart) { ecr(OD, deb, `Extourne des charges constatées d'avance au 31/12/${y - 1}`, "EXC" + y, [[ca, cl, r0.cca, 0], ["486", "Charges constatées d'avance", 0, r0.cca]]); ecr(OD, deb, `Extourne des charges à payer au 31/12/${y - 1}`, "EXC" + y, [["408", "Fournisseurs, factures non parvenues", r0.cap, 0], [ca, cl, 0, r0.cap]]); }
-      else r0.lignes.forEach(l => { const [c, k] = COMPTE_CAT[l.cat] || COMPTE_CAT.Autre; ecr(OD, deb, `Extourne ${l.type === "cca" ? "charge constatée d'avance" : "charge à payer"} : ${l.lib}`.slice(0, 200), "EXC" + y, l.type === "cca" ? [[c, k, l.montant, 0], ["486", "Charges constatées d'avance", 0, l.montant]] : [["408", "Fournisseurs, factures non parvenues", l.montant, 0], [c, k, 0, l.montant]]); }); } }
+      else r0.lignes.forEach(l => { const [c, k] = COMPTE_CAT[l.cat] || COMPTE_CAT.Autre, cp = l.type === "icn" ? ["1648", "Intérêts courus sur emprunts"] : ["408", "Fournisseurs, factures non parvenues"]; ecr(OD, deb, `Extourne ${l.type === "cca" ? "charge constatée d'avance" : l.type === "icn" ? "intérêts courus" : "charge à payer"} : ${l.lib}`.slice(0, 200), "EXC" + y, l.type === "cca" ? [[c, k, l.montant, 0], ["486", "Charges constatées d'avance", 0, l.montant]] : [[...cp, l.montant, 0], [c, k, 0, l.montant]]); }); } }
   /* 2. Banque : loyers, ordures ménagères, autres entrées, dépôts de garantie, apports, dépenses */
   S.paiements.filter(p => (p.date || "").startsWith(ys)).forEach(p => { const b = bail(p.bailId); if (!b) return; const e = echeance(b, p.mois), part = e && e.du > 0 ? Math.min(1, (e.ch + e.exT) / e.du) : 0, ch = r2(p.montant * part), lo = r2(p.montant - ch);
     ecr(BQ, p.date, `Loyer ${p.mois} ${nomCourt(b.nom)}`, "L" + p.id, [[...C512, p.montant, 0], ["706", "Loyers", 0, lo], ["708", "Charges refacturées", 0, ch]]); });
@@ -12574,7 +12598,7 @@ function construireFEC(y) {
     ecr(OD, fin, `Loyers dus et pas encore payés au 31/12/${y}`, "PAR" + y, [["4181", "Locataires, produits à recevoir", c1.creances, 0], ["706", "Loyers", 0, c1.creances]]);
     ecr(OD, fin, `Loyers payés d'avance pour ${y + 1}`, "PCA" + y, [["706", "Loyers", c1.avances, 0], ["487", "Produits constatés d'avance", 0, c1.avances]]);
     /* fin d'année validée ("C'est bon") : charges payées d'avance (486) et charges à payer (408) */
-    if (o && y > +o.an) regulAnnee(y).lignes.forEach(l => { const [c, k] = COMPTE_CAT[l.cat] || COMPTE_CAT.Autre; ecr(OD, fin, `${l.type === "cca" ? `Charge constatée d'avance (pour ${y + 1})` : `Charge à payer (de ${y})`} : ${l.lib}`.slice(0, 200), (l.type === "cca" ? "CCA" : "CAP") + y, l.type === "cca" ? [["486", "Charges constatées d'avance", l.montant, 0], [c, k, 0, l.montant]] : [[c, k, l.montant, 0], ["408", "Fournisseurs, factures non parvenues", 0, l.montant]]); });
+    if (o && y > +o.an) regulAnnee(y).lignes.forEach(l => { const [c, k] = COMPTE_CAT[l.cat] || COMPTE_CAT.Autre, cp = l.type === "icn" ? ["1648", "Intérêts courus sur emprunts"] : ["408", "Fournisseurs, factures non parvenues"]; ecr(OD, fin, `${l.type === "cca" ? `Charge constatée d'avance (pour ${y + 1})` : l.type === "icn" ? `Intérêts courus au 31/12/${y}` : `Charge à payer (de ${y})`} : ${l.lib}`.slice(0, 200), (l.type === "cca" ? "CCA" : l.type === "icn" ? "ICN" : "CAP") + y, l.type === "cca" ? [["486", "Charges constatées d'avance", l.montant, 0], [c, k, 0, l.montant]] : [[c, k, l.montant, 0], [...cp, 0, l.montant]]); });
     /* frais d'achat mis en charges (option de la SCI) et contribution sur les revenus locatifs (charge de l'exercice, due à l'État) */
     fraisAcqCharges(y).forEach(l => { const [c, k] = fraisAcqCompte(l); ecr(OD, l.date, `Frais d'achat en charges : ${l.libelle}`, "I" + l.id, [[c, k, +l.valeur, 0], ["213", "Constructions (prix payé, à répartir)", 0, +l.valeur]]); });
     const crlY = compteResultat(y).crl; if (crlY && crlY.total) ecr(OD, fin, `Contribution sur les revenus locatifs ${y}`, "CRL" + y, [["63518", "Autres impôts directs (contribution sur les revenus locatifs)", crlY.total, 0], ["447", "Autres impôts, taxes et versements assimilés", 0, crlY.total]]);
@@ -12597,7 +12621,7 @@ function descriptifFEC(y) {
   return [`Fichier des écritures comptables ${f.nom} - ${S.sci.nom || ""} - exercice du 01/01/${y} au 31/12/${y}`, "Fichier à plat, enregistrements de longueur variable séparés par retour chariot + fin de ligne (CR LF), zones séparées par une tabulation.",
     "Jeu de caractères : UTF-8 (ISO/CEI 10646). Dates au format AAAAMMJJ. Montants en euros, virgule décimale, sans séparateur de milliers. Première ligne : nom des 18 zones de l'art. A47 A-1 du LPF.",
     "Journaux : AN = à-nouveaux (premiers numéros), BQ = banque, OD = opérations diverses (inventaire, affectation du résultat, dépenses avancées par un associé).",
-    "PieceRef : L = loyer, T = ordures ménagères, B = opération bancaire, G/GR = dépôt de garantie reçu/rendu, D = dépense, R = remboursement d'associé, A = amortissement, I = mise en service, EXT/PAR/PCA = loyers à recevoir et payés d'avance, CCA/CAP/EXC = charges constatées d'avance (486), charges à payer (408) et leur reprise au 1er janvier, PRET = intérêts des tableaux de prêt, CRL = contribution sur les revenus locatifs, IS = impôt, CB = créance de report en arrière du déficit, V = vente d'un bien (prix, frais, prêt remboursé, sortie de l'actif), AG = affectation du résultat.",
+    "PieceRef : L = loyer, T = ordures ménagères, B = opération bancaire, G/GR = dépôt de garantie reçu/rendu, D = dépense, R = remboursement d'associé, A = amortissement, I = mise en service, EXT/PAR/PCA = loyers à recevoir et payés d'avance, CCA/CAP/ICN/EXC = charges constatées d'avance (486), charges à payer (408), intérêts courus sur emprunts (1648) et leur reprise au 1er janvier, PRET = intérêts des tableaux de prêt, CRL = contribution sur les revenus locatifs, IS = impôt, CB = créance de report en arrière du déficit, V = vente d'un bien (prix, frais, prêt remboursé, sortie de l'actif), AG = affectation du résultat.",
     "Pas de mode brouillard : la date de validation (ValidDate) est la date de comptabilisation. Lettrage, comptes auxiliaires et devises non utilisés (zones à blanc).",
     exoFige(y) ? `Exercice clôturé le ${fds(exoFige(y).le.slice(0, 10))} ; empreinte SHA-256 du fichier : ${exoFige(y).empreinte || "-"}.` : "Exercice pas encore clôturé : fichier provisoire."].join("\r\n");
 }
@@ -13949,7 +13973,7 @@ function icsAgenda() {
   });
   S.biens.forEach(bi => { if (bi.pnoEcheance) { let e = P(bi.pnoEcheance); while (e < TODAY) e = addYears(e, 1); add(e, `🛡 Assurance PNO ${bi.nom}`, "Échéance de l'assurance propriétaire.", `pno-${bi.id}`); } if (bi.dpeValidite) add(P(bi.dpeValidite), `⚠️ DPE à refaire : ${bi.nom}`, "", `dpe-${bi.id}`); });
   S.rappels.filter(r => !r.fait).forEach(r => add(P(r.date), `⏰ ${r.titre}`, "", `rap-${r.id}`));
-  [y, y + 1].forEach(a => { add(new Date(a, 4, 20), estPerso() ? "🏛 Déclaration des revenus fonciers" : (S.sci.regime === "IS" ? "🏛 Liasse fiscale IS" : "🏛 Déclaration 2072 de la SCI"), "", `fisc-${a}`); add(new Date(a, 9, 15), "🏛 Taxe foncière à payer", "Puis la saisir dans l'appli pour récupérer les ordures ménagères.", `tf-${a}`); if (!estPerso()) add(new Date(a, 5, 30), "🤝 Assemblée générale de la SCI", "Approuver les comptes de l'année passée.", `ag-${a}`); });
+  [y, y + 1].forEach(a => { add(new Date(a, 4, 20), estPerso() ? "🏛 Déclaration des revenus fonciers" : (S.sci.regime === "IS" ? "🏛 Déclarer les comptes de la SCI (2065)" : "🏛 Déclarer les loyers de la SCI (2072)"), "", `fisc-${a}`); add(new Date(a, 9, 15), "🏛 Taxe foncière à payer", "Puis la saisir dans l'appli pour récupérer les ordures ménagères.", `tf-${a}`); if (!estPerso()) add(new Date(a, 5, 30), "🤝 Assemblée générale de la SCI", "Approuver les comptes de l'année passée.", `ag-${a}`); });
   const esc2 = t => String(t).replace(/([,;\\])/g, "\\$1").replace(/\n/g, "\\n");
   const ics = ["BEGIN:VCALENDAR", "VERSION:2.0", "PRODID:-//Gestion locative//FR", "CALSCALE:GREGORIAN", "METHOD:PUBLISH", "X-WR-CALNAME:" + esc2(sci), "X-WR-TIMEZONE:Europe/Paris", "REFRESH-INTERVAL;VALUE=DURATION:PT3H", "X-PUBLISHED-TTL:PT3H",
     ...ev.flatMap(e => ["BEGIN:VEVENT", `UID:${e.id}-${String(ESPACE || "local").slice(0, 8)}@gestion-locative`, `DTSTAMP:${d8(TODAY)}T080000Z`, `DTSTART;VALUE=DATE:${d8(e.d)}`, `DTEND;VALUE=DATE:${d8(addDays(e.d, 1))}`, "SUMMARY:" + esc2(e.t), "DESCRIPTION:" + esc2(e.desc + "\n" + (SB ? LIEN_APPLI : location.origin + location.pathname)), "BEGIN:VALARM", "TRIGGER:PT9H", "ACTION:DISPLAY", "DESCRIPTION:" + esc2(e.t), "END:VALARM", "END:VEVENT"]), "END:VCALENDAR"].map(l => { const c = [...l], o = []; for (let i = 0; i < c.length; i += 70) o.push(c.slice(i, i + 70).join("")); return o.join("\r\n "); }).join("\r\n");
