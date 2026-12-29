@@ -89,6 +89,11 @@ Payant, seulement si les demandes d'intégration le justifient : Bridge/Powens (
 
 ## Historique
 
+### 29/12 : vidéo Google, version officielle unique
+- Page docs/video-google.html (aussi en page claude.ai : https://claude.ai/artifact/1EgoxCWU13gxvmtggFQVG6) : 3 vérifications (scopes du projet gestion-locative-514614 = openid, userinfo.email, userinfo.profile, drive.file, gmail.send ; pas drive.readonly, qui est sur le projet Drive ; statut En production ; compte de démo), 7 scènes, e-mail de réponse au mail Google du 01/12 ("ne démontre pas pourquoi gmail.send").
+- Contradictions d'avant : 18/11 deux réponses différentes (avec/sans drive.file), 4 liens vidéo successifs, vidéo qui ne montrait pas l'usage réel (quittance avec PDF + relance + Messages envoyés).
+- Reste (Théo) : filmer, mettre en "Non répertoriée", répondre au mail du 01/12 avec le lien.
+
 ### 25/12 (2) : audit "phobie administrative" (en ligne)
 - Accueil "Une seule chose aujourd'hui" (durée estimée, Je l'ai déjà fait, Pas concerné, Plus tard ; "C'est tout pour aujourd'hui" ; choix par jour en localStorage, rien dans les données), "💶 À régler aussi" (toutes les urgences d'argent), repli "Quand tu as le temps". Démarches traduites dans le titre (CFE, déclaration d'occupation, bénéficiaires effectifs, amortissements, régularisation). Dates passées sans argent en jeu : "à faire dès que possible" (AG, GMBI : soon). Page À faire : "Par où commencer" + D'abord / Ensuite / Quand tu as le temps. test164 (23).
 - test155 : enregistrer après rangerDepot (faux échec dû au rechargement au démarrage).

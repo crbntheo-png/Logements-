@@ -1,0 +1,130 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Vidéo Google, version officielle</title>
+<meta name="claude:search" content="Fiche pas à pas pour filmer la vidéo de validation Google d'une appli : trois vérifications avant de filmer, sept scènes à enregistrer, puis l'e-mail de réponse en anglais à copier. Mise en page sobre type bulletin, avec cases à cocher et bouton Copier.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Libre+Caslon+Text&family=Inter:wght@400;600;700&display=swap" rel="stylesheet">
+<style>
+:root{color-scheme:light dark;--bg:light-dark(#ffffff,#0d1416);--ink:light-dark(#14161a,#e8eef0);--mut:light-dark(#5b626b,#9fb0b4);--rule:light-dark(#e3e6ea,#23343a);--tl:light-dark(#0b5d63,#5ec4c9);--soft:light-dark(#eef6f6,#12262a);--warn:light-dark(#9a3412,#fdba74)}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.55 Inter,system-ui,sans-serif;overflow-x:clip}
+main{max-width:860px;margin:0 auto;padding:28px 18px 60px}
+h1{font:400 40px/1.08 "Libre Caslon Text",Georgia,serif;margin:0 0 10px}
+h2{font:400 26px/1.15 "Libre Caslon Text",Georgia,serif;margin:44px 0 12px;padding-top:16px;border-top:1px solid var(--rule)}
+.lead{font-size:18px;color:var(--mut);margin:0 0 22px;max-width:62ch}
+.hero{background:var(--tl);color:#fff;border-radius:14px;padding:20px 22px;display:grid;gap:10px}
+.hero b{font-size:19px}
+.hero ol{margin:0;padding-left:22px}
+a{color:var(--tl);font-weight:600}
+.hero a{color:#fff}
+.chk{list-style:none;padding:0;margin:0;display:grid;gap:10px}
+.chk li{border:1px solid var(--rule);border-radius:12px;padding:14px 16px;display:grid;grid-template-columns:28px 1fr;gap:10px;align-items:start}
+.chk input{width:22px;height:22px;margin:2px 0 0;accent-color:var(--tl)}
+.chk li.ok{background:var(--soft)}
+.sc{display:grid;gap:14px;counter-reset:s}
+.sc section{border-left:4px solid var(--tl);padding:4px 0 4px 16px}
+.sc h3{margin:0 0 6px;font-size:18px}
+.sc h3 span{color:var(--tl)}
+.sc p{margin:4px 0}
+.must{background:var(--soft);border-radius:10px;padding:8px 12px;margin-top:8px;font-size:15px}
+.no{color:var(--warn);font-weight:600}
+code{background:var(--soft);padding:1px 5px;border-radius:5px;font-size:14px;overflow-wrap:anywhere}
+pre{background:var(--soft);border-radius:12px;padding:16px;white-space:pre-wrap;font:14px/1.5 ui-monospace,Menlo,monospace;margin:0}
+button{font:600 16px Inter,sans-serif;background:var(--tl);color:#fff;border:0;border-radius:10px;padding:12px 18px;min-height:44px;cursor:pointer}
+button:focus-visible,input:focus-visible{outline:3px solid var(--tl);outline-offset:2px}
+.row{display:flex;gap:10px;align-items:center;flex-wrap:wrap;margin:0 0 10px}
+.small{font-size:14px;color:var(--mut)}
+table{width:100%;border-collapse:collapse;font-size:15px}
+td,th{border-bottom:1px solid var(--rule);padding:8px 6px;text-align:left;vertical-align:top}
+</style>
+</head>
+<body>
+<main>
+<h1>Vidéo Google : la version officielle</h1>
+<p class="lead">Une seule vidéo, un seul e-mail. Tout ce qui se contredisait avant est réglé ici : suis la page de haut en bas, sans rien ajouter.</p>
+
+<div class="hero">
+<b>Pourquoi Google a refusé la dernière fois (e-mail du 1er décembre)</b>
+<ol>
+<li>La vidéo ne montrait pas <u>à quoi sert</u> l'envoi Gmail : il faut voir 2 vrais envois (quittance avec son PDF, relance), puis les retrouver dans "Messages envoyés".</li>
+<li>L'écran d'accord Google doit être montré en entier, chaque ligne lisible.</li>
+<li>Les accès listés dans la console Google doivent être exactement ceux que l'appli demande.</li>
+</ol>
+</div>
+
+<h2>1. Avant de filmer : 3 vérifications (5 min)</h2>
+<ul class="chk" id="chk">
+<li><input type="checkbox" id="c1"><div><b>Les accès dans la console Google</b><br>Ouvre <a href="https://console.cloud.google.com/auth/scopes?project=gestion-locative-514614">console.cloud.google.com/auth/scopes</a> (projet gestion-locative-514614). Il doit y avoir <b>exactement</b> ces 5 lignes, ni plus ni moins :
+<table><tr><td><code>openid</code></td><td>connexion</td></tr><tr><td><code>.../auth/userinfo.email</code></td><td>connexion</td></tr><tr><td><code>.../auth/userinfo.profile</code></td><td>connexion</td></tr><tr><td><code>.../auth/drive.file</code></td><td>fichiers choisis un par un</td></tr><tr><td><code>.../auth/gmail.send</code></td><td>envoi des e-mails (le seul "sensible")</td></tr></table>
+<span class="no">Si tu vois <code>drive.readonly</code> ou un autre accès Gmail : supprime-le puis "Enregistrer".</span> (<code>drive.readonly</code> est sur l'autre projet Google, celui du Drive complet : c'est normal là-bas.)</div></li>
+<li><input type="checkbox" id="c2"><div><b>Le statut "En production"</b><br>Ouvre <a href="https://console.cloud.google.com/auth/audience?project=gestion-locative-514614">console.cloud.google.com/auth/audience</a> : il doit être écrit <b>En production</b>. Si c'est "Test", touche "Publier l'application".</div></li>
+<li><input type="checkbox" id="c3"><div><b>Le compte de démo, sans vraie donnée</b> (YouTube a déjà retiré 2 vidéos pour ça)<br>Utilise ton compte Gmail de démo, jamais ton vrai. Dans l'appli, avec ce compte : un espace "SCI Démo", 1 logement inventé, 2 locataires inventés avec <b>ta propre adresse de démo</b> comme e-mail (comme ça les mails arrivent chez toi) :
+<br>– locataire A : loyer de décembre payé (pour la quittance) ;<br>– locataire B : loyer de décembre pas payé (pour la relance).
+<br>Avant de commencer : <b>Réglages › Envoi des e-mails › Débrancher</b> si Gmail est déjà branché, pour que l'écran Google s'affiche dans la vidéo.</div></li>
+</ul>
+
+<h2>2. Filmer : 7 scènes (3 à 4 min)</h2>
+<p class="small">Sur ordinateur, écran entier, navigateur à 100 %. Pas besoin de parler. Va lentement : reste 3 secondes sur chaque écran important.</p>
+<div class="sc">
+<section><h3><span>1.</span> Ouvrir l'appli</h3><p>Montre l'adresse <code>https://sci-gestion-locative.com</code> dans la barre. Touche <b>Continuer avec Google</b>, choisis le compte de démo.</p></section>
+<section><h3><span>2.</span> Brancher Gmail (le moment clé)</h3><p>⚙️ en haut à droite › <b>Envoi des e-mails</b> › <b>Continuer avec Google</b>.</p><p>Si "Google n'a pas validé cette application" : <b>Paramètres avancés</b> › <b>Accéder à …</b>.</p><p>Sur l'écran d'accord : touche <b>Afficher tous les services</b> (ou "Show all services") si tu le vois, <b>coche "Envoyer des e-mails en votre nom"</b>, puis <b>reste 5 secondes sans bouger</b>. Ensuite <b>Continuer</b>.</p><div class="must">À l'écran à la fin : "✅ Tes quittances, relances et documents partent de …ton adresse…".</div></section>
+<section><h3><span>3.</span> Envoi n°1 : une quittance</h3><p>Locataire A › <b>Voir la quittance</b> › <b>Envoyer</b>. L'aperçu s'ouvre : laisse-le visible 3 s, puis confirme.</p></section>
+<section><h3><span>4.</span> Envoi n°2 : une relance</h3><p>Locataire B › <b>Relancer</b>. L'aperçu s'ouvre : 3 s, puis confirme l'envoi.</p></section>
+<section><h3><span>5.</span> La preuve dans Gmail</h3><p>Ouvre Gmail (même compte de démo) › <b>Messages envoyés</b> : les 2 e-mails sont là. Ouvre la quittance : on voit <b>le PDF joint</b> et ton adresse en expéditeur.</p><div class="must">C'est ce que Google n'avait pas vu : ça prouve à quoi sert l'accès.</div></section>
+<section><h3><span>6.</span> Le Drive, fichier par fichier</h3><p>Retour dans l'appli › onglet <b>Docs</b> › <b>Choisir des fichiers un par un</b>. Écran Google (3 s), puis choisis <b>1 seul fichier</b> dans la fenêtre Google : l'appli ne voit que lui.</p></section>
+<section><h3><span>7.</span> Débrancher</h3><p>⚙️ › <b>Envoi des e-mails</b> › <b>Débrancher</b>. Fin de la vidéo.</p></section>
+</div>
+<p class="small">Mise en ligne sur YouTube : visibilité <b>Non répertoriée</b> (pas "Privée"). Copie le lien court (youtu.be/…).</p>
+
+<h2>3. Répondre à Google</h2>
+<p>Réponds <b>au mail du 1er décembre</b> "[Action Needed] OAuth Verification Request Acknowledgement" (bouton Répondre dans Gmail, pas un nouveau mail). Colle ce texte et remplace <code>LIEN</code> par ton lien YouTube. Mets aussi le lien dans la console (page "Centre de validation").</p>
+<div class="row"><button id="cp" type="button">Copier l'e-mail</button><span id="cpok" class="small" aria-live="polite"></span></div>
+<pre id="mail">Hello,
+
+Thank you for the review. Here is a new demo video (unlisted): LIEN
+
+What it shows, in order:
+1. Sign-in on https://sci-gestion-locative.com with "Continuer avec Google".
+2. Settings > "Envoi des e-mails" > "Continuer avec Google": the consent screen, fully expanded, with the gmail.send permission checked.
+3. Feature 1 – rent receipt: the landlord opens a tenant, previews the receipt and confirms. The email is sent from the landlord's own Gmail address with the PDF receipt attached.
+4. Feature 2 – payment reminder: the landlord previews a reminder to a tenant who has not paid and confirms.
+5. Both emails in the landlord's Gmail "Sent" folder, with the PDF attachment.
+6. drive.file: the user picks a single file in the Google Picker; the app only sees that file.
+7. The user disconnects Gmail from the app settings.
+
+Why gmail.send, and why nothing narrower:
+- The only Gmail feature is sending emails the landlord has previewed and confirmed (rent receipts, payment reminders, letters to tenants), from the landlord's own address so tenants reply to them, with the PDF the app generates attached and a copy kept in their "Sent" folder.
+- gmail.send is the narrowest Gmail scope that allows sending as the user. The app never reads, lists, modifies or deletes emails, so no read, compose or modify scope is requested.
+- A mailto link cannot attach the PDF generated by the app.
+
+Scopes configured in the Cloud Console, exactly matching what the app requests: openid, userinfo.email, userinfo.profile, drive.file (non-sensitive) and gmail.send (sensitive). The app is "In production".
+
+Testing: no test account needed. Sign in with any Google account; no phone verification and no payment. Steps: Settings (gear icon) > "Envoi des e-mails" > "Continuer avec Google"; then add a property and a tenant with your own email, open the tenant > "Voir la quittance" > "Envoyer".
+
+Privacy policy: https://sci-gestion-locative.com/confidentialite (section "Google user data – summary for Google reviewers", including the Limited Use statement).
+
+Best regards,
+Théo Corbin</pre>
+
+<h2>Ce qu'il ne faut plus faire</h2>
+<ul>
+<li>Ne pas parler de <code>drive.readonly</code> ni du "Drive complet" à Google : c'est un autre projet.</li>
+<li>Ne pas envoyer plusieurs e-mails ou plusieurs liens : un seul message, une seule vidéo.</li>
+<li>Ne pas filmer ton vrai compte ni de vraies adresses.</li>
+</ul>
+</main>
+<script>
+{
+  const ids=['c1','c2','c3'];
+  ids.forEach(i=>{const e=document.getElementById(i);try{e.checked=localStorage.getItem('vg-'+i)==='1'}catch(x){}
+    const f=()=>{e.closest('li').classList.toggle('ok',e.checked);try{localStorage.setItem('vg-'+i,e.checked?'1':'0')}catch(x){}};f();e.addEventListener('change',f)});
+  document.getElementById('cp').addEventListener('click',async()=>{const t=document.getElementById('mail').textContent,o=document.getElementById('cpok');
+    try{await navigator.clipboard.writeText(t);o.textContent='Copié ✓'}catch(e){const r=document.createRange();r.selectNodeContents(document.getElementById('mail'));const s=getSelection();s.removeAllRanges();s.addRange(r);o.textContent='Texte sélectionné : fais Copier'}});
+}
+</script>
+</body>
+</html>
