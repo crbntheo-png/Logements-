@@ -152,7 +152,7 @@ function lire(texte) {
     r = await q.evaluate(() => { S.baux[0].typeBail = 'meuble'; const T = taches().find(x => x.key === 'fisc-cfe-2027'); cfePasConcernee(); const apres = taches().some(x => x.key === 'fisc-cfe-2027'); return { T, apres }; }); await q.close(); }
   ok(`CFE en meublé (20/11) : rappel avec l'espace professionnel et "Pas concernée", qui l'enlève (${r.T && r.T.t})`, r.T && r.T.acts[0][1].includes('cfspro') && r.T.acts[1][1] === 'cfePasConcernee()' && !r.apres);
   r = await p.evaluate(() => { S.faits = Object.assign({}, S.faits, { 'fisc-ag-2027': '2027-05-10' }); return taches().find(x => x.key === 'registre-2027'); });
-  ok(`après l'AG : "mettre le PV dans le registre des décisions" avec "Ranger le PV signé" (${r && r.t})`, r && /registre des décisions/.test(r.t) && /ajouterDocument/.test(r.acts[0][1]));
+  ok(`après l'AG : "Ranger le compte rendu signé de l'assemblée dans le registre (PV)" avec "Ranger le PV signé" (${r && r.t})`, r && /Ranger le compte rendu signé de l'assemblée \d{4} dans le registre \(PV\)/.test(r.t) && /ajouterDocument/.test(r.acts[0][1]));
   await p.close();
   etat = null; p = await page(2027, 3, 1);
   r = await p.evaluate(() => { S = blank(); S.sci = Object.assign(S.sci, { forme: 'sci', regime: 'IS', nom: 'SCI Sans Bilan', associes: [{ nom: 'A', parts: 1 }] }); save(); return taches().find(x => x.key === 'isac-x-2027-1'); });

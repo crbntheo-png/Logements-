@@ -72,7 +72,7 @@ const txt = s => String(s).replace(/[  ]/g, ' ');
   // 2026 : acomptes sur l'impôt 2025 (4 000 €)
   p = await page(2026, 3, 1);
   r = await p.evaluate(() => taches().find(t => t.key === 'isac-2026-1'));
-  ok('01/03/2026 : "Acompte n° 1 d\'impôt sur les sociétés : 1 000 €" avant le 15 mars', r && /Acompte n° 1/.test(r.t) && /1 000,00/.test(txt(r.t)));
+  ok('01/03/2026 : "Payer l\'acompte n° 1 de l\'impôt de la SCI : 1 000 €" avant le 15 mars', r && /acompte n° 1 de l'impôt de la SCI/i.test(r.t) && /1 000,00/.test(txt(r.t)));
   // IR : rien ne change
   r = await p.evaluate(() => { S.sci.regime = 'IR'; return sectionComptesIS(2026) === '' && !taches().some(t => t.key.startsWith('isac-')); });
   ok('SCI à l\'IR : ni carte Comptes, ni acomptes', r);
