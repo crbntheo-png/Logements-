@@ -6060,8 +6060,9 @@ function tacheGmbi() {
     t: `Déjà dit aux impôts qui habite tes logements ? (déclaration d'occupation ${annee})`,
     d: `${cq("gmbi")} Changements à déclarer sur impots.gouv :<ul>${L.map(x => `<li>${txt(x)}</li>`).join("")}</ul>`,
     acts: [["Oui, c'est fait", `marquerFait('${key}')`, "primary"], ["Montre-moi comment", "commentGmbi()"]] };
-  return { key, prio: "soon", date: limite, done: true,
-    t: retard ? `Dire aux impôts qui habite tes logements : à faire dès que possible (déclaration d'occupation ${annee})` : `Déclarer les changements d'occupants avant le 1er juillet (dire aux impôts qui habite tes logements)`,
+  // En retard : amende de 150 € par logement (CGI 1770 terdecies) → de l'argent en jeu, donc visible dans "À régler aussi"
+  return { key, prio: retard ? "urgent" : "soon", date: limite, done: true,
+    t: retard ? `Dire aux impôts qui habite tes logements, pour éviter l'amende (déclaration d'occupation ${annee})` : `Déclarer les changements d'occupants avant le 1er juillet (dire aux impôts qui habite tes logements)`,
     d: `${cq("gmbi")} Changements entre le 2 janvier ${annee - 1} et le 1er janvier ${annee}, à déclarer sur impots.gouv (${estPerso() ? "ton espace particulier" : "l'espace professionnel de la SCI"} › Biens immobiliers) :<ul>${L.map(x => `<li>${txt(x)}</li>`).join("")}</ul>`,
     acts: [[`Ouvrir ${estPerso() ? "mon espace particulier" : "l'espace professionnel"} ↗`, `window.open('${lien}','_blank','noopener')`, "primary"], ["C'est fait", `marquerFait('${key}')`]] };
 }

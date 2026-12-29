@@ -108,7 +108,7 @@ let ok = 0, ko = 0; const t = (c, m) => { c ? ok++ : ko++; console.log((c ? 'OK 
   await p.evaluate(() => closeOverlay());
   // un vieux bail (pas de date de création) : la tâche reste comme avant (URGENT, en retard)
   const vieux = await p.evaluate(() => { S.baux.forEach(b => delete b.creeLe); const g = taches().find(x => x.key.startsWith('gmbi-')); return g && { t: g.t, prio: g.prio }; });
-  t(vieux && vieux.prio === 'soon' && /dès que possible/.test(vieux.t), `ancien bail : déclaration d'occupation "dès que possible" (sans rouge, test164) ("${vieux && vieux.t}")`);
+  t(vieux && vieux.prio === 'urgent' && /éviter l'amende/.test(vieux.t), `ancien bail : déclaration d'occupation en retard dans "argent en jeu" (amende, 29/12) ("${vieux && vieux.t}")`);
   // accueil : la révision en une phrase
   await p.evaluate(() => { location.hash = '#locataires'; render(); }); await att();
   t(await p.evaluate(() => /Tu peux augmenter le loyer de Steve de/.test(document.getElementById('app').textContent)), 'accueil : "Tu peux augmenter le loyer de Steve de … €/mois"');

@@ -67,10 +67,10 @@ const accueil = p => p.evaluate(() => { const j = document.querySelector('.bloc-
   t(v.g.some(x => /^D'abord/.test(x)) && v.g.some(x => /^Ensuite/.test(x)) && v.g.some(x => /^Quand tu as le temps/.test(x)) && !v.g.some(x => /^Urgent/i.test(x)), 'À faire : "D\'abord / Ensuite / Quand tu as le temps" ' + JSON.stringify(v.g));
   t(/Par où commencer/.test(v.po) && !!v.bt, 'À faire : "Par où commencer" avec un bouton (' + v.bt + ')');
   await p.close();
-  // déclaration d'occupation dépassée : plus de "en retard" rouge
+  // déclaration d'occupation dépassée : mots simples, pas de "en retard", mais dans "argent en jeu" (amende 150 €/logement, choix de Théo 29/12)
   p = await page(b, new Date(2027, 6, 5, 10), () => { S = demo(); save(); location.hash = ''; render(); }, errs);
   v = await p.evaluate(() => { const x = taches().find(t => t.key.startsWith('gmbi-')); return x && { t: x.t, prio: x.prio }; });
-  t(v && /Dire aux impôts qui habite tes logements : à faire dès que possible/.test(v.t) && !/en retard/.test(v.t) && v.prio === 'soon', 'déclaration d\'occupation après le 30 juin : mots simples, pas de rouge ' + JSON.stringify(v));
+  t(v && /Dire aux impôts qui habite tes logements, pour éviter l'amende/.test(v.t) && !/en retard/.test(v.t) && v.prio === 'urgent', 'déclaration d\'occupation après le 30 juin : mots simples, dans "argent en jeu" ' + JSON.stringify(v));
   await p.close();
   t(!errs.length, 'aucune erreur ' + errs.join(' | '));
   await b.close();
