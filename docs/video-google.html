@@ -62,9 +62,12 @@ td,th{border-bottom:1px solid var(--rule);padding:8px 6px;text-align:left;vertic
 <table><tr><td><code>openid</code></td><td>connexion</td></tr><tr><td><code>.../auth/userinfo.email</code></td><td>connexion</td></tr><tr><td><code>.../auth/userinfo.profile</code></td><td>connexion</td></tr><tr><td><code>.../auth/drive.file</code></td><td>fichiers choisis un par un</td></tr><tr><td><code>.../auth/gmail.send</code></td><td>envoi des e-mails (le seul "sensible")</td></tr></table>
 <span class="no">Si tu vois <code>drive.readonly</code> ou un autre accès Gmail : supprime-le puis "Enregistrer".</span> (<code>drive.readonly</code> est sur l'autre projet Google, celui du Drive complet : c'est normal là-bas.)</div></li>
 <li><input type="checkbox" id="c2"><div><b>Le statut "En production"</b><br>Ouvre <a href="https://console.cloud.google.com/auth/audience?project=gestion-locative-514614">console.cloud.google.com/auth/audience</a> : il doit être écrit <b>En production</b>. Si c'est "Test", touche "Publier l'application".</div></li>
-<li><input type="checkbox" id="c3"><div><b>Le compte de démo, sans vraie donnée</b> (YouTube a déjà retiré 2 vidéos pour ça)<br>Utilise ton compte Gmail de démo, jamais ton vrai. Dans l'appli, avec ce compte : un espace "SCI Démo", 1 logement inventé, 2 locataires inventés avec <b>ta propre adresse de démo</b> comme e-mail (comme ça les mails arrivent chez toi) :
-<br>– locataire A : loyer de décembre payé (pour la quittance) ;<br>– locataire B : loyer de décembre pas payé (pour la relance).
-<br>Avant de commencer : <b>Réglages › Envoi des e-mails › Débrancher</b> si Gmail est déjà branché, pour que l'écran Google s'affiche dans la vidéo.</div></li>
+<li><input type="checkbox" id="c3"><div><b>Le compte de démo, avec 1 logement et 1 locataire inventés</b> (jamais tes vraies données : YouTube a déjà retiré 2 vidéos pour ça)<br>Connecté avec ton compte Gmail de démo :
+<br>1. Onglet <b>Biens</b> › <b>+ Ajouter</b> : une adresse inventée (ex. "12 rue des Lilas, Rennes").
+<br>2. Sur la fiche du logement : <b>+ Mettre un locataire</b>. Un nom inventé, <b>ton adresse Gmail de démo comme e-mail</b>, loyer 500 €, entrée le <b>01/12/2026</b>.
+<br>3. Si l'appli demande "Loyer de décembre : déjà payé ?", réponds <b>Pas encore</b>.
+<br>Sur la fiche du logement, la carte "Loyer de décembre" doit afficher <b>Impayé</b> avec les boutons <b>A payé</b> et <b>Relancer</b>. C'est tout.
+<br>4. Si Gmail est déjà branché : ⚙️ › <b>Envoi des e-mails</b> › <b>Débrancher</b>, pour que l'écran Google apparaisse dans la vidéo.</div></li>
 </ul>
 
 <h2>2. Filmer : 7 scènes (3 à 4 min)</h2>
@@ -72,8 +75,8 @@ td,th{border-bottom:1px solid var(--rule);padding:8px 6px;text-align:left;vertic
 <div class="sc">
 <section><h3><span>1.</span> Ouvrir l'appli</h3><p>Montre l'adresse <code>https://sci-gestion-locative.com</code> dans la barre. Touche <b>Continuer avec Google</b>, choisis le compte de démo.</p></section>
 <section><h3><span>2.</span> Brancher Gmail (le moment clé)</h3><p>⚙️ en haut à droite › <b>Envoi des e-mails</b> › <b>Continuer avec Google</b>.</p><p>Si "Google n'a pas validé cette application" : <b>Paramètres avancés</b> › <b>Accéder à …</b>.</p><p>Sur l'écran d'accord : touche <b>Afficher tous les services</b> (ou "Show all services") si tu le vois, <b>coche "Envoyer des e-mails en votre nom"</b>, puis <b>reste 5 secondes sans bouger</b>. Ensuite <b>Continuer</b>.</p><div class="must">À l'écran à la fin : "✅ Tes quittances, relances et documents partent de …ton adresse…".</div></section>
-<section><h3><span>3.</span> Envoi n°1 : une quittance</h3><p>Locataire A › <b>Voir la quittance</b> › <b>Envoyer</b>. L'aperçu s'ouvre : laisse-le visible 3 s, puis confirme.</p></section>
-<section><h3><span>4.</span> Envoi n°2 : une relance</h3><p>Locataire B › <b>Relancer</b>. L'aperçu s'ouvre : 3 s, puis confirme l'envoi.</p></section>
+<section><h3><span>3.</span> Envoi n°1 : une relance</h3><p>Onglet <b>Biens</b> › ton logement. Sur la carte "Loyer de décembre" : <b>Relancer</b>. L'aperçu de la lettre s'ouvre : laisse-le 3 s, puis <b>Envoyer</b> et confirme.</p></section>
+<section><h3><span>4.</span> Envoi n°2 : la quittance</h3><p>Même carte : touche <b>✓ A payé</b>. Le bouton devient <b>📄 Envoyer la quittance</b> : touche-le, l'aperçu s'ouvre, 3 s, puis <b>Envoyer</b> et confirme.</p></section>
 <section><h3><span>5.</span> La preuve dans Gmail</h3><p>Ouvre Gmail (même compte de démo) › <b>Messages envoyés</b> : les 2 e-mails sont là. Ouvre la quittance : on voit <b>le PDF joint</b> et ton adresse en expéditeur.</p><div class="must">C'est ce que Google n'avait pas vu : ça prouve à quoi sert l'accès.</div></section>
 <section><h3><span>6.</span> Le Drive, fichier par fichier</h3><p>Retour dans l'appli › onglet <b>Docs</b> › <b>Choisir des fichiers un par un</b>. Écran Google (3 s), puis choisis <b>1 seul fichier</b> dans la fenêtre Google : l'appli ne voit que lui.</p></section>
 <section><h3><span>7.</span> Débrancher</h3><p>⚙️ › <b>Envoi des e-mails</b> › <b>Débrancher</b>. Fin de la vidéo.</p></section>
@@ -90,8 +93,8 @@ Thank you for the review. Here is a new demo video (unlisted): LIEN
 What it shows, in order:
 1. Sign-in on https://sci-gestion-locative.com with "Continuer avec Google".
 2. Settings > "Envoi des e-mails" > "Continuer avec Google": the consent screen, fully expanded, with the gmail.send permission checked.
-3. Feature 1 – rent receipt: the landlord opens a tenant, previews the receipt and confirms. The email is sent from the landlord's own Gmail address with the PDF receipt attached.
-4. Feature 2 – payment reminder: the landlord previews a reminder to a tenant who has not paid and confirms.
+3. Feature 1 – payment reminder: on the property page, the rent is unpaid; the landlord previews a reminder letter to the tenant and confirms. It is sent from the landlord's own Gmail address.
+4. Feature 2 – rent receipt: the landlord marks the rent as paid, previews the receipt and confirms. The email is sent with the PDF receipt attached.
 5. Both emails in the landlord's Gmail "Sent" folder, with the PDF attachment.
 6. drive.file: the user picks a single file in the Google Picker; the app only sees that file.
 7. The user disconnects Gmail from the app settings.
@@ -103,7 +106,7 @@ Why gmail.send, and why nothing narrower:
 
 Scopes configured in the Cloud Console, exactly matching what the app requests: openid, userinfo.email, userinfo.profile, drive.file (non-sensitive) and gmail.send (sensitive). The app is "In production".
 
-Testing: no test account needed. Sign in with any Google account; no phone verification and no payment. Steps: Settings (gear icon) > "Envoi des e-mails" > "Continuer avec Google"; then add a property and a tenant with your own email, open the tenant > "Voir la quittance" > "Envoyer".
+Testing: no test account needed. Sign in with any Google account; no phone verification and no payment. Steps: Settings (gear icon) > "Envoi des e-mails" > "Continuer avec Google"; then add a property (Biens > + Ajouter) and a tenant with your own email; on the property page, "Relancer" sends a reminder, "A payé" then "Envoyer la quittance" sends the receipt.
 
 Privacy policy: https://sci-gestion-locative.com/confidentialite (section "Google user data – summary for Google reviewers", including the Limited Use statement).
 
