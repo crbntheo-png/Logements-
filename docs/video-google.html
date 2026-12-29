@@ -97,8 +97,8 @@ What it shows, in order:
 3. Feature 1 – payment reminder: on the property page, the rent is unpaid; the landlord previews a reminder letter to the tenant and confirms. It is sent from the landlord's own Gmail address.
 4. Feature 2 – rent receipt: the landlord marks the rent as paid, previews the receipt and confirms. The email is sent with the PDF receipt attached.
 5. Both emails in the landlord's Gmail "Sent" folder, with the PDF attachment.
-6. drive.file: the user picks a single file in the Google Picker; the app only sees that file.
-7. The user disconnects Gmail from the app settings.
+
+drive.file is a non-sensitive scope, used only through the Google Picker: the app sees only the files the user picks.
 
 Why gmail.send, and why nothing narrower:
 - The only Gmail feature is sending emails the landlord has previewed and confirmed (rent receipts, payment reminders, letters to tenants), from the landlord's own address so tenants reply to them, with the PDF the app generates attached and a copy kept in their "Sent" folder.
