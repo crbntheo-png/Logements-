@@ -89,6 +89,11 @@ Payant, seulement si les demandes d'intégration le justifient : Bridge/Powens (
 
 ## Historique
 
+### 29/12 (4) : factures les plus grosses d'abord, CFE personnalisée (en ligne)
+- Tâche factures (> 5) : "N factures à retrouver : commence par les 5 plus grosses (X €)" ; assistantFactures trié par montant décroissant. CFE : cfeRaison() cite les logements meublés de l'espace. avant_apres : seul le texte CFE change. Relecteur : feu vert.
+- Mesures vitesse (vitesse.js) : réouverture 0,7 s ; 1re visite 3,3 s en 4G lente (457 Ko gzip) → découper l'appli = gros chantier, pas prioritaire.
+- test115 : 1 KO ancien (toast "La facture de 120,00" pas vu à temps ; la facture est bien reconnue).
+
 ### 29/12 (3) : intérêts courus, mots fiscaux, déclaration d'occupation (en ligne)
 - Compta IS (test165) : intérêts courus non échus au 31/12 proposés dans "Fin d'année" (6611/1648, case 294, bilan 156 "dont", FEC + extourne). Rien sans "C'est bon" ; GTP n'a encore aucun prêt saisi → rien ne change pour l'instant. Limites : jours réels (banque en 30/360 possible), intérêts courus du bilan de départ du comptable non repris.
 - Titres fiscaux en mots simples (2065, 2072-S, CRL, acomptes, clôture, PV), clés inchangées.
