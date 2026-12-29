@@ -89,6 +89,13 @@ Payant, seulement si les demandes d'intégration le justifient : Bridge/Powens (
 
 ## Historique
 
+### 29/12 (3) : intérêts courus, mots fiscaux, déclaration d'occupation (en ligne)
+- Compta IS (test165) : intérêts courus non échus au 31/12 proposés dans "Fin d'année" (6611/1648, case 294, bilan 156 "dont", FEC + extourne). Rien sans "C'est bon" ; GTP n'a encore aucun prêt saisi → rien ne change pour l'instant. Limites : jours réels (banque en 30/360 possible), intérêts courus du bilan de départ du comptable non repris.
+- Titres fiscaux en mots simples (2065, 2072-S, CRL, acomptes, clôture, PV), clés inchangées.
+- Déclaration d'occupation en retard → "urgent" ("pour éviter l'amende", 150 €/logement). "Plus tard" multi-appareils : abandonné (faible gain).
+- Vidéo Google : faite par Théo ; brouillon de réponse créé dans Gmail (fil du 01/12), lien YouTube à coller par Théo, puis console.
+- ATTENTION outil : tests/avant_apres.js compare HEAD au dossier de travail → le lancer AVANT de commiter (sinon il compare HEAD à lui-même). Le relecteur l'a relancé ici depuis une copie (f3661e2 → actuel) : aucune différence.
+
 ### 29/12 (2) : quittance depuis la fiche d'un logement (en ligne)
 - Fiche logement : carte "Loyer de <mois>" de l'occupant (carteLocataire : A payé / Relancer, puis Envoyer ou Voir la quittance). Avant : impasse (Théo, appart Tesla). Import : "de ${fm(CUR)}" → deM (test103). Relecteur feu vert, avant_apres aucune différence. Pas de test qui lit la nouvelle carte ; vérifiée à la main sur l'exemple (390 px).
 
