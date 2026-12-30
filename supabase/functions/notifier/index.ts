@@ -225,7 +225,7 @@ Deno.serve(async (req) => {
     catch (e: any) { if (e.statusCode === 404 || e.statusCode === 410) await admin.from("push_abonnements").delete().eq("endpoint", s.endpoint); } } return n; };
   const dejaEnvoye = async (cle: string) => { if (seulUser) return false; if (A_BLANC) { const { data } = await admin.from("notif_envoyes").select("cle").eq("cle", cle).maybeSingle(); return !!data; } const { error } = await admin.from("notif_envoyes").insert({ cle }); return !!error; };
   const bilan: any[] = [];
-  const { data: espaces } = await admin.from("espaces").select("id, nom");
+  const { data: espaces } = await admin.from("espaces").select("id, nom, cree_le");
   for (const esp of espaces || []) {
     const { data: membres } = await admin.from("membres").select("user_id, email, role").eq("espace_id", esp.id);
     const users = (membres || []).map((m: any) => m.user_id).filter((u: string) => !seulUser || u === seulUser);
@@ -293,6 +293,16 @@ Deno.serve(async (req) => {
     for (const b of baux.filter((b: any) => b.assuranceFin && (b.assuranceFin === dans30 || b.assuranceFin === aujIso) && !(b.dateSortie && P(b.dateSortie) < auj)))
       if (!(await dejaEnvoye(`ass-${esp.id}-${b.id}-${b.assuranceFin}-${aujIso}`)))
         nPush += await alerter(admin, esp.id, "echeances", { titre: `🛡️ Assurance de ${prenom(b.nom)} : ${b.assuranceFin === aujIso ? "finit aujourd'hui" : "finit dans 30 jours"}`, texte: "Demande-lui la nouvelle attestation · " + nomEsp, url: `./#bail-${b.id}`, tag: "ass-" + b.id }, { titre: `🛡️ Attestation d'assurance de ${prenom(b.nom)} à redemander`, texte: `L'assurance habitation de ${b.nom} ${b.assuranceFin === aujIso ? "finit aujourd'hui" : "finit le " + b.assuranceFin.split("-").reverse().join("/")}. Demande-lui la nouvelle attestation.\n\n${APP}/#bail-${b.id}` }, seulUser ? users : undefined);
+    // 7. Inscrit qui n'a encore créé aucun logement, 3 à 45 jours après la création de l'espace : UN seul e-mail (accord de Théo, 30/12)
+    const age = esp.cree_le ? Math.floor((+auj - +new Date(esp.cree_le)) / 864e5) : -1;
+    if (!seulUser && pr && age >= 3 && age <= 45 && veutDe(pref(pr.user_id), "resume", "mail")) {
+      const { count, error: eC } = await admin.from("docs").select("doc_id", { count: "exact", head: true }).eq("espace_id", esp.id).eq("coll", "biens");
+      if (!eC && count === 0 && !(await dejaEnvoye(`bienv-${esp.id}`))) {
+        if (A_BLANC) nPush++;
+        else if (await envoyerAuMembre(admin, pr, pr, "Ton espace est prêt : ajoute ton premier logement",
+          `Bonjour,\n\nTon espace "${nomEsp}" est prêt, il ne manque plus que ton premier logement.\n\nC'est 1 minute : tape son adresse, la surface et le DPE se remplissent tout seuls. Ensuite l'appli suit tes loyers, prépare quittances et relances, et range tes papiers.\n\nAjouter mon logement : ${APP}/#biens\n\nC'est le seul rappel que tu recevras.`)) nPush++;
+      }
+    }
     bilan.push({ espace: nomEsp, push: nPush });
   }
   return rep({ ok: true, bilan });
