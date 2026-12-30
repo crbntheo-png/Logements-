@@ -89,6 +89,12 @@ Payant, seulement si les demandes d'intégration le justifient : Bridge/Powens (
 
 ## Historique
 
+### 30/12 : usage réel des espaces, bienvenue sans écran Google rouge (en ligne)
+- Usage (comptes, sans données perso) : 2 vrais utilisateurs hors Théo ; l'un inactif depuis le 19/11 (5 logements), l'autre inscrit le 01/12 sans aucun logement, jamais revenu. Notifications OK (Point du mois 05/12 pour 6 espaces).
+- Cause probable de l'abandon : le 1er choix recommandé "Depuis ton Google Drive" ouvre le Drive complet (projet non validé → écran rouge "non sécurisée"). Corrigé : "À partir de l'adresse" en premier (reco), Drive ensuite, "Depuis un tableur ou Rentila". test88 adapté (carte Drive visée par onclick). Relecteur : OK après correction de test88.
+- 3 espaces de test supprimés (nettoyer_test.js). Reste : espace "Test onboarding" (test-b, créé le 30/12 par mon essai d'inscription) à supprimer avec nettoyer_test.js --supprimer après 1 h.
+- Proposé à Théo, en attente : e-mail unique de rappel à un inscrit sans logement après 3 jours.
+
 ### 29/12 (4) : factures les plus grosses d'abord, CFE personnalisée (en ligne)
 - Tâche factures (> 5) : "N factures à retrouver : commence par les 5 plus grosses (X €)" ; assistantFactures trié par montant décroissant. CFE : cfeRaison() cite les logements meublés de l'espace. avant_apres : seul le texte CFE change. Relecteur : feu vert.
 - Mesures vitesse (vitesse.js) : réouverture 0,7 s ; 1re visite 3,3 s en 4G lente (457 Ko gzip) → découper l'appli = gros chantier, pas prioritaire.
