@@ -24,8 +24,8 @@ let ok = 0, ko = 0; const t = (c, m) => { if (c) { ok++; console.log('  ✓ ' + 
   t(/relevé/.test(v), 'le relevé du mois reste devant (il répond à la question)');
   // sous-titre : gris pendant l'envoi, orange si ça traîne ou sans réseau
   v = await p.evaluate(() => { const sb = SB, es = ESPACE; SB = SB || {}; ESPACE = 'e-test'; const cle = fileCle(), mets = h => localStorage.setItem(cle, JSON.stringify({ 'biens/b1': { v: {}, t: 1, h } })), r = {};
-    mets(Date.now()); r.frais = sousTitreEspace(); mets(Date.now() - 6000); r.vieux = sousTitreEspace(); mets(Date.now());
+    mets(Date.now()); r.frais = sousTitreEspace(); mets(Date.now() - 6000); r.vieux = sousTitreEspace(); mets(Date.now()); ENVOI_KO = true; r.echec = sousTitreEspace(); ENVOI_KO = false;
     Object.defineProperty(navigator, 'onLine', { value: false, configurable: true }); r.coupe = sousTitreEspace(); delete navigator.onLine; localStorage.removeItem(cle); r.vide = sousTitreEspace(); SB = sb; ESPACE = es; return r; });
-  t(v.frais === 'Enregistrement…' && /1 modif en attente/.test(v.vieux) && /1 modif en attente/.test(v.coupe) && /Synchronisé/.test(v.vide), 'haut de page : "Enregistrement…", puis orange après 4 s ou sans réseau');
+  t(v.frais === 'Enregistrement…' && /1 modif en attente/.test(v.vieux) && /1 modif en attente/.test(v.echec) && /1 modif en attente/.test(v.coupe) && /Synchronisé/.test(v.vide), 'haut de page : "Enregistrement…", puis orange après 4 s, sans réseau ou dès qu\'un envoi échoue');
   t(!errs.length, 'aucune erreur ' + errs.join(' | '));
   console.log(`${ok} OK, ${ko} KO`); await b.close(); process.exit(ko ? 1 : 0); })();

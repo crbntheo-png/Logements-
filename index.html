@@ -2092,12 +2092,12 @@ let FILE_SEQ = 0, FILE_TOAST = 0;
 const nbEnAttente = () => SB && ESPACE ? Object.keys(lireFile()).length : 0;
 const enAttente = k => !!lireFile()[k];
 /* Pendant l'envoi normal (moins de 4 s, avec du réseau) : "Enregistrement…" en gris. L'orange seulement si ça traîne ou sans réseau */
-let BADGE_T = null;
+let BADGE_T = null, ENVOI_KO = false; // ENVOI_KO : le dernier envoi a échoué (même si le téléphone se croit connecté)
 function sousTitreEspace() {
   const F = SB && ESPACE ? Object.values(lireFile()) : [], n = F.length;
   if (!n) return `<i aria-hidden="true"></i>${ESPACES.length > 1 ? "Changer ▾" : "Synchronisé"}`;
   const age = Date.now() - Math.min(...F.map(e => +(e && e.h) || 0));
-  if (navigator.onLine !== false && age >= 0 && age < 4000) { clearTimeout(BADGE_T); BADGE_T = setTimeout(majBadgeFile, 4100 - age); return "Enregistrement…"; }
+  if (!ENVOI_KO && navigator.onLine !== false && age >= 0 && age < 4000) { clearTimeout(BADGE_T); BADGE_T = setTimeout(majBadgeFile, 4100 - age); return "Enregistrement…"; }
   return `<span class="badge-file">⏳ ${n} modif${n > 1 ? "s" : ""} en attente</span>`;
 }
 function majBadgeFile() {
@@ -2157,6 +2157,7 @@ function ecrireSupabase(changes) {
       for (const [coll, doc_id] of aSuppr) { const r = await SB.from("docs").delete().match({ espace_id: esp, coll, doc_id }).select("coll, doc_id").setHeader("x-auto", auto ? "1" : "0"); if (r.error) throw r.error;
         if (Array.isArray(r.data) && !r.data.length && REFUSABLES.has(coll)) pasRevenu.push({ k: coll + "/" + doc_id, v: null, a: auto, suppr: true }); else ecrit[coll + "/" + doc_id] = null; }
     }
+    ENVOI_KO = false; // le serveur a répondu
     if (pasRevenu.length) await refusServeur(esp, pasRevenu, t);
     const refuse = new Set(pasRevenu.map(x => x.k)); // refusé par le serveur (période clôturée) : refusServeur a déjà remis l'écran comme le serveur
     // bien reçu : on retire de la file, sauf ce qui a été modifié de nouveau entre-temps. Sa base devient la version d'ici qu'on vient
@@ -2187,6 +2188,7 @@ function ecrireSupabase(changes) {
     }
     if (n) { try { localStorage.setItem(KEY, JSON.stringify(S)); } catch (e) {} remoteChanged(); }
   }).catch(e => {
+    ENVOI_KO = true;
     if (e && /droit|permission|denied|policy|RLS/i.test(e.message || "")) toast("Tu n'as pas le droit de modifier ces données.");
     else if (Date.now() - FILE_TOAST > 30000) { FILE_TOAST = Date.now(); toast("📴 Pas de connexion : tes modifs sont gardées sur ce téléphone et partiront toutes seules."); }
     majBadgeFile();
