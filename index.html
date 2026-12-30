@@ -2091,10 +2091,18 @@ function ecrireFile(f, esp) { try { if (Object.keys(f).length) localStorage.setI
 let FILE_SEQ = 0, FILE_TOAST = 0;
 const nbEnAttente = () => SB && ESPACE ? Object.keys(lireFile()).length : 0;
 const enAttente = k => !!lireFile()[k];
+/* Pendant l'envoi normal (moins de 4 s, avec du réseau) : "Enregistrement…" en gris. L'orange seulement si ça traîne ou sans réseau */
+let BADGE_T = null;
+function sousTitreEspace() {
+  const F = SB && ESPACE ? Object.values(lireFile()) : [], n = F.length;
+  if (!n) return `<i aria-hidden="true"></i>${ESPACES.length > 1 ? "Changer ▾" : "Synchronisé"}`;
+  const age = Date.now() - Math.min(...F.map(e => +(e && e.h) || 0));
+  if (navigator.onLine !== false && age >= 0 && age < 4000) { clearTimeout(BADGE_T); BADGE_T = setTimeout(majBadgeFile, 4100 - age); return "Enregistrement…"; }
+  return `<span class="badge-file">⏳ ${n} modif${n > 1 ? "s" : ""} en attente</span>`;
+}
 function majBadgeFile() {
   const el = document.getElementById("brandSub"); if (!el || MODE !== "partage" || !SB) return;
-  const n = nbEnAttente(), h = n ? `<span class="badge-file">⏳ ${n} modif${n > 1 ? "s" : ""} en attente</span>` : `<i aria-hidden="true"></i>${ESPACES.length > 1 ? "Changer ▾" : "Synchronisé"}`;
-  if (el.innerHTML !== h) el.innerHTML = h;
+  const h = sousTitreEspace(); if (el.innerHTML !== h) el.innerHTML = h;
 }
 /* Se déconnecter avec des modifs en attente : on prévient (elles seraient perdues) */
 function seDeconnecter() {
@@ -3747,8 +3755,7 @@ function render0() {
   if (nav.innerHTML !== navHtml) nav.innerHTML = navHtml;
   if (bn.innerHTML !== navHtml) bn.innerHTML = navHtml;
   const bnm = document.getElementById("brandName"), nomEsp = S.sci.nom || "Gestion locative"; bnm.textContent = nomEsp; bnm.classList.toggle("long", nomEsp.length > 13);
-  const nAtt = nbEnAttente();
-  const sub = MODE === "partage" ? (SB ? (nAtt ? `<span class="badge-file">⏳ ${nAtt} modif${nAtt > 1 ? "s" : ""} en attente</span>` : `<i aria-hidden="true"></i>${ESPACES.length > 1 ? "Changer ▾" : "Synchronisé"}`) : '<i aria-hidden="true"></i>Synchronisé') : "Sur cet appareil";
+  const sub = MODE === "partage" ? (SB ? sousTitreEspace() : '<i aria-hidden="true"></i>Synchronisé') : "Sur cet appareil";
   document.querySelector(".brand").setAttribute("href", SB ? "#" : "#locataires");
   document.querySelector(".brand").onclick = SB ? (ev => { ev.preventDefault(); choisirEspace(); }) : null;
   if (document.getElementById("brandSub").innerHTML !== sub) document.getElementById("brandSub").innerHTML = sub;
@@ -4087,15 +4094,16 @@ function pageAccueil(T) {
   const items = aFaireCourt(T);
   const attendu = mois.reduce((t, e) => t + e.du, 0), encaisse = mois.reduce((t, e) => t + Math.min(e.paye, e.du), 0);
   const enRetard = mois.filter(e => e.statut === "retard").length, etales = mois.filter(e => e.statut === "etale").length, pct = attendu ? Math.round(encaisse / attendu * 100) : 0;
+  const aConf = LECTURE ? [] : S.baux.map(echeanceAConfirmer).filter(q => q && q.m === CUR), confTot = aConf.reduce((t, q) => t + (+q.du || 0), 0);
   const h = new Date().getHours(), salut = h < 5 ? "Bonsoir" : h < 18 ? "Bonjour" : "Bonsoir";
   return `<div class="greet"><h1>${salut}${S.sci.gerant ? " " + esc(String(S.sci.gerant).split(/\s+/)[0]) : ""}</h1><p>${fd(TODAY).replace(/^./, c => c.toUpperCase())} · ${items.length ? "une chose à la fois" : "tout est en ordre"}</p></div>
   ${boutonQuestion()}
   <section class="hero" aria-label="Loyers du mois">
     <p class="hero-k">Loyers ${deM(CUR)}</p>
-    <p class="hero-amount">${eur(encaisse)} <small>/ ${eur(attendu)}</small></p>
+    <p class="hero-amount">${!attendu && confTot > 0 ? `${eur(confTot)} <small>à confirmer</small>` : `${eur(encaisse)} <small>/ ${eur(attendu)}</small>`}</p>
     <div class="hero-bar" role="progressbar" aria-valuenow="${pct}" aria-valuemin="0" aria-valuemax="100" aria-label="${pct} % encaissés"><i style="width:${pct}%"></i></div>
     <div class="hero-foot">
-      <div class="hero-stats"><span><i class="dot ok"></i><b>${recus}</b> payé${recus > 1 ? "s" : ""}</span><span><i class="dot warn"></i><b>${mois.length - recus - cafAtt - enRetard - etales}</b> attendu${mois.length - recus - cafAtt - enRetard - etales > 1 ? "s" : ""}</span>${cafAtt ? `<span><i class="dot info"></i><b>${cafAtt}</b> attente CAF</span>` : ""}${etales ? `<span><i class="dot info"></i><b>${etales}</b> étalé${etales > 1 ? "s" : ""}</span>` : ""}${enRetard ? `<span><i class="dot bad"></i><b>${enRetard}</b> en retard</span>` : ""}</div>
+      <div class="hero-stats"><span><i class="dot ok"></i><b>${recus}</b> payé${recus > 1 ? "s" : ""}</span><span><i class="dot warn"></i><b>${mois.length - recus - cafAtt - enRetard - etales}</b> attendu${mois.length - recus - cafAtt - enRetard - etales > 1 ? "s" : ""}</span>${aConf.length ? `<span><i class="dot info"></i><b>${aConf.length}</b> à confirmer</span>` : ""}${cafAtt ? `<span><i class="dot info"></i><b>${cafAtt}</b> attente CAF</span>` : ""}${etales ? `<span><i class="dot info"></i><b>${etales}</b> étalé${etales > 1 ? "s" : ""}</span>` : ""}${enRetard ? `<span><i class="dot bad"></i><b>${enRetard}</b> en retard</span>` : ""}</div>
       <button class="cta" onclick="lancerPoint()">⚡ Faire le point</button>
     </div>
   </section>
@@ -4125,6 +4133,9 @@ function dureeTache(i) {
 }
 function choseDuJour(items) {
   const j = lireJour(), there = k => items.some(i => i.k === k);
+  // la question "déjà payé ?" passe devant ce qui avait été choisi plus tôt dans la journée (sauf le relevé, qui y répond)
+  const pr = items.find(i => i.prem && !(j.passes || []).includes(i.k)), cur = items.find(i => i.k === j.k);
+  if (pr && j.k !== pr.k && !(cur && cur.rdv) && !(items[0].rdv && !(j.passes || []).includes(items[0].k) && !j.k)) { j.k = pr.k; ecrireJour(j); return { j, i: pr }; }
   if (j.k && there(j.k)) return { j, i: items.find(i => i.k === j.k) };
   if (j.k && !there(j.k)) return { j, fini: true };           // la chose du jour est faite
   const i = items.find(x => !(j.passes || []).includes(x.k)); if (!i) return { j, fini: !!(j.passes || []).length };
@@ -4149,7 +4160,9 @@ function aFaireCourt(T) {
   // rendez-vous du mois (sans banque branchée) : le relevé du mois dernier, tout en haut
   const rel = prend(t => t.key.startsWith("rel-"))[0];
   // les impayés sont déjà sur la carte de chaque locataire : on ne les répète pas ici
-  prend(t => t.key.startsWith("imp-") || t.key.startsWith("proc-") || t.key.startsWith("vac-") || t.key.startsWith("conf-"));
+  prend(t => t.key.startsWith("imp-") || t.key.startsWith("proc-") || t.key.startsWith("vac-"));
+  // "déjà payé ?" (nouveau locataire) : une question à la fois, la première chose utile (sans la réponse, l'appli ne peut rien suivre)
+  const conf = prend(t => t.key.startsWith("conf-"));
   const q = prend(t => t.key.startsWith("q-"));
   if (q.length) out.push({ k: "q", ico: "📄", prio: "soon", t: q.length > 1 ? `${q.length} quittances à envoyer` : q[0].t.replace("Quittance à envoyer : ", "Quittance à envoyer à "), btn: peutEnvoyer() ? [q.length > 1 ? `Envoyer les ${q.length} quittances` : "Envoyer", q.length > 1 ? "envoyerToutesQuittances()" : q[0].acts[0][1]] : ["Voir", "go('loyers')"], btn2: ["Pas besoin", q.length > 1 ? "quittancePasBesoin()" : q[0].acts[1][1]] });
   prend(t => t.key.startsWith("rev-") && t.acts.length).forEach(t => { const b = bail(t.bailId), rv = revInfo(b); out.push({ k: t.key, ico: "📈", prio: "soon", t: titreRevision(rv, prenom(b.nom)), s: `${eur(rv.ancien)} → ${eur(rv.nouveau)}`, btn: ["Appliquer", `revision('${b.id}')`] }); });
@@ -4164,6 +4177,7 @@ function aFaireCourt(T) {
   else if (!LECTURE) { const inc = S.biens.filter(bi => (bi.immeuble ? aCompleterImmeuble(bi) : aCompleterBien(bi)).L.length).length; if (inc) out.push({ k: "fiches", ico: "✨", prio: "info", t: `${inc > 1 ? `${inc} fiches de logement` : "1 fiche de logement"} à compléter`, btn: ["Compléter", "guideFiches()"] }); }
   const o = { urgent: 0, soon: 1, info: 2 };
   out.sort((a, b) => o[a.prio] - o[b.prio]);
+  if (conf.length) { const c = conf[0]; out.unshift({ k: "conf-mois", prem: true, ico: "💶", prio: "soon", t: c.t, s: conf.length > 1 ? `puis ${conf.length - 1} autre${conf.length > 2 ? "s" : ""}, une par une` : "", btn: c.acts[0], btn2: c.acts[1] }); }
   if (rel && !LECTURE) out.unshift({ k: rel.key, ico: "📄", prio: "soon", rdv: true, t: rel.t.replace(/^📄\s*/, ""), s: "Les loyers reçus se cochent tout seuls.", btn: ["📄 Donner mon relevé", "importerReleve()"], btn2: ["C'est fait", `marquerFait('${rel.key}')`] });
   return out;
 }
