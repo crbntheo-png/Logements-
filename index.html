@@ -4135,7 +4135,7 @@ function dureeTache(i) {
 }
 function choseDuJour(items) {
   const j = lireJour(), there = k => items.some(i => i.k === k);
-  // la question "déjà payé ?" passe devant ce qui avait été choisi plus tôt dans la journée (sauf le relevé, qui y répond)
+  // la question "déjà payé ?" passe devant ce qui avait été choisi plus tôt dans la journée (sauf si le relevé est déjà la chose du jour : il y répond)
   const pr = items.find(i => i.prem && !(j.passes || []).includes(i.k)), cur = items.find(i => i.k === j.k);
   if (pr && j.k !== pr.k && !(cur && cur.rdv) && !(items[0].rdv && !(j.passes || []).includes(items[0].k) && !j.k)) { j.k = pr.k; ecrireJour(j); return { j, i: pr }; }
   if (j.k && there(j.k)) return { j, i: items.find(i => i.k === j.k) };
