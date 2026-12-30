@@ -89,6 +89,11 @@ Payant, seulement si les demandes d'intégration le justifient : Bridge/Powens (
 
 ## Historique
 
+### 30/12 (3) : premier accueil d'un nouvel inscrit (en ligne)
+- Parcours refait sur test-b ("Test onboarding") : logement → locataire → accueil. Corrigé : "déjà payé ?" (clé conf-mois) est la chose du jour, une question à la fois ; carte des loyers "530 € à confirmer" au lieu de "0,00 € / 0,00 €" ; haut de page "Enregistrement…" (gris, < 4 s), orange si ça traîne, sans réseau ou dès qu'un envoi échoue (ENVOI_KO). test166 (8).
+- Tests verts : 5, 32 (20), 55, 88, 96, 102, 118, 126, 134, 139, 154 (27), 156, 158, 164, 166 ; avant_apres (avant commit) : aucune différence. Relecteur : feu vert ; test154 a eu 1 KO passager sur 3 passages ("deux onglets"), à surveiller.
+- Outils : les tests qui lisent dist/ exigent `python3 build.py` avant (le dist/ du dépôt date du 18/12). test32 dure plus d'une minute.
+
 ### 30/12 (2) : rappel unique aux inscrits sans logement (en ligne)
 - Accord de Théo ("Oui ajoute le rappel"). notifier v31, étape 7 : espace créé il y a 3 à 45 jours, 0 doc "biens", préférence mail "resume" active → un seul e-mail "Ton espace est prêt : ajoute ton premier logement" (Gmail du propriétaire sinon Brevo ; @gestion-test.fr ignorés ; clé bienv-<espace> dans notif_envoyes). Cron notifier : 7 h 05 UTC chaque jour. Concerné aujourd'hui : 1 espace (inscrit du 01/12). Relecteur : feu vert. Pas d'essai à blanc (clé CLE_CRON_NOTIFIER non disponible ici) : vérifier notif_envoyes "bienv-%" le 31/12.
 
