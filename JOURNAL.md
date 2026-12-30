@@ -89,6 +89,10 @@ Payant, seulement si les demandes d'intégration le justifient : Bridge/Powens (
 
 ## Historique
 
+### 30/12 (2) : rappel unique aux inscrits sans logement (en ligne)
+- Accord de Théo ("Oui ajoute le rappel"). notifier v31, étape 7 : espace créé il y a 3 à 45 jours, 0 doc "biens", préférence mail "resume" active → un seul e-mail "Ton espace est prêt : ajoute ton premier logement" (Gmail du propriétaire sinon Brevo ; @gestion-test.fr ignorés ; clé bienv-<espace> dans notif_envoyes). Cron notifier : 7 h 05 UTC chaque jour. Concerné aujourd'hui : 1 espace (inscrit du 01/12). Relecteur : feu vert. Pas d'essai à blanc (clé CLE_CRON_NOTIFIER non disponible ici) : vérifier notif_envoyes "bienv-%" le 31/12.
+
+
 ### 30/12 : usage réel des espaces, bienvenue sans écran Google rouge (en ligne)
 - Usage (comptes, sans données perso) : 2 vrais utilisateurs hors Théo ; l'un inactif depuis le 19/11 (5 logements), l'autre inscrit le 01/12 sans aucun logement, jamais revenu. Notifications OK (Point du mois 05/12 pour 6 espaces).
 - Cause probable de l'abandon : le 1er choix recommandé "Depuis ton Google Drive" ouvre le Drive complet (projet non validé → écran rouge "non sécurisée"). Corrigé : "À partir de l'adresse" en premier (reco), Drive ensuite, "Depuis un tableur ou Rentila". test88 adapté (carte Drive visée par onclick). Relecteur : OK après correction de test88.
