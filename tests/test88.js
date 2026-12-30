@@ -15,8 +15,8 @@ let KO = 0; const ok = (n, v) => { console.log((v ? '  ✓ ' : '  ✗ ') + n); i
   try {
     // accueil d'un nouveau venu : le Drive mène au démarrage
     await p.evaluate(() => { location.hash = 'locataires'; render(); }); await p.waitForTimeout(300);
-    ok('bienvenue : "Depuis ton Google Drive" mène au démarrage', await p.evaluate(() => /go\('demarrage'\)/.test(document.querySelector('.bienvenue .suite.reco').getAttribute('onclick'))));
-    await p.click('.bienvenue .suite.reco'); await p.waitForTimeout(600);
+    ok('bienvenue : "À partir de l\'adresse" recommandé, "Depuis ton Google Drive" mène au démarrage', await p.evaluate(() => /editBien/.test(document.querySelector('.bienvenue .suite.reco').getAttribute('onclick')) && !!document.querySelector('.bienvenue .suite[onclick*="demarrage"]')));
+    await p.click('.bienvenue .suite[onclick*="demarrage"]'); await p.waitForTimeout(600);
     await p.screenshot({ path: OUT + '/1-drive.png' });
     ok('guide : carte Drive facultative "Partager mon dossier", pas d\'étape Drive imposée', await p.evaluate(() => location.hash === '#demarrage' && /Bien démarrer/.test(document.body.innerText) && !!document.querySelector('.dem-drive button.primary') && /Partager mon dossier/.test(document.querySelector('.dem-drive').innerText) && /facultatif/.test(document.querySelector('.dem-drive').innerText) && !/Branche ton Google Drive/.test(document.body.innerText)));
     // Drive partagé (simulé)
