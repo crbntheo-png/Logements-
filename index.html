@@ -7096,9 +7096,9 @@ const carteChoix = (ico, t, s, f, cls = "") => `<button type="button" class="sui
 function choixCreerBiens() {
   const ia = SB && estProprio() && !LECTURE;
   return `<div class="suites">
-    ${ia ? carteChoix("🤖", "Depuis ton Google Drive", "Le plus rapide : l'IA lit tes dossiers, crée les logements et les locataires, range les papiers et remplit les fiches. Tu valides avant.", "go('demarrage')", "reco") : ""}
-    ${carteChoix("📍", "À partir de l'adresse", "Un logement à la fois : tape l'adresse, la surface et le DPE se remplissent tout seuls.", "editBien()")}
-    ${ia ? carteChoix("📊", "Depuis un tableur", "Tu as un fichier Excel ou l'export d'une autre appli ? L'IA comprend les colonnes.", "importerTableur()") : ""}
+    ${carteChoix("📍", "À partir de l'adresse", "Le plus simple, 1 minute : tape l'adresse, la surface et le DPE se remplissent tout seuls.", "editBien()", "reco")}
+    ${ia ? carteChoix("🤖", "Depuis ton Google Drive", "Tes papiers sont dans un Drive ? L'IA lit tes dossiers, crée les logements et les locataires. Tu valides avant.", "go('demarrage')") : ""}
+    ${ia ? carteChoix("📊", "Depuis un tableur ou Rentila", "Un fichier Excel ou l'export d'une autre appli : l'appli reconnaît les colonnes.", "importerTableur()") : ""}
   </div>`;
 }
 /* Ce qui manque sur la fiche d'un logement, avec le geste qui le remplit (souvent tout seul) */
