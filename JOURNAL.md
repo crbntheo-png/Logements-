@@ -89,6 +89,9 @@ Payant, seulement si les demandes d'intégration le justifient : Bridge/Powens (
 
 ## Historique
 
+### 31/12 : rappel de bienvenue vérifié
+- Parti le 31/12 à 7 h 05 UTC vers l'inscrit du 01/12 (clé bienv-7853f092, accepté par le service d'envoi ; lecture ou arrivée en boîte non vérifiable ici). Table erreurs vide. Espace "Test onboarding" supprimé. À regarder dans quelques jours : cet espace a-t-il un logement ?
+
 ### 30/12 (3) : premier accueil d'un nouvel inscrit (en ligne)
 - Parcours refait sur test-b ("Test onboarding") : logement → locataire → accueil. Corrigé : "déjà payé ?" (clé conf-mois) est la chose du jour, une question à la fois ; carte des loyers "530 € à confirmer" au lieu de "0,00 € / 0,00 €" ; haut de page "Enregistrement…" (gris, < 4 s), orange si ça traîne, sans réseau ou dès qu'un envoi échoue (ENVOI_KO). test166 (8).
 - Tests verts : 5, 32 (20), 55, 88, 96, 102, 118, 126, 134, 139, 154 (27), 156, 158, 164, 166 ; avant_apres (avant commit) : aucune différence. Relecteur : feu vert ; test154 a eu 1 KO passager sur 3 passages ("deux onglets"), à surveiller.
